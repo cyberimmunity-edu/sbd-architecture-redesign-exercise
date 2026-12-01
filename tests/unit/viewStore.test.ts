@@ -124,7 +124,15 @@ describe('Настройки вида канвы (v0.01.02–v0.01.09)', () => {
     const state = useViewStore.getState();
     expect(Object.keys(state).sort()).toEqual([
       'activeSequenceId',
+      // Режим рамки выделения и буфер обмена канвы (v0.03.02a) — вид, не модель.
+      'boxSelect',
+      'clearClipboard',
+      'clipboard',
       'collapsedPorts',
+      // Уплотнение периметра при свёртывании ЛГ (v0.03.02a) — вид, не модель.
+      'compactOnCollapse',
+      'cutDomains',
+      'cutGroup',
       'cycleSizeMode',
       // Мультивыбор доменов ДАП (v0.02.03, Ф-74) — вид, не модель.
       'domainSelection',
@@ -154,6 +162,9 @@ describe('Настройки вида канвы (v0.01.02–v0.01.09)', () => {
       'setSizeMode',
       'showEdges',
       'sizeMode',
+      // Переключатели режима рамки и уплотнения (v0.03.02a).
+      'toggleBoxSelect',
+      'toggleCompactOnCollapse',
       'toggleFocusInternal',
       'togglePort',
       'toggleSeqColors',
@@ -195,5 +206,43 @@ describe('Настройки вида канвы (v0.01.02–v0.01.09)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Буфер обмена канвы (v0.03.02a)', () => {
+  it('по умолчанию пуст; вырезание ДБ сохраняет набор, очистка возвращает пустоту', () => {
+    expect(useViewStore.getState().clipboard).toBeNull();
+    useViewStore.getState().cutDomains(['blk-1', 'blk-2']);
+    expect(useViewStore.getState().clipboard).toEqual({ kind: 'blocks', ids: ['blk-1', 'blk-2'] });
+    useViewStore.getState().clearClipboard();
+    expect(useViewStore.getState().clipboard).toBeNull();
+  });
+
+  it('вырезание ЛГ — ссылка на группу; пустой набор ДБ очищает буфер', () => {
+    useViewStore.getState().cutGroup('lg-2');
+    expect(useViewStore.getState().clipboard).toEqual({ kind: 'group', id: 'lg-2' });
+    // Резать нечего — буфер очищается (вставлять после этого нечего).
+    useViewStore.getState().cutDomains([]);
+    expect(useViewStore.getState().clipboard).toBeNull();
+    useViewStore.getState().cutGroup('lg-1');
+    useViewStore.getState().clearClipboard();
+    expect(useViewStore.getState().clipboard).toBeNull();
+  });
+
+  it('режим рамки выделения переключается независимо от буфера обмена', () => {
+    expect(useViewStore.getState().boxSelect).toBe(false);
+    useViewStore.getState().toggleBoxSelect();
+    expect(useViewStore.getState().boxSelect).toBe(true);
+    useViewStore.getState().toggleBoxSelect();
+    expect(useViewStore.getState().boxSelect).toBe(false);
+  });
+
+  it('уплотнение при свёртывании ЛГ по умолчанию выключено, переключается (v0.03.02a)', () => {
+    // Выключено по умолчанию: свёртывание не двигает ручное размещение.
+    expect(useViewStore.getState().compactOnCollapse).toBe(false);
+    useViewStore.getState().toggleCompactOnCollapse();
+    expect(useViewStore.getState().compactOnCollapse).toBe(true);
+    useViewStore.getState().toggleCompactOnCollapse();
+    expect(useViewStore.getState().compactOnCollapse).toBe(false);
   });
 });

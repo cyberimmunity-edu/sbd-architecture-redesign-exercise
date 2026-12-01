@@ -127,9 +127,15 @@ export function parseStateYaml(text: string): ParseResult<Project> {
 
 /** Экспорт полного снимка сеанса (Ф-24). */
 export function serializeStateYaml(project: Project): string {
+  const systemMeta = project.architecture.system;
   const payload = {
     version: FILE_VERSION,
     architecture: {
+      // Название и описание целевой системы (v0.03.02a) — секция `system`;
+      // не задана — поле не выводится (файлы прежних версий совместимы).
+      ...(systemMeta && (systemMeta.name || systemMeta.description)
+        ? { system: { name: systemMeta.name ?? '', description: systemMeta.description ?? '' } }
+        : {}),
       blocks: project.architecture.blocks.map((b) => ({
         id: b.id,
         name: b.name,

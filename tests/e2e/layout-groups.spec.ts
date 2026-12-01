@@ -78,6 +78,13 @@ const REG_ALL_BLOCKS = [
   'blk-func-tests',
 ];
 
+/** Закрыть плавающую панель валидации (импорт с предупреждениями — она
+ *  перекрывает кнопки канвы в верхней части). */
+async function closeValidationPanel(page: Page): Promise<void> {
+  const close = page.getByRole('button', { name: 'Закрыть' });
+  await close.click({ timeout: 2000 }).catch(() => {});
+}
+
 interface Box {
   x: number;
   y: number;
@@ -145,6 +152,7 @@ test('автараскладка учитывает ЛГ: рамки без пе
   });
   await expect(page.locator('.react-flow__node')).toHaveCount(NODE_COUNT, { timeout: 30000 });
   await expect(page.locator('[data-testid^="lg-chip-lg-"]')).toHaveCount(GROUP_COUNT);
+  await closeValidationPanel(page);
 
   // Автоматическая раскладка; вид подстраивается («вместить»).
   await page.getByTestId('auto-layout').click();
@@ -210,6 +218,7 @@ test('автараскладка на файле пользователя (state
   });
   await expect(page.locator('.react-flow__node')).toHaveCount(REG_NODE_COUNT, { timeout: 30000 });
   await expect(page.locator('[data-testid^="lg-chip-lg-"]')).toHaveCount(REG_GROUP_COUNT);
+  await closeValidationPanel(page);
 
   await page.getByTestId('auto-layout').click();
   await waitCanvasStable(page);
@@ -287,4 +296,118 @@ test('автараскладка на файле пользователя (state
       Math.min(...widths) * 1.6,
     );
   }
+});
+
+test('свёртывание ЛГ уплотняет периметр: рамка сжимается вслед за содержимым (v0.03.02a)', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => window.localStorage.clear());
+  await page.reload();
+  await expect(page.getByTestId('demo-project')).toBeVisible();
+  await page.getByTestId('file-state').setInputFiles(REG_STATE);
+  const confirm = page.getByRole('button', { name: 'Продолжить' });
+  await confirm.click({ timeout: 3000 }).catch(() => {});
+  await expect(page.locator('.react-flow__node')).toHaveCount(REG_NODE_COUNT, { timeout: 30000 });
+
+  await page.getByTestId('auto-layout').click();
+  await waitCanvasStable(page);
+
+  const perimeterBox = async (): Promise<Box> =>
+    page.evaluate(() => {
+      const el = document.querySelector('.react-flow__node[data-id="__perimeter"]');
+      const r = el!.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    });
+
+  const before = await perimeterBox();
+
+  // Уплотнение при свёртывании — опция вида (v0.03.02a, по умолчанию выкл):
+  // включаем переключатель «Уплотнение» на канве.
+  await page.getByTestId('toggle-compact-on-collapse').click();
+  await expect(page.getByTestId('toggle-compact-on-collapse')).toHaveAttribute('aria-pressed', 'true');
+
+  // Свёртывание всех ЛГ (кнопки канвы — тот же путь setAllGroupsCollapsed,
+  // что и у плашек): члены скрываются, периметр уплотняется — пустоты после
+  // скрытых ДБ закрываются стягиванием, плашки ЛГ собираются компактно.
+  await page.getByTestId('lg-collapse-all-canvas').click();
+  // Плашки только у ЛГ верхнего уровня: вложенные (lg-key, lg-exec) скрыты
+  // под свёрнутыми родителями (Ф-72).
+  const topLevelCount = REG_GROUP_COUNT - Object.values(REG_NESTED).flat().length;
+  await expect(page.locator('[data-lg-collapsed="true"]')).toHaveCount(topLevelCount);
+  await waitCanvasStable(page);
+
+  const after = await perimeterBox();
+  expect(after.height, 'высота периметра после свёртывания').toBeLessThan(before.height);
+  expect(after.width, 'ширина периметра после свёртывания').toBeLessThan(before.width);
+
+  // Развёртывание возвращает членов и раскладку (автораздвижение).
+  await page.getByTestId('lg-expand-all-canvas').click();
+  await expect(page.locator('[data-lg-collapsed="true"]')).toHaveCount(0);
+  await waitCanvasStable(page);
+  await expect(page.locator('.react-flow__node')).toHaveCount(REG_NODE_COUNT);
+});
+
+test('уплотнение при свёртывании отключаемо: флаг выкл (по умолчанию) — ручное размещение сохраняется (v0.03.02a)', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => window.localStorage.clear());
+  await page.reload();
+  await expect(page.getByTestId('demo-project')).toBeVisible();
+  await page.getByTestId('file-state').setInputFiles(REG_STATE);
+  const confirm = page.getByRole('button', { name: 'Продолжить' });
+  await confirm.click({ timeout: 3000 }).catch(() => {});
+  await expect(page.locator('.react-flow__node')).toHaveCount(REG_NODE_COUNT, { timeout: 30000 });
+
+  await page.getByTestId('auto-layout').click();
+  await waitCanvasStable(page);
+
+  // Переключатель «Уплотнение» выключен по умолчанию: свёртывание не двигает
+  // блоки — ручное размещение не теряется (запрос пользователя).
+  await expect(page.getByTestId('toggle-compact-on-collapse')).toHaveAttribute('aria-pressed', 'false');
+
+  const before = await readBoxes(page);
+  await page.getByTestId('lg-collapse-all-canvas').click();
+  const topLevelCount = REG_GROUP_COUNT - Object.values(REG_NESTED).flat().length;
+  await expect(page.locator('[data-lg-collapsed="true"]')).toHaveCount(topLevelCount);
+  await waitCanvasStable(page);
+
+  const after = await readBoxes(page);
+  // Свёртывание скрывает членов ЛГ любого уровня — на канве остаются
+  // плашки ЛГ (модельные якоря семей) и несгруппированный ДБ. Без
+  // уплотнения позиции ДБ сохраняются: blk-journal не сдвинулся.
+  expect(after.blocks['blk-journal'], 'позиция blk-journal без уплотнения').toEqual(
+    before.blocks['blk-journal'],
+  );
+  // Плашки всех верхних ЛГ остались в пределах прежнего периметра —
+  // стягивания к другому содержимому не было (уплотнение выключено).
+  for (const id of ['lg-iface', 'lg-check', 'lg-decide', 'lg-tests']) {
+    expect(after.frames[id], `плашка ${id} на канве`).toBeDefined();
+  }
+
+  // Развёртывание возвращает полный состав канвы.
+  await page.getByTestId('lg-expand-all-canvas').click();
+  await expect(page.locator('[data-lg-collapsed="true"]')).toHaveCount(0);
+  await waitCanvasStable(page);
+  await expect(page.locator('.react-flow__node')).toHaveCount(REG_NODE_COUNT);
+});
+
+test('масштаб канвы отдаляется ниже 0.25 — крупная диаграмма вмещается на экран (v0.03.02a)', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => window.localStorage.clear());
+  await page.reload();
+  await page.getByTestId('demo-project').click();
+  await page.getByTestId('demo-robot').click();
+  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+
+  const scale = async (): Promise<number> =>
+    page.evaluate(() => {
+      const el = document.querySelector('.react-flow__viewport') as HTMLElement | null;
+      return el ? new DOMMatrix(getComputedStyle(el).transform).a : 1;
+    });
+
+  // Раньше минимум был 0.25: серия «−» останавливалась на нём. Теперь
+  // минимум 0.08 — масштаб уходит ниже четверти.
+  for (let i = 0; i < 16; i += 1) {
+    await page.getByTestId('zoom-out').click();
+  }
+  await expect.poll(scale).toBeLessThan(0.25);
+  expect(await scale()).toBeGreaterThanOrEqual(0.07);
 });

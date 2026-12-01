@@ -164,4 +164,68 @@ describe('architecture.yaml (раздел 6.1)', () => {
     const plain = serializeArchitectureYaml(first.model!);
     expect(plain).not.toContain('forceTrusted');
   });
+
+  it('v0.03.02a: секция system (название целевой системы) разбирается и возвращается при экспорте', () => {
+    const text = readFileSync(resolve(FIXTURES, 'robot/architecture.yaml'), 'utf8');
+    const first = parseArchitectureYaml(text);
+    expect(first.errors).toEqual([]);
+    // Секция system существовала в формате с начала, но раньше отбрасывалась.
+    expect(first.model!.system?.name).toBe('Автономный коммунальный робот');
+    expect(first.model!.system?.description).toContain('Пример 1');
+    // Round-trip: экспорт без явного аргумента пишет секцию из модели.
+    const exported = serializeArchitectureYaml(first.model!);
+    expect(exported).toMatch(/^system:/m);
+    const second = parseArchitectureYaml(exported);
+    expect(second.errors).toEqual([]);
+    expect(second.model!.system?.name).toBe('Автономный коммунальный робот');
+    // Явный аргумент приоритетен (совместимость с прежними вызовами).
+    const overridden = serializeArchitectureYaml(first.model!, { name: 'Другая система' });
+    expect(overridden).toContain('Другая система');
+    // Система без названия/описания — секция не выводится.
+    const noSystem = serializeArchitectureYaml({ ...first.model!, system: undefined });
+    expect(noSystem).not.toMatch(/^system:/m);
+    // Пробелы по краям срезаются; пустая секция игнорируется целиком.
+    const whitespace = parseArchitectureYaml(
+      [
+        'version: 1',
+        'system:',
+        '  name: "   "',
+        '  description: "Только описание"',
+        'blocks:',
+        '  - id: blk-a',
+        '    name: "Блок"',
+        '    cost: 1',
+        'edges: []',
+      ].join('\n'),
+    );
+    expect(whitespace.errors).toEqual([]);
+    expect(whitespace.model!.system).toEqual({ description: 'Только описание' });
+    // Файл без секции system читается без изменений — поле не появляется.
+    const absent = parseArchitectureYaml(
+      'version: 1\nblocks:\n  - id: blk-a\n    name: "Блок"\n    cost: 1\nedges: []\n',
+    );
+    expect(absent.errors).toEqual([]);
+    expect(absent.model!.system).toBeUndefined();
+  });
+
+  it('v0.03.02a: state.yaml сохраняет и возвращает секцию system (round-trip)', () => {
+    const text = readFileSync(resolve(FIXTURES, 'robot/state.yaml'), 'utf8');
+    const first = parseStateYaml(text);
+    expect(first.errors).toEqual([]);
+    // Секция system примера (название из architecture.yaml) разобрана.
+    expect(first.model!.architecture.system?.name).toBe('Автономный коммунальный робот');
+    const exported = serializeStateYaml(first.model!);
+    expect(exported).toMatch(/^\s{2}system:/m);
+    const second = parseStateYaml(exported);
+    expect(second.errors).toEqual([]);
+    expect(second.model!.architecture.system?.name).toBe('Автономный коммунальный робот');
+    // Проект без system — секция не выводится (файлы прежних версий совместимы).
+    const bare = serializeStateYaml({
+      architecture: { ...first.model!.architecture, system: undefined },
+      security: first.model!.security,
+      assignments: first.model!.assignments,
+      meta: {},
+    });
+    expect(bare).not.toMatch(/^\s{2}system:/m);
+  });
 });

@@ -21,6 +21,7 @@ import { memo } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { Handle, Position } from '@xyflow/react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { useSkibStore } from '../store/projectStore';
 import { ru } from '../i18n/ru';
 
 export interface GroupFrameNodeData extends Record<string, unknown> {
@@ -34,10 +35,10 @@ export interface GroupFrameNodeData extends Record<string, unknown> {
   empty: boolean;
   /** Число прямых ДБ-членов. */
   memberCount: number;
-  /** Выделена в инспекторе (selection kind «group»). */
-  selected: boolean;
   /** Цель перетаскивания домена (подсветка рамки при drag). */
   dropTarget: boolean;
+  /** Клик по плашке — выбор ЛГ и сброс мультивыбора ДБ (v0.03.02a). */
+  onSelect: (groupId: string) => void;
   onToggleCollapse: (groupId: string) => void;
   onOpenMenu: (groupId: string, x: number, y: number) => void;
   onRename: (groupId: string) => void;
@@ -64,9 +65,16 @@ export const GroupFrameNode = memo(function GroupFrameNode({
 }: NodeProps<GroupFrameFlowNode>) {
   const interactive = data.collapsed || data.empty;
   const alpha = (hex: string, a: string) => `${hex}${a}`;
-  const border = `${data.dropTarget || data.selected ? 2.5 : 1.5}px ${
-    data.dropTarget || data.selected ? 'solid' : 'dashed'
-  } ${alpha(data.color, data.selected || data.dropTarget ? 'FF' : 'AA')}`;
+  // Выделение читается подпиской на хранилище (v0.03.02a): смена выделения
+  // не пересобирает узлы канвы (data.selected раньше вызывал замену объектов
+  // рамок — React Flow помечал их visibility: hidden до перемера, и второй
+  // клик пары «двойной клик» уходил в панель канвы).
+  const selected = useSkibStore(
+    (s) => s.selection?.kind === 'group' && s.selection.id === data.groupId,
+  );
+  const border = `${data.dropTarget || selected ? 2.5 : 1.5}px ${
+    data.dropTarget || selected ? 'solid' : 'dashed'
+  } ${alpha(data.color, selected || data.dropTarget ? 'FF' : 'AA')}`;
   const background = data.collapsed
     ? alpha(data.color, '2E')
     : alpha(data.color, data.dropTarget ? '22' : '12');
@@ -91,7 +99,7 @@ export const GroupFrameNode = memo(function GroupFrameNode({
           style={{
             border,
             background,
-            boxShadow: data.selected ? `0 0 0 2px ${alpha(data.color, '55')}` : undefined,
+            boxShadow: selected ? `0 0 0 2px ${alpha(data.color, '55')}` : undefined,
           }}
         />
         {/* Плашка имени: выбор кликом, переименование двойным кликом,
@@ -107,11 +115,14 @@ export const GroupFrameNode = memo(function GroupFrameNode({
             pointerEvents: 'auto',
             cursor: 'grab',
           }}
-          onClick={(event) => event.stopPropagation()}
-          onDoubleClick={(event) => {
-            event.stopPropagation();
-            data.onRename(data.groupId);
-          }}
+          // Клик по плашке — выбор ЛГ (v0.03.02a: раньше клик гасился
+          // stopPropagation и ЛГ не выбиралась — пакетные операции Ctrl+V
+          // вставляли «вне ЛГ»; событие доходит до React Flow — onNodeClick
+          // канвы выбирает группу и сбрасывает мультивыбор ДБ). Двойной клик —
+          // переименование через onNodeDoubleClick канвы (v0.03.02a: прежний
+          // обработчик на плашке не срабатывал — перетаскивание React Flow
+          // захватывает указатель на второй клик пары, dblclick шёл в
+          // обёртку узла, минуя плашку).
           onContextMenu={(event) => {
             event.preventDefault();
             event.stopPropagation();

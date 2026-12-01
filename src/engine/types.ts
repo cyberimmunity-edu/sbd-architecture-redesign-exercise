@@ -23,6 +23,8 @@ export const MAX_DOMAIN_GROUPS = 20;
 export const MAX_LG_DEPTH = 3;
 /** Лимит длины имени ЛГ. */
 export const LG_NAME_LIMIT = 60;
+/** Лимит длины названия целевой системы (плашка рамки периметра, v0.03.02a). */
+export const SYSTEM_NAME_LIMIT = 120;
 /** Цвет ЛГ по умолчанию — серый (П-15).
  *  Красный, жёлтый и зелёный зарезервированы под уровни доверия ДБ
  *  (см. ui/status.tsx TRUST_COLORS) и в палитру ЛГ не входят. */
@@ -163,11 +165,24 @@ export interface Assignment {
 
 /** Функциональная архитектура.
  *  groups (v0.02.03, Ф-70) — опциональное поле: файлы и проекты
- *  v0.01.x–v0.02.02 без ЛГ читаются без изменений (обратная совместимость). */
+ *  v0.01.x–v0.02.02 без ЛГ читаются без изменений (обратная совместимость).
+ *  system (v0.03.02a) — название и описание целевой системы: секция `system`
+ *  форматов architecture.yaml/state.yaml существовала с начала, но при
+ *  разборе отбрасывалась; теперь хранится в модели (плашка на рамке
+ *  периметра) и возвращается при экспорте. Файлы без секции читаются
+ *  без изменений. */
 export interface Architecture {
   blocks: Block[];
   edges: Edge[];
   groups?: DomainGroup[];
+  system?: SystemMeta;
+}
+
+/** Название и описание целевой системы (раздел 6.1 ТЗ, секция `system`). */
+export interface SystemMeta {
+  /** До 120 символов; пустое — название не задано (плашка — заполнитель). */
+  name?: string;
+  description?: string;
 }
 
 /** Цели и функции безопасности (с предположениями — v0.01.05). */
@@ -270,4 +285,4 @@ export function emptyProject(): Project {
  *  Синхронизируется с package.json, TAG Makefile и ARG APP_VERSION Dockerfile
  *  (раздел 10 ТЗ v0.02.01); согласованность закреплена тестом
  *  tests/unit/version.test.ts — при выпуске версии меняется везде сразу. */
-export const APP_VERSION = '0.03.01m';
+export const APP_VERSION = '0.03.02a';

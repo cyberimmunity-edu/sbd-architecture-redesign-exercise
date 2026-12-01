@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   computeAutoLayout,
+  compactAfterCollapse,
   resolveGroupOverlaps,
   ROW_GAP,
   type LayoutPosition,
@@ -780,5 +781,205 @@ describe('Геометрия ЛГ в автараскладке (v0.03.01k)', ()
       groupedArch([...blocks].reverse(), edges, [{ id: 'lg-a' }, { id: 'lg-b' }]),
     );
     expect([...first.entries()]).toEqual([...second.entries()]);
+  });
+});
+
+describe('Критерий минимизации площади периметра (v0.03.02a)', () => {
+  it('число полос выбирается минимальной площадью, а не только пропорцией', () => {
+    // 5 слоёв по одному ДБ, высоты [224,278,170,224,278], один внешний
+    // источник слева (бок 90+60+300 = 450). Кандидаты с читаемой пропорцией:
+    // 2 полосы — 720×1020 (пропорция 1,15 — ближе к целевой 1,6; площадь
+    // 1,19 Mpx²) и 3 полосы — 1140×676 (пропорция 2,35; площадь 1,08 Mpx²).
+    // Критерий площади (v0.03.02a) выбирает 3 полосы — на 10% меньше площадь;
+    // прежний критерий пропорции выбирал 2 полосы (720×1020).
+    const heights = [224, 278, 170, 224, 278];
+    const sizes = new Map(heights.map((h, i) => [`m${i + 1}`, { width: 300, height: h }]));
+    const blocks: Block[] = [
+      { ...block('x', true), name: 'Внешняя' },
+      ...heights.map((_, i) => block(`m${i + 1}`)),
+    ];
+    const edges: Edge[] = [
+      { id: 'e0', from: 'x', to: 'm1' },
+      ...[1, 2, 3, 4].map((i) => ({ id: `e${i}`, from: `m${i}`, to: `m${i + 1}` })),
+    ];
+    const result = computeAutoLayout({ blocks, edges, groups: [] }, { sizes });
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [id, position] of result) {
+      if (id === 'x') continue;
+      const size = sizes.get(id)!;
+      minX = Math.min(minX, position.x);
+      minY = Math.min(minY, position.y);
+      maxX = Math.max(maxX, position.x + size.width);
+      maxY = Math.max(maxY, position.y + size.height);
+    }
+    expect(maxX - minX).toBe(1140); // 3 колонки по 300 + 2×COLUMN_GAP
+    expect(maxY - minY).toBe(676); // 278 + BAND_GAP(120) + 278
+  });
+
+  it('короткая лента (3 слоя) не заворачивается — прежнее поведение', () => {
+    const edges: Edge[] = [
+      { id: 'e1', from: 'a', to: 'b' },
+      { id: 'e2', from: 'b', to: 'c' },
+    ];
+    const result = computeAutoLayout(arch([block('a'), block('b'), block('c')], edges));
+    // Лента из трёх слоёв не заворачивается (MIN_LAYERS_FOR_BANDS): одна полоса,
+    // высота периметра — один домен, ширина — три колонки с зазорами.
+    const xs = [...result.values()].map((p) => p.x);
+    const ys = [...result.values()].map((p) => p.y);
+    expect(Math.max(...ys) - Math.min(...ys)).toBe(0);
+    expect(Math.max(...xs) + NODE_ESTIMATED_WIDTH - Math.min(...xs)).toBe(
+      3 * NODE_ESTIMATED_WIDTH + 2 * 120,
+    );
+  });
+});
+
+describe('Уплотнение периметра при свёртывании ЛГ (v0.03.02a)', () => {
+  /** Прямоугольник ДБ по позиции (оценочные габариты 300×170). */
+  const rectAt = (positions: Map<string, LayoutPosition>, id: string, height = 170): LgRect => {
+    const p = positions.get(id)!;
+    return { x: p.x, y: p.y, width: NODE_ESTIMATED_WIDTH, height };
+  };
+
+  it('пустоты после скрытых ДБ закрываются: столбец стягивается к плашке', () => {
+    // Семья lg-1 (blk-f1) свёрнута: плашка 80..126 в колонке x=100;
+    // ниже — несгруппированные ДБ на 500 и 920 (пустоты после скрытого члена).
+    const arch2: Architecture = {
+      blocks: [
+        { ...block('blk-f1'), groupId: 'lg-1', position: { x: 100, y: 80 } },
+        { ...block('u1'), position: { x: 100, y: 500 } },
+        { ...block('u2'), position: { x: 100, y: 920 } },
+        { ...block('w1'), position: { x: 600, y: 80 } },
+        { ...block('ext', true), position: { x: -400, y: 80 } },
+      ],
+      edges: [{ id: 'e1', from: 'blk-f1', to: 'u1' }],
+      groups: [{ id: 'lg-1', name: 'Семья', color: '#607D8B', collapsed: true }],
+    };
+    const compacted = compactAfterCollapse(arch2, null)!;
+    // u1 подтянут к плашке (низ 126 + LG_LAYOUT_GAP 24), u2 — к u1 (ROW_GAP).
+    expect(compacted.u1).toEqual({ x: 100, y: 150 });
+    expect(compacted.u2).toEqual({ x: 100, y: 150 + NODE_ESTIMATED_HEIGHT + ROW_GAP });
+    // Соседняя колонка подтянута по горизонтали к зазору COLUMN_GAP.
+    expect(compacted.w1).toEqual({ x: 520, y: 80 });
+    // Внешняя система и член семьи в результате не участвуют.
+    expect(compacted['ext']).toBeUndefined();
+    expect(compacted['blk-f1']).toBeUndefined();
+  });
+
+  it('семья переносится жёстко: скрытые члены сохраняют взаимные смещения', () => {
+    const arch2: Architecture = {
+      blocks: [
+        { ...block('f-a'), groupId: 'lg-1', position: { x: 100, y: 900 } },
+        { ...block('f-b'), groupId: 'lg-1', position: { x: 130, y: 1100 } },
+        { ...block('top'), position: { x: 100, y: 80 } },
+      ],
+      edges: [],
+      groups: [{ id: 'lg-1', name: 'Семья', color: '#607D8B', collapsed: true }],
+    };
+    const compacted = compactAfterCollapse(arch2, null)!;
+    const dyA = 900 - compacted['f-a'].y;
+    const dyB = 1100 - compacted['f-b'].y;
+    expect(dyA).toBeGreaterThan(0);
+    expect(dyA).toBe(dyB); // обе скрытые члены сместились на одно и то же
+    // Взаимное смещение членов сохранено (семья восстановится при развёртывании).
+    expect(compacted['f-b'].y - compacted['f-a'].y).toBe(200);
+    expect(compacted['f-b'].x - compacted['f-a'].x).toBe(30);
+  });
+
+  it('контент не поднимается выше исходного периметра; рамки соседей не тянут его за якорь', () => {
+    // Развёрнутая ЛГ-2 (рамка выступает на 24 px выше члена) не должна
+    // якорить стягивание выше контента: свёртывание ЛГ-1 не двигает ничего.
+    const arch2: Architecture = {
+      blocks: [
+        { ...block('a'), groupId: 'lg-1', position: { x: 60, y: 60 } },
+        { ...block('b'), groupId: 'lg-2', position: { x: 400, y: 60 } },
+        { ...block('c'), position: { x: 760, y: 60 } },
+      ],
+      edges: [],
+      groups: [
+        { id: 'lg-1', name: 'ЛГ 1', color: '#607D8B', collapsed: true },
+        { id: 'lg-2', name: 'ЛГ 2', color: '#607D8B' },
+      ],
+    };
+    expect(compactAfterCollapse(arch2, null)).toBeNull();
+  });
+
+  it('зазоры не увеличиваются и наложений нет; детерминизм', () => {
+    const base: Architecture = {
+      blocks: [
+        { ...block('m1'), groupId: 'lg-1', position: { x: 100, y: 80 } },
+        { ...block('m2'), groupId: 'lg-1', position: { x: 100, y: 280 } },
+        { ...block('u1'), position: { x: 100, y: 900 } },
+        { ...block('u2'), position: { x: 640, y: 900 } },
+        { ...block('u3'), position: { x: 640, y: 80 } },
+        { ...block('ext', true), position: { x: -500, y: 80 } },
+      ],
+      edges: [],
+      groups: [{ id: 'lg-1', name: 'Семья', color: '#607D8B', collapsed: true }],
+    };
+    const first = compactAfterCollapse(base, null)!;
+    const second = compactAfterCollapse(base, null)!;
+    expect(first).toEqual(second);
+    // Каждый сдвинутый ДБ — только вверх/влево.
+    for (const [id, position] of Object.entries(first)) {
+      const start = base.blocks.find((b) => b.id === id)!.position!;
+      expect(position.y).toBeLessThanOrEqual(start.y);
+      expect(position.x).toBeLessThanOrEqual(start.x);
+    }
+    // Развёрнутые рамки стянутого состояния не пересекаются с чужими ДБ.
+    const positions = new Map<string, LayoutPosition>();
+    for (const b of base.blocks) positions.set(b.id, first[b.id] ?? b.position!);
+    const visibility = computeGroupVisibility(base);
+    const geometry = computeGroupGeometry(base, null, visibility);
+    for (const [groupId, item] of geometry) {
+      if (item.collapsed) continue;
+      for (const b of base.blocks) {
+        if (b.external) continue;
+        if (groupSubtree(base.groups ?? [], groupId).includes(b.groupId ?? '')) continue;
+        const rect = rectAt(positions, b.id);
+        const frame = item.rect;
+        const separated =
+          frame.x + frame.width <= rect.x ||
+          rect.x + rect.width <= frame.x ||
+          frame.y + frame.height <= rect.y ||
+          rect.y + rect.height <= frame.y;
+        expect(separated).toBe(true);
+      }
+    }
+  });
+
+  it('свернуть все ЛГ: плашки стягиваются в компактный ряд у исходной границы', () => {
+    const arch2: Architecture = {
+      blocks: [
+        { ...block('a'), groupId: 'lg-1', position: { x: 100, y: 80 } },
+        { ...block('b'), groupId: 'lg-2', position: { x: 900, y: 1400 } },
+        { ...block('c'), groupId: 'lg-3', position: { x: 1700, y: 2600 } },
+      ],
+      edges: [],
+      groups: [
+        { id: 'lg-1', name: 'ЛГ 1', color: '#607D8B', collapsed: true },
+        { id: 'lg-2', name: 'ЛГ 2', color: '#607D8B', collapsed: true },
+        { id: 'lg-3', name: 'ЛГ 3', color: '#607D8B', collapsed: true },
+      ],
+    };
+    const compacted = compactAfterCollapse(arch2, null)!;
+    // Плашки не пересекаются по горизонтали — каждая поднимается на якорь
+    // (исходная верхняя граница контента, y=80), затем упаковываются влево
+    // с зазором COLUMN_GAP: компактный ряд с минимальной высотой периметра.
+    // Плашка ЛГ-1 уже у якоря — не двигается (в результате отсутствует).
+    expect(compacted['a']).toBeUndefined();
+    expect(compacted['b']).toEqual({ x: 100 + 230 + 120, y: 80 });
+    expect(compacted['c']).toEqual({ x: 100 + 2 * (230 + 120), y: 80 });
+  });
+
+  it('нет свёрнутых ЛГ — уплотнение не требуется (null)', () => {
+    const arch2: Architecture = {
+      blocks: [block('a'), block('b')],
+      edges: [],
+      groups: [{ id: 'lg-1', name: 'ЛГ', color: '#607D8B' }],
+    };
+    expect(compactAfterCollapse(arch2, null)).toBeNull();
   });
 });

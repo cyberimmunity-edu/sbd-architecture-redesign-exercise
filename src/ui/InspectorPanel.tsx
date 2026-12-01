@@ -365,7 +365,10 @@ export function InspectorPanel() {
               onClick={() => {
                 // Автораздвижение при разворачивании (v0.03.01j): живые
                 // габариты недоступны из панели — план по оценочным.
-                setGroupCollapsed(group.id, !collapsed);
+                // Уплотнение при свёртывании — по флагу вида (v0.03.02a).
+                setGroupCollapsed(group.id, !collapsed, null, {
+                  compact: useViewStore.getState().compactOnCollapse,
+                });
               }}
             >
               {collapsed ? ru.lg.inspectorExpand : ru.lg.inspectorCollapse}

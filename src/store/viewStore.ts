@@ -5,7 +5,9 @@
  * мультивыбор доменов и раскрытие ЛГ при подсветке — v0.02.03.
  *
  * Настройки вида (показ стрелок-связей, фокус на внутреннем периметре,
- * свёрнутые порты стрелок, подсветка из таблиц, краткая подсветка доменов)
+ * свёрнутые порты стрелок, подсветка из таблиц, краткая подсветка доменов,
+ * режим рамки выделения, уплотнение периметра при свёртывании ЛГ и буфер
+ * обмена — v0.03.02a)
  * не входят в модель проекта: они не влияют на расчёты стоимости и доверия,
  * не пишутся в историю операций (Ф-21) и не сохраняются в localStorage
  * (Ф-22). Сознательно сбрасываются при перезагрузке страницы — диаграмма
@@ -69,6 +71,13 @@ export const FLASH_DURATION_MS = 2200;
 /** Цикл режимов размеров доменов (v0.01.08): выкл → стоимость → блок. */
 export const SIZE_MODE_CYCLE: SizeMode[] = ['off', 'cost', 'block'];
 
+/** Содержимое буфера обмена канвы (v0.03.02a): вырезанные ДБ или ЛГ.
+ *  «Вырезание» не меняет модель (без записи в историю) — перенос происходит
+ *  при вставке одной операцией истории (setDomainsGroup / reparentGroup). */
+export type LgClipboard =
+  | { kind: 'blocks'; ids: string[] }
+  | { kind: 'group'; id: string };
+
 export interface ViewState {
   /** Показ стрелок-связей на канве (v0.01.02). */
   showEdges: boolean;
@@ -101,6 +110,19 @@ export interface ViewState {
    *  идентификаторы блоков; команды ЛГ применяются ко всему набору.
    *  Не сохраняется и в историю не пишется — настройки вида. */
   domainSelection: string[];
+  /** Режим рамки выделения (v0.03.02a): перетаскивание по канве выделяет
+   *  ДБ (пакетный мультивыбор) вместо панорамирования. Настройка вида:
+   *  сбрасывается при перезагрузке. */
+  boxSelect: boolean;
+  /** Уплотнение периметра при свёртывании ЛГ (v0.03.02a): включено —
+   *  видимые юниты стягиваются в освободившиеся пустоты (площадь периметра
+   *  минимизируется, ручное размещение сбрасывается); выключено (по
+   *  умолчанию) — свёртывание только скрывает членов, позиции ДБ остаются
+   *  на местах. Настройка вида: сбрасывается при перезагрузке. */
+  compactOnCollapse: boolean;
+  /** Буфер обмена канвы (v0.03.02a): вырезанные ДБ или ЛГ — ссылка,
+   *  модель не меняется; вставка — одна операция истории. */
+  clipboard: LgClipboard | null;
   setMode: (mode: AppMode) => void;
   setActiveSequence: (id: string | null) => void;
   setSeqSelection: (selection: SeqSelection | null) => void;
@@ -108,6 +130,18 @@ export interface ViewState {
   setSeqSelectedArrows: (ids: string[]) => void;
   /** Задать мультивыбор доменов ДАП (v0.02.03). */
   setDomainSelection: (ids: string[]) => void;
+  /** Переключить режим рамки выделения (v0.03.02a). */
+  toggleBoxSelect: () => void;
+  /** Переключить уплотнение периметра при свёртывании ЛГ (v0.03.02a). */
+  toggleCompactOnCollapse: () => void;
+  /** Вырезать выделенные ДБ в буфер обмена (v0.03.02a) — ссылка на набор,
+   *  модель не меняется. */
+  cutDomains: (ids: string[]) => void;
+  /** Вырезать ЛГ в буфер обмена (v0.03.02a): вставка в другую ЛГ создаёт
+   *  вложенную ЛГ, на канву — перенос на верхний уровень. */
+  cutGroup: (id: string) => void;
+  /** Очистить буфер обмена (после вставки или отмены). */
+  clearClipboard: () => void;
   toggleShowEdges: () => void;
   toggleFocusInternal: () => void;
   /** Свернуть/развернуть стрелки порта (v0.01.03). */
@@ -165,6 +199,9 @@ export const useViewStore = create<ViewState & CanvasPerfState>((set, get) => ({
   seqColorsFromDap: false,
   seqSelectedArrows: [],
   domainSelection: [],
+  boxSelect: false,
+  compactOnCollapse: false,
+  clipboard: null,
   setMode: (mode) =>
     set({
       mode,
@@ -177,6 +214,11 @@ export const useViewStore = create<ViewState & CanvasPerfState>((set, get) => ({
   toggleSeqColors: () => set({ seqColorsFromDap: !get().seqColorsFromDap }),
   setSeqSelectedArrows: (ids) => set({ seqSelectedArrows: ids }),
   setDomainSelection: (ids) => set({ domainSelection: ids }),
+  toggleBoxSelect: () => set({ boxSelect: !get().boxSelect }),
+  toggleCompactOnCollapse: () => set({ compactOnCollapse: !get().compactOnCollapse }),
+  cutDomains: (ids) => set({ clipboard: ids.length > 0 ? { kind: 'blocks', ids } : null }),
+  cutGroup: (id) => set({ clipboard: { kind: 'group', id } }),
+  clearClipboard: () => set({ clipboard: null }),
   toggleShowEdges: () =>
     // Смена режима вида возвращает свёрнутые стрелки (v0.01.03).
     set({ showEdges: !get().showEdges, collapsedPorts: {} }),

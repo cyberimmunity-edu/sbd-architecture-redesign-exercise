@@ -324,3 +324,47 @@ describe('Хранилище проекта', () => {
     expect(useSkibStore.getState().project.architecture.blocks).toHaveLength(0);
   });
 });
+
+describe('Название целевой системы (v0.03.02a)', () => {
+  beforeEach(() => {
+    useSkibStore.getState().resetProject();
+    useSkibStore.setState({ past: [], future: [], validation: null, selection: null });
+  });
+
+  it('setSystemName задаёт название одной операцией истории; Ctrl+Z возвращает', () => {
+    useSkibStore.getState().setSystemName('  АИС «Контур»  ');
+    expect(useSkibStore.getState().project.architecture.system?.name).toBe('АИС «Контур»');
+    expect(useSkibStore.getState().past).toHaveLength(1);
+    useSkibStore.getState().undo();
+    expect(useSkibStore.getState().project.architecture.system?.name).toBeUndefined();
+  });
+
+  it('пустое название снимает поле (плашка-заполнитель); описание сохраняется', () => {
+    const { arch, security } = loadRobot();
+    useSkibStore.getState().loadState({
+      architecture: { ...arch, system: { name: 'Робот', description: 'Пример 1' } },
+      security,
+      assignments: [],
+      meta: {},
+    });
+    expect(useSkibStore.getState().project.architecture.system?.description).toBe('Пример 1');
+    useSkibStore.getState().setSystemName('');
+    const system = useSkibStore.getState().project.architecture.system;
+    expect(system?.name).toBeUndefined();
+    expect(system?.description).toBe('Пример 1');
+  });
+
+  it('правка с тем же названием не создаёт запись истории', () => {
+    useSkibStore.getState().setSystemName('Система');
+    useSkibStore.setState({ past: [], future: [] });
+    useSkibStore.getState().setSystemName('Система');
+    expect(useSkibStore.getState().past).toHaveLength(0);
+    useSkibStore.getState().setSystemName('  Система  ');
+    expect(useSkibStore.getState().past).toHaveLength(0);
+  });
+
+  it('название ограничено SYSTEM_NAME_LIMIT символами', () => {
+    useSkibStore.getState().setSystemName('С'.repeat(300));
+    expect(useSkibStore.getState().project.architecture.system?.name).toHaveLength(120);
+  });
+});

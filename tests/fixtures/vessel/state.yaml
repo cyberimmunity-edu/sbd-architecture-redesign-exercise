@@ -1,5 +1,8 @@
 version: 1
 architecture:
+  system:
+    name: "Безэкипажное судно-доставщик"
+    description: "Пример 2: автономная доставка грузов в речной акватории"
   blocks:
     - id: blk-gps-ins
       name: "01. Навигация GPS/INS"

@@ -304,6 +304,9 @@ export const DEMO_PUML = `@startuml
 /** state.yaml шага 1 примера 2: C_системы = 943 (v0.01.05). */
 export const DEMO_STATE_YAML = `version: 1
 architecture:
+  system:
+    name: "Безэкипажное судно-доставщик"
+    description: "Пример 2: автономная доставка грузов в речной акватории"
   blocks:
     - id: blk-gps-ins
       name: "01. Навигация GPS/INS"

@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  canReparentGroup,
   clampDragDelta,
   computeGroupGeometry,
   computeGroupVisibility,
@@ -477,5 +478,49 @@ describe('Охват вложенных ЛГ и автораздвижение (
   it('planExpandShift: неизвестная ЛГ — null', () => {
     const model = arch([B('a')], [], []);
     expect(planExpandShift(model, 'lg-x', null)).toBeNull();
+  });
+});
+
+describe('Перенос ЛГ под родителя (v0.03.02a, canReparentGroup)', () => {
+  const G = (id: string, parentId?: string): DomainGroup => ({
+    id,
+    name: id.toUpperCase(),
+    color: LG_DEFAULT_COLOR,
+    ...(parentId ? { parentId } : {}),
+  });
+
+  it('верхний уровень: существующая ЛГ переносится на верхний уровень', () => {
+    expect(canReparentGroup([G('a', 'b'), G('b')], 'a', null)).toBe(true);
+    expect(canReparentGroup([G('a'), G('b')], 'a', null)).toBe(true);
+  });
+
+  it('вложенность: ЛГ вкладывается в другую ЛГ, если глубина позволяет', () => {
+    expect(canReparentGroup([G('a'), G('b')], 'a', 'b')).toBe(true);
+    // Глубина 0 → под корнем глубины 1 (MAX_LG_DEPTH = 3: валидны 0…2).
+    expect(canReparentGroup([G('a', 'b'), G('b')], 'a', 'b')).toBe(true);
+  });
+
+  it('самовложенность запрещена: в себя и в своё поддерево', () => {
+    expect(canReparentGroup([G('a'), G('b')], 'a', 'a')).toBe(false);
+    // a ⊃ b: a не вкладывается в b.
+    expect(canReparentGroup([G('a'), G('b', 'a')], 'a', 'b')).toBe(false);
+  });
+
+  it('глубина поддерева: перенос семьи с вложенными не превышает MAX_LG_DEPTH', () => {
+    // a(0) ⊃ b(1) ⊃ c(2): семья из двух уровней под c(2) дала бы глубину 3+.
+    const groups = [G('a'), G('b', 'a'), G('c', 'b')];
+    // b с потомком c под c — глубина 3 — запрещено.
+    expect(canReparentGroup(groups, 'b', 'c')).toBe(false);
+    // Перенос самой семьи a в её же поддерево — нельзя (самовложение).
+    expect(canReparentGroup(groups, 'a', 'b')).toBe(false);
+    // Семья a⊃b (относительная глубина 1) под корневую q — глубины 1…2 — можно.
+    expect(canReparentGroup([G('p'), G('q'), G('a', 'p'), G('b', 'a')], 'a', 'q')).toBe(true);
+    // Одинокая ЛГ под самой глубокой (c, глубина 2) — глубина 3 — запрещено.
+    expect(canReparentGroup([G('c', 'b'), G('b', 'a'), G('a'), G('x')], 'x', 'c')).toBe(false);
+  });
+
+  it('неизвестные ЛГ — false', () => {
+    expect(canReparentGroup([G('a')], 'x', null)).toBe(false);
+    expect(canReparentGroup([G('a')], 'a', 'x')).toBe(false);
   });
 });

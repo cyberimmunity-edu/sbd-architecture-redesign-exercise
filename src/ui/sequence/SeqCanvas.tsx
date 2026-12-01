@@ -54,6 +54,7 @@ import { useViewStore } from '../../store/viewStore';
 import { computeSeqColors } from '../../engine/sequence';
 import { TRUST_COLORS } from '../status';
 import { CanvasControls } from '../CanvasControls';
+import { MIN_CANVAS_ZOOM } from '../canvasZoom';
 import { SeqToolbar } from './SeqToolbar';
 import { seqDndPayload } from './seqDnd';
 import { canvasBackgroundColor, canvasGridColor, minimapBackgroundColor, minimapMaskColor, useSkibTheme } from '../theme';
@@ -1069,7 +1070,7 @@ function SeqCanvasInner() {
         edgesFocusable={false}
         panOnScroll
         selectionOnDrag={false}
-        minZoom={0.2}
+        minZoom={MIN_CANVAS_ZOOM}
         maxZoom={2.5}
         proOptions={{ hideAttribution: true }}
         style={{ background: backgroundColor }}

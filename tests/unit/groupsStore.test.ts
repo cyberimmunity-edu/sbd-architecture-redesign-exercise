@@ -188,13 +188,16 @@ describe('Операции ЛГ (v0.02.03)', () => {
     expect(useSkibStore.getState().past).toHaveLength(0);
   });
 
-  it('свёртывание через setGroupCollapsed не двигает ДБ; одна операция истории', () => {
+  it('свёртывание через setGroupCollapsed по умолчанию не двигает ДБ (флаг уплотнения выкл); одна операция истории', () => {
     const store = useSkibStore.getState();
     const id = store.createGroup({ memberIds: ['dom-a', 'dom-b'] })!;
     useSkibStore.setState({ past: [], future: [] });
+    // Без opts.compact (переключатель «Уплотнение» выкл — по умолчанию):
+    // члены скрыты, позиции не меняются — ручное размещение сохраняется.
     useSkibStore.getState().setGroupCollapsed(id, true);
     expect((project().architecture.groups ?? []).find((g) => g.id === id)?.collapsed).toBe(true);
     expect(project().architecture.blocks.find((b) => b.id === 'dom-a')?.position).toEqual({ x: 60, y: 60 });
+    expect(project().architecture.blocks.find((b) => b.id === 'dom-b')?.position).toEqual({ x: 400, y: 60 });
     expect(useSkibStore.getState().past).toHaveLength(1);
     useSkibStore.getState().undo();
     expect((project().architecture.groups ?? []).find((g) => g.id === id)?.collapsed).toBe(false);
@@ -240,5 +243,124 @@ describe('Операции ЛГ (v0.02.03)', () => {
     for (const child of children) {
       expect(child.groupId).toBe(id);
     }
+  });
+});
+
+describe('Перенос ЛГ и уплотнение при свёртывании (v0.03.02a)', () => {
+  const B = (id: string, x: number, y: number): Block => ({
+    id,
+    name: id.toUpperCase(),
+    cost: 1,
+    position: { x, y },
+  });
+
+  function project() {
+    return useSkibStore.getState().project;
+  }
+
+  beforeEach(() => {
+    useSkibStore.getState().resetProject();
+    useSkibStore.setState({ past: [], future: [], validation: null, selection: null });
+    useSkibStore.getState().loadState({
+      architecture: {
+        blocks: [B('dom-a', 60, 60), B('dom-b', 400, 60), B('dom-c', 60, 900), B('dom-d', 760, 60)],
+        edges: [],
+      },
+      security: {
+        goals: [{ id: 'g-1', name: 'Цель' }],
+        functions: [{ id: 'fn-1', name: 'Функция', cost: 1 }],
+      },
+      assignments: [],
+      meta: {},
+    });
+    useSkibStore.setState({ past: [], future: [] });
+  });
+
+  it('reparentGroup: ЛГ вкладывается в другую — вложенная ЛГ, один шаг истории', () => {
+    const store = useSkibStore.getState();
+    const outer = store.createGroup({ name: 'Внешняя', memberIds: ['dom-a'] })!;
+    const inner = store.createGroup({ name: 'Внутренняя', memberIds: ['dom-b'] })!;
+    useSkibStore.setState({ past: [], future: [] });
+    const ok = useSkibStore.getState().reparentGroup(inner, outer);
+    expect(ok).toBe(true);
+    const groups = project().architecture.groups ?? [];
+    expect(groups.find((g) => g.id === inner)?.parentId).toBe(outer);
+    // Члены не изменились; выбор — на перенесённой ЛГ.
+    expect(project().architecture.blocks.find((b) => b.id === 'dom-b')?.groupId).toBe(inner);
+    expect(useSkibStore.getState().selection).toEqual({ kind: 'group', id: inner });
+    expect(useSkibStore.getState().past).toHaveLength(1);
+    useSkibStore.getState().undo();
+    expect((project().architecture.groups ?? []).find((g) => g.id === inner)?.parentId).toBeUndefined();
+  });
+
+  it('reparentGroup: запрет самовложения и превышения глубины — модель не меняется', () => {
+    const store = useSkibStore.getState();
+    const outer = store.createGroup({ name: 'Внешняя', memberIds: ['dom-a'] })!;
+    const inner = store.createGroup({ name: 'Внутренняя', memberIds: ['dom-b'], parentId: outer })!;
+    const deep = store.createGroup({ name: 'Глубокая', memberIds: ['dom-d'], parentId: inner })!;
+    const other = store.createGroup({ name: 'Отдельная', memberIds: ['dom-c'] })!;
+    useSkibStore.setState({ past: [], future: [] });
+    // Внешнюю во внутреннюю (своё поддерево) — нельзя.
+    expect(useSkibStore.getState().reparentGroup(outer, inner)).toBe(false);
+    // Отдельную под самую глубокую ЛГ (глубина 2) — глубина 3 — нельзя.
+    expect(useSkibStore.getState().reparentGroup(other, deep)).toBe(false);
+    // Глубокую — на верхний уровень (вынос вложенной) — можно.
+    expect(useSkibStore.getState().reparentGroup(deep, null)).toBe(true);
+    expect((project().architecture.groups ?? []).find((g) => g.id === deep)?.parentId).toBeUndefined();
+    expect(useSkibStore.getState().past).toHaveLength(1);
+  });
+
+  it('свёртывание ЛГ уплотняет периметр при opts.compact: плашка подтягивается к содержимому, один шаг истории', () => {
+    const store = useSkibStore.getState();
+    // Семья в нижней части колонки; сверху — несгруппированный ДБ (dom-b).
+    const family = store.createGroup({ name: 'Семья', memberIds: ['dom-c'] })!;
+    useSkibStore.setState({ past: [], future: [] });
+    // Явный флаг уплотнения (переключатель «Уплотнение» на канве).
+    useSkibStore.getState().setGroupCollapsed(family, true, null, { compact: true });
+    // Плашка семьи подтянута вверх: dom-b (60..230) + зазор 24 → y=254.
+    expect(project().architecture.blocks.find((b) => b.id === 'dom-c')?.position).toEqual({
+      x: 60,
+      y: 254,
+    });
+    expect(useSkibStore.getState().past).toHaveLength(1);
+    // Ctrl+Z возвращает и флаг, и позицию.
+    useSkibStore.getState().undo();
+    expect((project().architecture.groups ?? []).find((g) => g.id === family)?.collapsed).toBe(false);
+    expect(project().architecture.blocks.find((b) => b.id === 'dom-c')?.position).toEqual({ x: 60, y: 900 });
+  });
+
+  it('«Свернуть все ЛГ» уплотняет при opts.compact: плашки стягиваются в ряд, одна операция истории', () => {
+    const store = useSkibStore.getState();
+    store.createGroup({ name: 'ЛГ 1', memberIds: ['dom-a'] });
+    store.createGroup({ name: 'ЛГ 2', memberIds: ['dom-b'] });
+    useSkibStore.setState({ past: [], future: [] });
+    useSkibStore.getState().setAllGroupsCollapsed(true, { compact: true });
+    const positions = new Map(
+      project().architecture.blocks.map((b) => [b.id, b.position]),
+    );
+    // Плашки ЛГ (члены на y=60) остаются на верхней границе контента;
+    // свободный ДБ dom-c подтягивается под плашку ЛГ-1 (низ 106 + 24).
+    expect(positions.get('dom-a')).toEqual({ x: 60, y: 60 });
+    expect(positions.get('dom-c')).toEqual({ x: 60, y: 130 });
+    expect(useSkibStore.getState().past).toHaveLength(1);
+    // Ctrl+Z возвращает позиции и флаги.
+    useSkibStore.getState().undo();
+    expect(project().architecture.blocks.find((b) => b.id === 'dom-c')?.position).toEqual({ x: 60, y: 900 });
+    expect((project().architecture.groups ?? []).every((g) => !g.collapsed)).toBe(true);
+  });
+
+  it('«Свернуть все ЛГ» без opts.compact не двигает ДБ (v0.03.02a: флаг выкл — по умолчанию)', () => {
+    const store = useSkibStore.getState();
+    store.createGroup({ name: 'ЛГ 1', memberIds: ['dom-a'] });
+    useSkibStore.setState({ past: [], future: [] });
+    useSkibStore.getState().setAllGroupsCollapsed(true);
+    const positions = new Map(
+      project().architecture.blocks.map((b) => [b.id, b.position]),
+    );
+    // Все позиции остаются на местах; члены скрыты, флаги установлены.
+    expect(positions.get('dom-a')).toEqual({ x: 60, y: 60 });
+    expect(positions.get('dom-c')).toEqual({ x: 60, y: 900 });
+    expect((project().architecture.groups ?? []).every((g) => g.collapsed)).toBe(true);
+    expect(useSkibStore.getState().past).toHaveLength(1);
   });
 });

@@ -17,6 +17,7 @@ import type {
   SeqArrow,
   SeqBlock,
   SequenceDiagram,
+  SystemMeta,
 } from '../engine/types';
 import {
   HISTORY_LIMIT,
@@ -32,6 +33,7 @@ import {
   MAX_SEQUENCES,
   SEQ_TEXT_LIMIT,
   STORAGE_KEY,
+  SYSTEM_NAME_LIMIT,
   emptyProject,
 } from '../engine/types';
 import type { DomainGroup } from '../engine/types';
@@ -39,8 +41,10 @@ import { decompose } from '../engine/decompose';
 import type { DecomposeInput } from '../engine/decompose';
 import { goalDistribution } from '../engine/coverage';
 import { snapExternalsOutside } from '../engine/trust';
+import { compactAfterCollapse } from '../engine/layout';
 import {
   blocksRectAnchor,
+  canReparentGroup,
   depthAllowed,
   groupAncestors,
   groupSubtree,
@@ -145,11 +149,21 @@ interface SkibStore {
    *  v0.03.01j): при разворачивании план сдвига поддерева (planExpandShift)
    *  применяется в той же операции истории — рамка не накладывается
    *  на соседей, ручное перемещение не требуется. liveRects — живые
-   *  прямоугольники канвы (точные габариты; null — оценочные). */
+   *  прямоугольники канвы (точные габариты; null — оценочные).
+   *  v0.03.02a: при свёртывании периметр уплотняется (compactAfterCollapse)
+   *  в той же операции истории — пустоты после скрытых ДБ закрываются,
+   *  площадь периметра минимизируется (критерий v0.03.02a). Уплотнение —
+   *  опциональное (opts.compact, по умолчанию выключено, v0.03.02a): без него
+   *  ручное размещение блоков сохраняется — свёртывание только скрывает
+   *  членов (рамка периметра следует за видимым содержимым).
+   *  Флаг берётся из настроек вида канвы (viewStore.compactOnCollapse).
+   *  Отдельный параметр вместо чтения viewStore — без циклического импорта
+   *  store'ов. */
   setGroupCollapsed: (
     id: string,
     collapsed: boolean,
     liveRects?: Map<string, LgRect> | null,
+    opts?: { compact?: boolean },
   ) => void;
   /** Удаление ЛГ (Ф-73): ДБ остаются, становятся несгруппированными;
    *  вложенные ЛГ удаляются тоже, их ДБ — несгруппированными.
@@ -159,8 +173,22 @@ interface SkibStore {
    *  и команды для нескольких выбранных ДБ (Ф-74). Одна операция истории.
    *  Опустевшая ЛГ получает якорь position для отображения пустой рамки. */
   setDomainsGroup: (blockIds: string[], groupId: string | null) => void;
-  /** Свернуть/развернуть все ЛГ одной операцией истории (Ф-72). */
-  setAllGroupsCollapsed: (collapsed: boolean) => void;
+  /** Свернуть/развернуть все ЛГ одной операцией истории (Ф-72).
+   *  opts.compact (v0.03.02a) — уплотнение периметра при свёртывании;
+   *  по умолчанию выключено (ручное размещение сохраняется). */
+  setAllGroupsCollapsed: (collapsed: boolean, opts?: { compact?: boolean }) => void;
+  /** Название целевой системы (v0.03.02a): правка плашки в правом верхнем
+   *  углу рамки периметра (клик по плашке — инлайн-ввод). Пустая строка —
+   *  название не задано (плашка показывает заполнитель); описание
+   *  сохраняется. Лимит SYSTEM_NAME_LIMIT. Одна операция истории. */
+  setSystemName: (name: string) => void;
+  /** Перенос ЛГ под нового родителя (v0.03.02a: вставка вырезанной ЛГ в
+   *  другую ЛГ создаёт вложенную ЛГ, на канву — верхний уровень). ДБ и
+   *  вложенные ЛГ следуют за ЛГ (жёсткая вложенность, Ф-78). Ограничения:
+   *  не вкладывать в саму себя/своё поддерево, глубина поддерева — не глубже
+   *  MAX_LG_DEPTH (canReparentGroup). Одна операция истории. Возвращает
+   *  успех (false — ЛГ или родитель не найдены, ограничение нарушено). */
+  reparentGroup: (id: string, parentId: string | null) => boolean;
   /** Раскрытие свёрнутых ЛГ-предков перечисленных ДБ (Ф-76) — без записи
    *  в историю (подсветка не является операцией правки), сохраняется в
    *  автосохранение. */
@@ -880,8 +908,11 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
   /** Свёртывание/развёртывание одной ЛГ с автораздвижением (v0.03.01j).
    *  Разворачивание: рамка ЛГ не должна накладываться на соседей — план
    *  сдвига поддерева (planExpandShift) применяется в той же операции
-   *  истории; свёртывание — только флаг. Одна операция истории. */
-  setGroupCollapsed: (id, collapsed, liveRects = null) => {
+   *  истории. Свёртывание (v0.03.02a): уплотнение периметра
+   *  (compactAfterCollapse) — только по opts.compact (переключатель
+   *  «Уплотнение» канвы; по умолчанию выключено — ручное размещение
+   *  блоков сохраняется). Одна операция истории. */
+  setGroupCollapsed: (id, collapsed, liveRects = null, opts) => {
     const { project, past } = get();
     const groups = project.architecture.groups ?? [];
     const current = groups.find((g) => g.id === id);
@@ -891,7 +922,16 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
     // внутри planExpandShift); позиции видимых ДБ поддерева — новые.
     const plan = collapsed ? null : planExpandShift(project.architecture, id, liveRects);
     const nextGroups = groups.map((g) => (g.id === id ? { ...g, collapsed } : g));
-    const positions = plan?.positions;
+    // Свёртывание (v0.03.02a): уплотнение периметра по флагу «Уплотнение»
+    // ПОСЛЕ свёртывания — в той же операции истории (один шаг Ctrl+Z).
+    const compacted =
+      collapsed && (opts?.compact ?? false)
+        ? compactAfterCollapse(
+            { ...project.architecture, groups: nextGroups },
+            liveRects,
+          )
+        : null;
+    const positions = compacted ?? plan?.positions;
     const blocks = positions
       ? project.architecture.blocks.map((b) =>
           positions[b.id] ? { ...b, position: positions[b.id] } : b,
@@ -1002,8 +1042,11 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
   /** Свернуть/развернуть все ЛГ (Ф-72) — одна операция истории.
    *  Разворачивание (v0.03.01j): после снятия флагов рамки могут накладываться
    *  друг на друга — план сдвига применяется последовательно по ЛГ (в порядке
-   *  массива — верхний уровень раньше вложенных), всё в той же операции. */
-  setAllGroupsCollapsed: (collapsed) => {
+   *  массива — верхний уровень раньше вложенных), всё в той же операции.
+   *  Свёртывание (v0.03.02a): уплотнение периметра после установки флагов —
+   *  только по opts.compact (переключатель «Уплотнение»; по умолчанию
+   *  выключено — ручное размещение блоков сохраняется). */
+  setAllGroupsCollapsed: (collapsed, opts) => {
     const { project, past } = get();
     const groups = project.architecture.groups ?? [];
     if (groups.length === 0) return;
@@ -1032,6 +1075,19 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
         Object.assign(merged, plan.positions);
       }
       if (Object.keys(merged).length > 0) positions = merged;
+    } else {
+      // Свёртывание (v0.03.02a): уплотнение периметра по флагу «Уплотнение»
+      // ПОСЛЕ свёртывания — пустоты после скрытых ДБ закрываются, плашки ЛГ
+      // стягиваются к оставшемуся содержимому (критерий площади v0.03.02a);
+      // выключено — позиции не меняются.
+      architecture = {
+        ...architecture,
+        groups: groups.map((g) => ({ ...g, collapsed: true })),
+      };
+      if (opts?.compact ?? false) {
+        const compacted = compactAfterCollapse(architecture, null);
+        if (compacted) positions = compacted;
+      }
     }
     const nextGroups = (architecture.groups ?? []).map((g) =>
       g.id && g.collapsed === collapsed ? g : { ...g, collapsed },
@@ -1045,6 +1101,32 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       project: {
         ...project,
         architecture: { ...architecture, groups: nextGroups, blocks },
+      },
+    });
+    scheduleSave(get().project);
+  },
+
+  /** Название целевой системы (v0.03.02a): плашка в правом верхнем углу
+   *  рамки периметра. Пустое название — плашка-заполнитель; описание
+   *  сохраняется. Одна операция истории (Ctrl+Z возвращает прежнее). */
+  setSystemName: (name) => {
+    const { project, past } = get();
+    const trimmed = name.trim().slice(0, SYSTEM_NAME_LIMIT);
+    const description = project.architecture.system?.description;
+    if (trimmed === (project.architecture.system?.name ?? '')) return;
+    const system: SystemMeta | undefined =
+      trimmed || description
+        ? {
+            ...(trimmed ? { name: trimmed } : {}),
+            ...(description ? { description } : {}),
+          }
+        : undefined;
+    set({
+      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
+      future: [],
+      project: {
+        ...project,
+        architecture: { ...project.architecture, ...(system ? { system } : { system: undefined }) },
       },
     });
     scheduleSave(get().project);
@@ -1071,6 +1153,30 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
     const nextGroups = groups.map((g) => (expand.has(g.id) ? { ...g, collapsed: false } : g));
     set({ project: { ...project, architecture: { ...project.architecture, groups: nextGroups } } });
     scheduleSave(get().project);
+  },
+
+  /** Перенос ЛГ под нового родителя (v0.03.02a): вставка вырезанной ЛГ
+   *  в другую ЛГ создаёт вложенную ЛГ; parentId = null — верхний уровень.
+   *  Ограничения — canReparentGroup (самопод вложенность, глубина поддерева).
+   *  Позиции не меняются: рамка родителя охватывает потомка по построению
+   *  (computeGroupGeometry). Одна операция истории. */
+  reparentGroup: (id, parentId) => {
+    const { project, past } = get();
+    const groups = project.architecture.groups ?? [];
+    if (!canReparentGroup(groups, id, parentId)) return false;
+    const nextGroups = groups.map((g) => {
+      if (g.id !== id) return g;
+      const { parentId: _dropped, ...rest } = g;
+      return parentId ? { ...rest, parentId } : rest;
+    });
+    set({
+      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
+      future: [],
+      project: { ...project, architecture: { ...project.architecture, groups: nextGroups } },
+      selection: { kind: 'group', id },
+    });
+    scheduleSave(get().project);
+    return true;
   },
 
   /* ---------------------------------------------------------------- */

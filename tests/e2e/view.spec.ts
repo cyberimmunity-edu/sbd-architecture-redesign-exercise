@@ -32,6 +32,18 @@ async function dropCard(page: import('@playwright/test').Page, cardId: string, b
   await card.dispatchEvent('dragend', { dataTransfer });
 }
 
+/** Ожидание стабилизации прямоугольника элемента (канва дособирается —
+ *  fitView после монтирования; иначе клик разрывается перемещением рамки). */
+async function waitBoxStable(locator: import('@playwright/test').Locator): Promise<void> {
+  let prev: string | null = null;
+  for (let i = 0; i < 40; i += 1) {
+    const cur = JSON.stringify(await locator.boundingBox());
+    if (prev !== null && cur === prev) return;
+    prev = cur;
+    await locator.page().waitForTimeout(200);
+  }
+}
+
 /** Трансформация узла канвы «x,y» — для сравнения позиций до/после раскладки. */
 async function nodeTransform(page: import('@playwright/test').Page, id: string): Promise<string> {
   const style = (await page.locator(`.react-flow__node[data-id="${id}"]`).getAttribute('style')) ?? '';
@@ -235,4 +247,46 @@ test('v0.01.10: высота области «Цели безопасности�
   await page.waitForTimeout(300);
   const heightReloaded = (await goalsPanel.boundingBox())?.height ?? 0;
   expect(Math.abs(heightReloaded - heightAfter)).toBeLessThanOrEqual(6);
+});
+
+test('v0.03.02a: плашка названия целевой системы в правом верхнем углу периметра, правка по клику', async ({
+  page,
+}) => {
+  // Пример «Робот»: название из секции system (architecture.yaml/state.yaml).
+  const plate = page.getByTestId('system-name-plate');
+  await expect(plate).toContainText('Автономный коммунальный робот');
+  // Канва дособирается (fitView после монтирования) — ждём стабильности.
+  await waitBoxStable(plate);
+
+  // Плашка — в правом верхнем углу рамки периметра (правее середины рамки,
+  // в полосе отступа над содержимым).
+  const layout = await page.evaluate(() => {
+    const plateEl = document.querySelector('[data-testid="system-name-plate"]')!;
+    const frameEl = document.querySelector('.react-flow__node[data-id="__perimeter"]')!;
+    const p = plateEl.getBoundingClientRect();
+    const f = frameEl.getBoundingClientRect();
+    return { plate: { x: p.x, y: p.y, w: p.width, h: p.height }, frame: { x: f.x, y: f.y, w: f.width, h: f.height } };
+  });
+  expect(layout.plate.x + layout.plate.w / 2).toBeGreaterThan(layout.frame.x + layout.frame.w / 2);
+  expect(layout.plate.y).toBeLessThan(layout.frame.y + 40);
+
+  // Правка: клик по плашке — инлайн-ввод, Enter — сохранение.
+  await plate.click();
+  const input = page.getByTestId('system-name-input');
+  await expect(input).toBeVisible();
+  await input.fill('Моя целевая система');
+  await input.press('Enter');
+  await expect(plate).toContainText('Моя целевая система');
+
+  // Одна операция истории: Ctrl+Z возвращает прежнее название.
+  await page.keyboard.press('Control+z');
+  await expect(plate).toContainText('Автономный коммунальный робот');
+
+  // Автосохранение (localStorage) хранит название в модели архитектуры.
+  await page.waitForTimeout(600);
+  const saved = await page.evaluate(() =>
+    JSON.parse(window.localStorage.getItem('skib-lab-state-v1') as string).architecture?.system
+      ?.name,
+  );
+  expect(saved).toBe('Автономный коммунальный робот');
 });

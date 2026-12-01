@@ -393,7 +393,12 @@ export function TopBar(props: TopBarProps) {
             <DropdownMenuItem
               data-testid="lg-collapse-all"
               disabled={lgGroups.length === 0}
-              onSelect={() => setAllGroupsCollapsed(true)}
+              onSelect={() =>
+                // Уплотнение периметра при свёртывании — по флагу вида (v0.03.02a).
+                setAllGroupsCollapsed(true, {
+                  compact: useViewStore.getState().compactOnCollapse,
+                })
+              }
             >
               <ChevronDown className="mr-1.5 h-3.5 w-3.5" aria-hidden />
               {ru.topBar.lgCollapseAll}

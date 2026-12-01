@@ -153,6 +153,9 @@ export const DEMO_PUML = `@startuml
 /** state.yaml шага 1 примера 1: C_системы = 486 (см. 14.4 ТЗ). */
 export const DEMO_STATE_YAML = `version: 1
 architecture:
+  system:
+    name: "Автономный коммунальный робот"
+    description: "Пример 1: уборка и полив городской территории, взаимодействие со смежными системами"
   blocks:
     - id: blk-perc
       name: "01. Подсистема восприятия"

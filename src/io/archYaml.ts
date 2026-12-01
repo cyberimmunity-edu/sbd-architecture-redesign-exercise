@@ -79,6 +79,19 @@ export function parseArchInner(data: unknown): ParseResult<Architecture> {
           })),
         }
       : {}),
+    // Название и описание целевой системы (v0.03.02a): секция `system`
+    // существовала в формате с начала (примеры, fixtures), но при разборе
+    // отбрасывалась. Пустая секция или оба поля пустые — поле не выводится.
+    ...(raw.system && (raw.system.name?.trim() || raw.system.description?.trim())
+      ? {
+          system: {
+            ...(raw.system.name?.trim() ? { name: raw.system.name.trim() } : {}),
+            ...(raw.system.description?.trim()
+              ? { description: raw.system.description.trim() }
+              : {}),
+          },
+        }
+      : {}),
   };
   const normalized = normalizeGroups(model);
   groupIssues.push(...normalized.issues);
@@ -143,15 +156,19 @@ export function parseArchitectureYaml(text: string): ParseResult<Architecture> {
   return parseArchitectureData(data);
 }
 
-/** Экспорт архитектуры: блоки, стрелки и логические группы с координатами (Ф-24). */
+/** Экспорт архитектуры: блоки, стрелки и логические группы с координатами (Ф-24).
+ *  Название/описание целевой системы (v0.03.02a): явный аргумент system
+ *  приоритетен (совместимость с прежними вызовами); без него — секция
+ *  `system` из модели (прочитанная из файла или заданная на канве). */
 export function serializeArchitectureYaml(
   architecture: Architecture,
   system?: { name?: string; description?: string },
 ): string {
+  const systemMeta = system ?? architecture.system;
   const payload: Record<string, unknown> = {
     version: FILE_VERSION,
-    ...(system && (system.name || system.description)
-      ? { system: { name: system.name ?? '', description: system.description ?? '' } }
+    ...(systemMeta && (systemMeta.name || systemMeta.description)
+      ? { system: { name: systemMeta.name ?? '', description: systemMeta.description ?? '' } }
       : {}),
     blocks: architecture.blocks.map((b) => ({
       id: b.id,

@@ -105,6 +105,37 @@ export function depthAllowed(groups: DomainGroup[], parentId: string | null): bo
   return depthUnderParent(groups, parentId) < MAX_LG_DEPTH;
 }
 
+/**
+ * Допустим ли перенос ЛГ (с ДБ и вложенными ЛГ) под нового родителя
+ * (v0.03.02a: вырезание и вставка ЛГ для создания вложенных ЛГ).
+ * Правила: ЛГ и новый родитель существуют; ЛГ не вкладывается в саму себя
+ * или своё поддерево; самая глубокая ЛГ переносимого поддерева после
+ * переноса остаётся в пределах MAX_LG_DEPTH. null — на верхний уровень
+ * (перенос всегда допустим для существующей ЛГ).
+ */
+export function canReparentGroup(
+  groups: DomainGroup[],
+  id: string,
+  newParentId: string | null,
+): boolean {
+  const byId = new Map(groups.map((g) => [g.id, g]));
+  if (!byId.has(id)) return false;
+  if (newParentId === null) return true;
+  if (!byId.has(newParentId) || newParentId === id) return false;
+  // Новый родитель внутри поддерева переносимой ЛГ — цикл вложенности.
+  if (groupSubtree(groups, id).includes(newParentId)) return false;
+  // Глубина самого глубокого члена поддерева относительно переносимой ЛГ.
+  const depths = groupDepths(groups);
+  const ownDepth = depths.get(id) ?? 0;
+  let relativeDepth = 0;
+  for (const groupId of groupSubtree(groups, id)) {
+    relativeDepth = Math.max(relativeDepth, (depths.get(groupId) ?? 0) - ownDepth);
+  }
+  // Глубина ЛГ после переноса: глубина нового родителя + 1 (+ собственная
+  // относительная глубина); валидные глубины — 0…MAX_LG_DEPTH − 1.
+  return depthUnderParent(groups, newParentId) + relativeDepth < MAX_LG_DEPTH;
+}
+
 /* ------------------------------------------------------------------ */
 /* Членство                                                            */
 /* ------------------------------------------------------------------ */

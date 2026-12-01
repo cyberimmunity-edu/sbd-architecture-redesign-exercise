@@ -62,6 +62,16 @@
  * по домену, рамке и канве) — команды ЛГ; Delete удаляет выбранную ЛГ
  * (ДБ остаются, Ф-73); подсветка/фокус скрытого ДБ раскрывает его ЛГ
  * (revealDomains, Ф-76). Меню ЛГ продублировано в тулбаре «Правка» (TopBar).
+ * Пакетные операции с ЛГ (v0.03.02a): кнопка «Рамка» включает режим рамки
+ * выделения (selectionOnDrag — перетаскивание по канве выделяет ДБ);
+ * буфер обмена — вырезание (контекстное меню или Ctrl+X/C) выделенных ДБ
+ * или ЛГ и вставка (контекстное меню рамки ЛГ/канвы или Ctrl+V): несколько
+ * ДБ переносятся в ЛГ одной операцией истории, вырезанная ЛГ вкладывается
+ * в другую ЛГ (вложенная ЛГ) или выносится на верхний уровень
+ * (reparentGroup — ограничение глубины MAX_LG_DEPTH и запрет вложенности
+ * в своё поддерево — canReparentGroup). Масштаб канвы ограничен
+ * MIN_CANVAS_ZOOM (v0.03.02a: 0.08 вместо 0.25 — крупные диаграммы
+ * вмещаются на экран кнопкой «вместить»).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
@@ -75,6 +85,7 @@ import {
   Panel,
   ReactFlow,
   ReactFlowProvider,
+  SelectionMode,
   useEdgesState,
   useNodesState,
   useReactFlow,
@@ -86,7 +97,16 @@ import {
   type Viewport,
 } from '@xyflow/react';
 import { Button } from '@/components/ui/button';
-import { ChevronsDownUp, ChevronsUpDown, Crosshair, Network, Scaling, Waypoints } from 'lucide-react';
+import {
+  BoxSelect,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Crosshair,
+  Network,
+  Scaling,
+  Shrink,
+  Waypoints,
+} from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useSkibStore } from '../store/projectStore';
 import { FOCUS_NODE_EVENT, FOCUS_RECT_EVENT, useViewStore } from '../store/viewStore';
@@ -95,6 +115,7 @@ import { recalcCoverage } from '../engine/coverage';
 import { computeAutoLayout } from '../engine/layout';
 import {
   blockRect,
+  canReparentGroup,
   computeGroupGeometry,
   computeGroupVisibility,
   clampDragDelta,
@@ -114,7 +135,7 @@ import {
 import { domainSizeFactors, sizeForFactor } from '../engine/sizing';
 import type { RoutingCacheData } from '../store/viewStore';
 import { depthAllowed } from '../engine/groups';
-import { LG_COLORS, MAX_DOMAIN_GROUPS, MAX_LG_DEPTH } from '../engine/types';
+import { LG_COLORS, MAX_DOMAIN_GROUPS, MAX_LG_DEPTH, SYSTEM_NAME_LIMIT } from '../engine/types';
 import {
   frameBounds,
   FRAME_PADDING,
@@ -135,13 +156,20 @@ import { CanvasControls } from './CanvasControls';
 import { RoutingEdge, type RoutingEdgeData } from './RoutingEdge';
 import { ru } from '../i18n/ru';
 import { HIGHLIGHT_COLOR, TRUST_COLORS } from './status';
+import { MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from './canvasZoom';
 import { canvasBackgroundColor, canvasGridColor, edgeLabelColor, minimapBackgroundColor, minimapMaskColor, useSkibTheme } from './theme';
 
-/** Данные рамки периметра целевой системы. */
+/** Данные рамки периметра целевой системы.
+ *  systemName (v0.03.02a) — название целевой системы: плашка в правом
+ *  верхнем углу рамки; onSystemNameChange — правка (инлайн-ввод по клику). */
 export interface PerimeterNodeData extends Record<string, unknown> {
   label: string;
   width: number;
   height: number;
+  /** Название целевой системы (пустое — заполнитель). */
+  systemName?: string;
+  /** Сохранение названия (одна операция истории). */
+  onSystemNameChange?: (name: string) => void;
 }
 
 /** Тип рамки периметра. */
@@ -212,8 +240,8 @@ function FocusController() {
         { x: minX, y: minY, width: maxX - minX, height: maxY - minY },
         width,
         height,
-        0.25,
-        2,
+        MIN_CANVAS_ZOOM,
+        MAX_CANVAS_ZOOM,
         0.12,
       );
       void setViewport(viewport, { duration: 420 });
@@ -335,8 +363,21 @@ function dragClampBounds(
   return coversAll ? null : frameFromRects([...allInternal.values()], FRAME_PADDING);
 }
 
-/** Рамка периметра целевой системы — неинтерактивный узел под доменами. */
+/** Рамка периметра целевой системы — неинтерактивный узел под доменами.
+ *  Плашка названия системы (v0.03.02a) — правый верхний угол, в полосе
+ *  отступа FRAME_PADDING над содержимым: клик — инлайн-правка (Enter или
+ *  потеря фокуса — сохранить, Escape — отменить), пустое название —
+ *  заполнитель. Плашка интерактивна (pointer-events: auto поверх
+ *  прозрачной для курсора рамки), тело рамки — нет (v0.03.02a). */
 function PerimeterNode({ data }: NodeProps<PerimeterFlowNode>) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const name = data.systemName ?? '';
+  const commit = () => {
+    setEditing(false);
+    const trimmed = draft.trim();
+    if (trimmed !== name) data.onSystemNameChange?.(trimmed);
+  };
   return (
     <div
       className="pointer-events-none flex h-full w-full items-start justify-start rounded-lg"
@@ -352,6 +393,51 @@ function PerimeterNode({ data }: NodeProps<PerimeterFlowNode>) {
       >
         {data.label}
       </span>
+      {/* Плашка названия целевой системы (v0.03.02a): клик — правка;
+          браузерное меню по правому клику гасится. */}
+      <div
+        className="nopan absolute right-3 top-1.5 flex max-w-[min(480px,calc(100%-160px))] items-center rounded-md border border-border bg-popover/95 px-2 py-0.5 shadow-sm"
+        style={{ transform: 'translateY(-2px)', pointerEvents: 'auto', cursor: 'text' }}
+        data-testid="system-name-plate"
+        title={name ? ru.canvas.systemPlateTitle(name) : ru.canvas.systemPlateEmptyTitle}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (!editing) {
+            setDraft(name);
+            setEditing(true);
+          }
+        }}
+        onContextMenu={(event) => event.preventDefault()}
+        onDoubleClick={(event) => event.stopPropagation()}
+      >
+        {editing ? (
+          <input
+            className="w-[280px] bg-transparent text-[11px] font-medium text-foreground outline-none"
+            value={draft}
+            maxLength={SYSTEM_NAME_LIMIT}
+            autoFocus
+            data-testid="system-name-input"
+            aria-label={ru.canvas.systemNameAria}
+            placeholder={ru.canvas.systemNamePlaceholder}
+            onChange={(event) => setDraft(event.target.value)}
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === 'Enter') commit();
+              else if (event.key === 'Escape') setEditing(false);
+            }}
+            onBlur={commit}
+          />
+        ) : (
+          <span
+            className={`truncate text-[11px] font-medium ${
+              name ? 'text-foreground' : 'italic text-muted-foreground/70'
+            }`}
+          >
+            {name || ru.canvas.systemNamePlaceholder}
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -373,6 +459,8 @@ function domainNodeSignature(node: CanvasNode): string {
       node.position.x,
       node.position.y,
       data.label ?? '-',
+      // Название системы в сигнатуре: плашка периметра обновляется при правке.
+      data.systemName ?? '-',
       data.width ?? '-',
       data.height ?? '-',
     ].join('|');
@@ -426,9 +514,24 @@ function CanvasInner() {
   const setDomainsGroup = useSkibStore((s) => s.setDomainsGroup);
   // Свёртывание/развёртывание с автораздвижением (v0.03.01j, Ф-72).
   const setGroupCollapsed = useSkibStore((s) => s.setGroupCollapsed);
+  // Название целевой системы (v0.03.02a): плашка на рамке периметра.
+  const setSystemName = useSkibStore((s) => s.setSystemName);
   // Мультивыбор доменов ДАП (v0.02.03, Ф-74): Ctrl-клик и рамка выбора.
   const domainSelection = useViewStore((s) => s.domainSelection);
   const setDomainSelection = useViewStore((s) => s.setDomainSelection);
+  // Пакетные операции с ЛГ (v0.03.02a): режим рамки выделения, буфер обмена
+  // (вырезание/вставка ДБ и ЛГ), перенос ЛГ под родителя (вложенные ЛГ);
+  // уплотнение периметра при свёртывании — опция вида (по умолчанию выкл —
+  // ручное размещение сохраняется).
+  const boxSelect = useViewStore((s) => s.boxSelect);
+  const toggleBoxSelect = useViewStore((s) => s.toggleBoxSelect);
+  const compactOnCollapse = useViewStore((s) => s.compactOnCollapse);
+  const toggleCompactOnCollapse = useViewStore((s) => s.toggleCompactOnCollapse);
+  const clipboard = useViewStore((s) => s.clipboard);
+  const cutDomains = useViewStore((s) => s.cutDomains);
+  const cutGroup = useViewStore((s) => s.cutGroup);
+  const clearClipboard = useViewStore((s) => s.clearClipboard);
+  const reparentGroup = useSkibStore((s) => s.reparentGroup);
   // Настройки вида канвы (v0.01.02): показ стрелок и фокус на периметре.
   // Свёрнутые порты стрелок (v0.01.03): ключ `${blockId}:in|out` → свёрнут.
   // Подсветка из таблицы ДВБ (v0.01.04): идентификатор домена под курсором.
@@ -579,8 +682,17 @@ function CanvasInner() {
           label: ru.canvas.perimeter,
           width: frame.width,
           height: frame.height,
+          // Плашка названия целевой системы (v0.03.02a, правый верхний угол).
+          systemName: project.architecture.system?.name ?? '',
+          onSystemNameChange: setSystemName,
         },
-        style: { width: frame.width, height: frame.height },
+        // pointerEvents: 'none' (v0.03.02a): рамка периметра — чисто
+        // декоративный узел, охватывающий всю диаграмму; React Flow даёт
+        // обёртке pointer-events: all (глобальные обработчики мыши узлов),
+        // и обёртка перехватывала второй клик пары «двойной клик» по плашке
+        // ЛГ и клики по доменам у границы периметра. node.style применяется
+        // ПОСЛЕ pointerEvents обёртки — гашение доходит до React Flow.
+        style: { width: frame.width, height: frame.height, pointerEvents: 'none' },
       });
     }
     for (const block of visibleBlocks) {
@@ -644,6 +756,9 @@ function CanvasInner() {
     // Автоматические размеры доменов (v0.01.08).
     sizeMode,
     sizeFactors,
+    // Плашка названия системы (v0.03.02a).
+    project.architecture.system?.name,
+    setSystemName,
   ]);
 
   // Состояние узлов канвы: живёт до трассировки — routing читает актуальные
@@ -717,15 +832,24 @@ function CanvasInner() {
         collapsed: geometry.collapsed,
         empty: geometry.empty,
         memberCount: project.architecture.blocks.filter((b) => b.groupId === group.id).length,
-        selected: selection?.kind === 'group' && selection.id === group.id,
         dropTarget: dropGroup === group.id,
+        onSelect: (groupId: string) => {
+          // Клик по плашке — выбор группы (Ф-70); мультивыбор ДБ сбрасывается,
+          // чтобы команды «ЛГ» не применялись к ДБ.
+          setSelection({ kind: 'group', id: groupId });
+          setDomainSelection([]);
+        },
         onToggleCollapse: (groupId: string) => {
           const current = useSkibStore
             .getState()
             .project.architecture.groups?.find((g) => g.id === groupId);
           // Свёртывание/развёртывание с автораздвижением (v0.03.01j): план
           // сдвига строится по живым габаритам канвы; одна операция истории.
-          setGroupCollapsed(groupId, !(current?.collapsed ?? false), liveRects);
+          // Уплотнение при свёртывании — по флагу вида (v0.03.02a, по умолчанию
+          // выкл): флаг читается в момент жеста — без пересборки узлов канвы.
+          setGroupCollapsed(groupId, !(current?.collapsed ?? false), liveRects, {
+            compact: useViewStore.getState().compactOnCollapse,
+          });
         },
         onOpenMenu: (groupId: string, x: number, y: number) => {
           setCtxMenu({ kind: 'group', groupId, x, y });
@@ -759,7 +883,6 @@ function CanvasInner() {
     project.architecture,
     visibility,
     frameGeometry,
-    selection,
     dropGroup,
     liveRects,
     setGroupCollapsed,
@@ -1126,7 +1249,13 @@ function CanvasInner() {
       // Сигнатуры исчезнувших узлов убираются, чтобы повторное добавление
       // (развёртывание ЛГ) гарантированно обновило узел.
       nodeSignaturesRef.current = nextSigs;
-      return result;
+      // Узлы-рамки ЛГ сохраняются из предыдущего состояния (v0.03.02a):
+      // memo nodes их не содержит, и без сохранения каждая смена выделения
+      // (клик по домену/плашке) выкидывала рамки из состояния канвы на кадр —
+      // React Flow помечал заново добавленные рамки visibility: hidden до
+      // перемера, и второй клик пары «двойной клик» по плашке уходил в панель.
+      const lgFrames = prev.filter((node) => node.type === 'lgframe');
+      return lgFrames.length > 0 ? [...result, ...lgFrames] : result;
     });
   }, [nodes, setRfNodes]);
   useEffect(() => {
@@ -1162,18 +1291,23 @@ function CanvasInner() {
             a.collapsed === b.collapsed &&
             a.empty === b.empty &&
             a.memberCount === b.memberCount &&
-            a.selected === b.selected &&
             a.dropTarget === b.dropTarget
           );
         });
       if (same) return prev;
       const base = prev.filter((node) => node.type !== 'lgframe');
       const prevById = new Map(prev.map((item) => [item.id, item]));
-      const merged = lgNodes.map((node) =>
-        draggingGroup && node.id === draggingGroup && prevById.has(node.id)
-          ? (prevById.get(node.id) as CanvasNode)
-          : node,
-      );
+      // Измеренные габариты React Flow переносятся в новые объекты рамок
+      // (v0.03.02a): без них рамка помечается visibility: hidden до перемера
+      // и «пропадает» на кадр — двойной клик по плашке терял второй клик
+      // пары (он уходил в панель), клики по доменам под рамкой — в панель.
+      const merged = lgNodes.map((node) => {
+        if (draggingGroup && node.id === draggingGroup && prevById.has(node.id)) {
+          return prevById.get(node.id) as CanvasNode;
+        }
+        const old = prevById.get(node.id);
+        return old?.measured ? { ...node, measured: old.measured } : node;
+      });
       return [...base, ...merged];
     });
   }, [lgNodes, draggingGroupId, setRfNodes]);
@@ -1628,19 +1762,74 @@ function CanvasInner() {
 
   /* Контекстные меню (v0.02.03): по домену — команды ЛГ для мультивыбора;
      по рамке ЛГ — свёртывание, переименование, цвет, вложенная ЛГ, удаление;
-     по канве — создание ЛГ из выделенных. */
+     по канве — создание ЛГ из выделенных. Пакетные операции (v0.03.02a):
+     вырезание выделенных ДБ/ЛГ в буфер обмена и вставка — в ЛГ (контекстное
+     меню рамки), на канву (меню канвы: ДБ — вне ЛГ, ЛГ — верхний уровень). */
   const ctxEntries = useMemo<ContextMenuEntry[]>(() => {
     const groups = project.architecture.groups ?? [];
     const selected = domainSelection;
     const groupedSelected = selected.filter((id) =>
       project.architecture.blocks.some((b) => b.id === id && b.groupId),
     ).length;
+    // Вставляемые ДБ: вырезанные, существующие в проекте и внутренние
+    // (внешние системы в ЛГ не входят — 3.5).
+    const pasteIds =
+      clipboard?.kind === 'blocks'
+        ? clipboard.ids.filter((id) =>
+            project.architecture.blocks.some((b) => b.id === id && !b.external),
+          )
+        : [];
+    const pasteGroupName = (groupId: string): string | null =>
+      groups.find((g) => g.id === groupId)?.name ?? null;
+    const pasteGroupHint = (targetId: string | null): string | undefined => {
+      if (!clipboard || clipboard.kind !== 'group') return undefined;
+      if (targetId === null) return undefined;
+      if (!groups.some((g) => g.id === clipboard.id)) return ru.lg.pasteHintGone;
+      if (groupSubtree(groups, clipboard.id).includes(targetId)) return ru.lg.pasteHintSelf;
+      if (!canReparentGroup(groups, clipboard.id, targetId)) return ru.lg.pasteHintDepth;
+      return undefined;
+    };
+    const pasteBlocksInto = (groupId: string | null, groupName: string | null): void => {
+      const ids = pasteIds;
+      if (ids.length === 0) return;
+      setDomainsGroup(ids, groupId);
+      clearClipboard();
+      toast({ title: ru.lg.pastedBlocks(ids.length, groupName) });
+    };
+    const pasteGroupInto = (targetId: string | null): void => {
+      if (!clipboard || clipboard.kind !== 'group') return;
+      const child = groups.find((g) => g.id === clipboard.id)?.name ?? clipboard.id;
+      const ok = reparentGroup(clipboard.id, targetId);
+      if (ok) {
+        clearClipboard();
+        const parent = targetId === null ? null : pasteGroupName(targetId);
+        toast({ title: ru.lg.pastedGroup(child, parent) });
+      } else {
+        toast({
+          title: pasteGroupHint(targetId) === ru.lg.pasteHintSelf ? ru.lg.pasteFailedSelf : ru.lg.pasteFailedDepth,
+          variant: 'destructive',
+        });
+      }
+    };
+    const clipboardBlocksCount = pasteIds.length;
+    const clipboardGroupReady =
+      clipboard?.kind === 'group' && groups.some((g) => g.id === clipboard.id);
     if (ctxMenu?.kind === 'domain') {
       return [
         {
           label: ru.lg.menuDomainTitle,
           disabled: true,
           hint: ru.lg.selectedCount(selected.length),
+        },
+        {
+          label: ru.lg.ctxCutDomains(selected.length),
+          disabled: selected.length === 0,
+          testId: 'lg-ctx-cut-blocks',
+          onSelect: () => {
+            if (selected.length === 0) return;
+            cutDomains(selected);
+            toast({ title: ru.lg.cutDoneBlocks(selected.length) });
+          },
         },
         {
           label: ru.lg.ctxCreate(selected.length),
@@ -1676,6 +1865,10 @@ function CanvasInner() {
       const group = groups.find((g) => g.id === ctxMenu.groupId);
       if (!group) return [];
       const collapsed = group.collapsed ?? false;
+      const selfPasteDisabled =
+        !clipboard ||
+        clipboard.kind !== 'group' ||
+        !canReparentGroup(groups, clipboard.id, group.id);
       return [
         {
           label: ru.lg.menuGroupTitle(group.name),
@@ -1685,7 +1878,15 @@ function CanvasInner() {
         {
           label: collapsed ? ru.lg.ctxExpand : ru.lg.ctxCollapse,
           testId: 'lg-ctx-toggle',
-          onSelect: () => updateGroup(group.id, { collapsed: !collapsed }),
+          // Свёртывание/развёртывание через setGroupCollapsed (v0.03.02a):
+          // развёртывание — автораздвижение (planExpandShift), свёртывание —
+          // уплотнение периметра (compactAfterCollapse) по флагу вида
+          // «Уплотнение» (по умолчанию выкл — позиции сохраняются), как у
+          // кнопки на плашке; updateGroup менял только флаг (расхождение с 0.03.01j).
+          onSelect: () =>
+            setGroupCollapsed(group.id, !collapsed, liveRects, {
+              compact: useViewStore.getState().compactOnCollapse,
+            }),
         },
         {
           label: ru.lg.ctxRename,
@@ -1711,6 +1912,36 @@ function CanvasInner() {
             );
           },
         },
+        /* Вставка в ЛГ (v0.03.02a): вырезанные ДБ — перенос в группу,
+           вырезанная ЛГ — вложенная ЛГ (canReparentGroup — глубина и поддерево). */
+        ...(clipboardBlocksCount > 0
+          ? [
+              {
+                label: ru.lg.ctxPasteBlocks(clipboardBlocksCount, group.name),
+                testId: 'lg-ctx-paste-blocks',
+                onSelect: () => pasteBlocksInto(group.id, group.name),
+              },
+            ]
+          : []),
+        ...(clipboardGroupReady
+          ? [
+              {
+                label: ru.lg.ctxPasteGroupInto(group.name),
+                disabled: selfPasteDisabled,
+                hint: pasteGroupHint(group.id),
+                testId: 'lg-ctx-paste-group',
+                onSelect: () => pasteGroupInto(group.id),
+              },
+            ]
+          : []),
+        {
+          label: ru.lg.ctxCutGroup,
+          testId: 'lg-ctx-cut-group',
+          onSelect: () => {
+            cutGroup(group.id);
+            toast({ title: ru.lg.cutDoneGroup(group.name) });
+          },
+        },
         { kind: 'separator' },
         {
           kind: 'swatches',
@@ -1728,6 +1959,7 @@ function CanvasInner() {
         },
       ];
     }
+    /* Меню канвы: вставка вырезанного на верхний уровень (v0.03.02a). */
     return [
       {
         label: ru.lg.ctxCreate(selected.length),
@@ -1742,8 +1974,41 @@ function CanvasInner() {
           );
         },
       },
+      ...(clipboardBlocksCount > 0
+        ? [
+            {
+              label: ru.lg.ctxPasteBlocksRoot(clipboardBlocksCount),
+              testId: 'lg-ctx-paste-blocks-root',
+              onSelect: () => pasteBlocksInto(null, null),
+            },
+          ]
+        : []),
+      ...(clipboardGroupReady
+        ? [
+            {
+              label: ru.lg.ctxPasteGroupRoot,
+              testId: 'lg-ctx-paste-group-root',
+              onSelect: () => pasteGroupInto(null),
+            },
+          ]
+        : []),
     ];
-  }, [ctxMenu, project.architecture, domainSelection, setDomainsGroup, updateGroup, deleteGroup]);
+  }, [
+    ctxMenu,
+    project.architecture,
+    domainSelection,
+    clipboard,
+    liveRects,
+    setDomainsGroup,
+    setGroupCollapsed,
+    updateGroup,
+    deleteGroup,
+    reparentGroup,
+    cutDomains,
+    cutGroup,
+    clearClipboard,
+    toast,
+  ]);
 
   // Автоматическая раскладка (v0.01.03, v0.01.07): слои по связям внутри
   // периметра, внешние системы по сторонам рамки (источники — слева,
@@ -1776,25 +2041,89 @@ function CanvasInner() {
 
   // Delete удаляет выбранную стрелку (НФ-10) или выбранную ЛГ (Ф-73: ДБ
   // остаются, становятся несгруппированными); домены удаляются из инспектора (Ф-15).
+  // Пакетные операции (v0.03.02a): Ctrl+X/C — вырезать выделенные ДБ
+  // (мультивыбор) или выбранную ЛГ в буфер обмена; Ctrl+V — вставить:
+  // ДБ — в выбранную ЛГ (без выбранной ЛГ — вне ЛГ), ЛГ — внутрь выбранной
+  // ЛГ (вложенная ЛГ) или на верхний уровень. Физические клавиши
+  // (event.code) — одинаково для русской и английской раскладок.
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (event.key !== 'Delete') return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
         return;
       }
-      const current = useSkibStore.getState().selection;
-      if (current?.kind === 'edge') {
+      const view = useViewStore.getState();
+      const store = useSkibStore.getState();
+      if (event.key === 'Delete') {
+        const current = store.selection;
+        if (current?.kind === 'edge') {
+          event.preventDefault();
+          deleteEdge(current.id);
+        } else if (current?.kind === 'group') {
+          event.preventDefault();
+          deleteGroup(current.id);
+        }
+        return;
+      }
+      if (!event.ctrlKey && !event.metaKey) return;
+      if (event.altKey || event.shiftKey) return;
+      const groups = store.project.architecture.groups ?? [];
+      const blockById = new Map(store.project.architecture.blocks.map((b) => [b.id, b]));
+      if (event.code === 'KeyX' || event.code === 'KeyC') {
+        // Вырезание ≡ копирование: перенос происходит при вставке.
+        if (view.domainSelection.length > 0) {
+          event.preventDefault();
+          view.cutDomains(view.domainSelection);
+          toast({ title: ru.lg.cutDoneBlocks(view.domainSelection.length) });
+        } else if (store.selection?.kind === 'group') {
+          const group = groups.find((g) => g.id === store.selection!.id);
+          if (!group) return;
+          event.preventDefault();
+          view.cutGroup(group.id);
+          toast({ title: ru.lg.cutDoneGroup(group.name) });
+        }
+        return;
+      }
+      if (event.code === 'KeyV') {
+        const clipboard = view.clipboard;
+        if (!clipboard) return;
+        const targetGroupId = store.selection?.kind === 'group' ? store.selection.id : null;
+        if (clipboard.kind === 'blocks') {
+          const ids = clipboard.ids.filter(
+            (id) => blockById.get(id) && !blockById.get(id)!.external,
+          );
+          if (ids.length === 0) {
+            view.clearClipboard();
+            toast({ title: ru.lg.pasteHintGone, variant: 'destructive' });
+            return;
+          }
+          event.preventDefault();
+          setDomainsGroup(ids, targetGroupId);
+          view.clearClipboard();
+          const name = targetGroupId ? groups.find((g) => g.id === targetGroupId)?.name ?? null : null;
+          toast({ title: ru.lg.pastedBlocks(ids.length, name) });
+          return;
+        }
         event.preventDefault();
-        deleteEdge(current.id);
-      } else if (current?.kind === 'group') {
-        event.preventDefault();
-        deleteGroup(current.id);
+        const child = groups.find((g) => g.id === clipboard.id)?.name ?? clipboard.id;
+        const ok = reparentGroup(clipboard.id, targetGroupId);
+        if (ok) {
+          view.clearClipboard();
+          const parent = targetGroupId ? groups.find((g) => g.id === targetGroupId)?.name ?? null : null;
+          toast({ title: ru.lg.pastedGroup(child, parent) });
+        } else {
+          const selfBlocked =
+            targetGroupId !== null && groupSubtree(groups, clipboard.id).includes(targetGroupId);
+          toast({
+            title: selfBlocked ? ru.lg.pasteFailedSelf : ru.lg.pasteFailedDepth,
+            variant: 'destructive',
+          });
+        }
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [deleteEdge, deleteGroup]);
+  }, [deleteEdge, deleteGroup, reparentGroup, setDomainsGroup, toast]);
 
   // Сброс карточки функции на канву (v0.01.06): на свободном месте сразу
   // создаётся новый домен безопасности с функцией внутри; на внутреннем
@@ -1870,6 +2199,19 @@ function CanvasInner() {
         onConnectEnd={handleConnectEnd}
         connectionMode={ConnectionMode.Loose}
         onEdgesDelete={(deleted) => deleted.forEach((edge) => handleEdgeDelete(edge.id))}
+        // Двойной клик по плашке/свёрнутому блоку ЛГ — переименование (Ф-70).
+        // С v0.03.02a обработчик на уровне канвы: перетаскивание React Flow
+        // захватывает указатель на второй клик пары, и dblclick доходит до
+        // обёртки узла, а не до плашки.
+        onNodeDoubleClick={(_, node) => {
+          if (node.type === 'lgframe') {
+            window.dispatchEvent(
+              new CustomEvent('skib-lg-dialog', {
+                detail: { mode: 'rename', groupId: node.id },
+              }),
+            );
+          }
+        }}
         onNodeClick={(_, node) => {
           if (node.id === '__perimeter') return;
           if (node.type === 'lgframe') {
@@ -1891,6 +2233,15 @@ function CanvasInner() {
         onNodeContextMenu={(event, node) => {
           if (node.id === '__perimeter') return;
           event.preventDefault();
+          // Мультивыбор ДБ (рамка выделения/Ctrl-клик, два и более) — меню
+          // пакетных команд ДБ, выделение сохраняется (v0.03.02a). Обёртка
+          // рамки ЛГ перехватывает правый клик в полосе отступа рамки
+          // (draggable → pointer-events: all) — без этого ветвления пакетное
+          // выделение сбрасывалось бы подменой меню группы (v0.03.02a).
+          if (useViewStore.getState().domainSelection.length > 1) {
+            setCtxMenu({ kind: 'domain', x: event.clientX, y: event.clientY });
+            return;
+          }
           if (node.type === 'lgframe') {
             setSelection({ kind: 'group', id: node.id });
             setDomainSelection([]);
@@ -1907,6 +2258,15 @@ function CanvasInner() {
         }}
         onPaneContextMenu={(event) => {
           event.preventDefault();
+          // Мультивыбор ДБ (рамка выделения/Ctrl-клик, два и более) — меню
+          // пакетных команд ДБ, выделение сохраняется (v0.03.02a): правый клик
+          // по канве внутри или вне рамок ЛГ не сбрасывает рамку выделения и
+          // не подменяет пакетные команды менюшкой группы. Одиночное выделение
+          // ведёт по-старому: меню рамки ЛГ или меню канвы.
+          if (useViewStore.getState().domainSelection.length > 1) {
+            setCtxMenu({ kind: 'domain', x: event.clientX, y: event.clientY });
+            return;
+          }
           const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
           // Правый клик внутри развёрнутой рамки — меню этой ЛГ (наименьший
           // содержащий прямоугольник); по свободному месту — меню канвы.
@@ -1932,6 +2292,15 @@ function CanvasInner() {
             setCtxMenu({ kind: 'pane', x: event.clientX, y: event.clientY });
           }
         }}
+        // Правый клик по выделению рамкой (v0.03.02a): React Flow накрывает
+        // выделенные узлы оверлеем переноса (.react-flow__nodesselection-rect),
+        // и без этого обработчика событие не доходит ни до узла, ни до канвы —
+        // открывается стандартное меню браузера. Меню домена с пакетными
+        // командами применяется ко всему мультивыбору (viewStore.domainSelection).
+        onSelectionContextMenu={(event) => {
+          event.preventDefault();
+          setCtxMenu({ kind: 'domain', x: event.clientX, y: event.clientY });
+        }}
         onEdgeMouseEnter={(_, edge) => setHoverFocus({ kind: 'edge', id: edge.id })}
         onEdgeMouseLeave={() => setHoverFocus((current) => (current?.kind === 'edge' ? null : current))}
         onNodeMouseEnter={(_, node) => {
@@ -1944,10 +2313,16 @@ function CanvasInner() {
         fitView={!initialViewport}
         fitViewOptions={{ padding: 0.12 }}
         onMoveEnd={(_, viewport) => saveViewport(viewport)}
-        minZoom={0.25}
-        maxZoom={2}
+        minZoom={MIN_CANVAS_ZOOM}
+        maxZoom={MAX_CANVAS_ZOOM}
         proOptions={{ hideAttribution: true }}
         deleteKeyCode={null}
+        // Режим рамки выделения (v0.03.02a): перетаскивание по канве выделяет
+        // ДБ (частичное пересечение рамки достаточно); в обычном режиме рамка
+        // доступна с Shift (selectionKeyCode по умолчанию).
+        selectionOnDrag={boxSelect}
+        panOnDrag={!boxSelect}
+        selectionMode={SelectionMode.Partial}
         style={{ background: canvasBackgroundColor(theme) }}
       >
         <Background
@@ -2037,7 +2412,8 @@ function CanvasInner() {
             {ru.canvas.labelLayout}
           </Button>
           {/* Свернуть/развернуть все ЛГ на канве (v0.03.01h, Ф-72):
-              одна операция истории, накрывает вложенные ЛГ. */}
+              одна операция истории, накрывает вложенные ЛГ; уплотнение
+              периметра при свёртывании — по флагу «Уплотнение» (v0.03.02a). */}
           <Button
             size="sm"
             variant="outline"
@@ -2045,7 +2421,11 @@ function CanvasInner() {
             data-testid="lg-collapse-all-canvas"
             disabled={lgGroupCount === 0}
             title={ru.canvas.lgCollapseAllTitle}
-            onClick={() => setAllGroupsCollapsed(true)}
+            onClick={() =>
+              setAllGroupsCollapsed(true, {
+                compact: useViewStore.getState().compactOnCollapse,
+              })
+            }
           >
             <ChevronsDownUp className="mr-1 h-3.5 w-3.5" aria-hidden />
             {ru.canvas.labelLgCollapse}
@@ -2061,6 +2441,34 @@ function CanvasInner() {
           >
             <ChevronsUpDown className="mr-1 h-3.5 w-3.5" aria-hidden />
             {ru.canvas.labelLgExpand}
+          </Button>
+          {/* Уплотнение периметра при свёртывании ЛГ (v0.03.02a): включено —
+              видимые ДБ стягиваются в освободившиеся пустоты (площадь меньше,
+              ручное размещение сбрасывается); выключено (по умолчанию) —
+              свёртывание только скрывает членов, позиции сохраняются. */}
+          <Button
+            size="sm"
+            variant={compactOnCollapse ? 'secondary' : 'outline'}
+            className="h-8 bg-popover/95 shadow-sm"
+            data-testid="toggle-compact-on-collapse"
+            aria-pressed={compactOnCollapse}
+            title={compactOnCollapse ? ru.canvas.compactOnTitle : ru.canvas.compactOffTitle}
+            onClick={toggleCompactOnCollapse}
+          >
+            <Shrink className="mr-1 h-3.5 w-3.5" aria-hidden />
+            {ru.canvas.labelCompact}
+          </Button>
+          <Button
+            size="sm"
+            variant={boxSelect ? 'secondary' : 'outline'}
+            className="h-8 bg-popover/95 shadow-sm"
+            data-testid="toggle-box-select"
+            aria-pressed={boxSelect}
+            title={boxSelect ? ru.canvas.boxSelectOnTitle : ru.canvas.boxSelectOffTitle}
+            onClick={toggleBoxSelect}
+          >
+            <BoxSelect className="mr-1 h-3.5 w-3.5" aria-hidden />
+            {ru.canvas.labelBoxSelect}
           </Button>
           <Button
             size="sm"

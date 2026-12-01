@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { useSkibStore } from '../store/projectStore';
+import { useViewStore } from '../store/viewStore';
 import { ru } from '../i18n/ru';
 import { LG_COLORS, LG_DEFAULT_COLOR, MAX_DOMAIN_GROUPS, MAX_LG_DEPTH } from '../engine/types';
 
@@ -82,6 +83,9 @@ export function GroupDialog({
       });
       return;
     }
+    // Мультивыбор ДБ сбрасывается: выбор переключён на созданную ЛГ (v0.03.02a
+    // — без этого «залипшее» выделение подменяло меню канвы при правом клике).
+    useViewStore.getState().setDomainSelection([]);
     toast({
       title: ru.lg.created(store.project.architecture.groups?.find((g) => g.id === id)?.name ?? '', memberIds.length),
     });
