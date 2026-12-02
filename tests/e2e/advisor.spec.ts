@@ -79,3 +79,32 @@ test('v0.01.08: панель «Советы» показывает цели и �
   // Клик по совету фокусирует домен-адресат: домен становится выделенным.
   await expect(page.locator('[data-block-id][data-highlighted="true"]').first()).toBeVisible();
 });
+
+test('v0.03.02b: «Проверить» показывает правила калибровки оценок (W-021, V1)', async ({ page }) => {
+  await page.getByTestId('demo-project').click();
+  await page.getByTestId('demo-robot').click();
+  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+
+  // Полное размещение функций демо: blk-link и blk-plan получают по две
+  // критичные функции — срабатывает правило V1 валидатора оценок.
+  await dropCard(page, 'fn-auth', 'blk-link');
+  await dropCard(page, 'fn-sign', 'blk-link');
+  await dropCard(page, 'fn-sanitize', 'blk-plan');
+  await dropCard(page, 'fn-geofence', 'blk-plan');
+  await dropCard(page, 'fn-estop', 'blk-drive');
+
+  await page.getByTestId('check-diagram').click();
+  const panel = page.getByTestId('validation-panel');
+  await expect(panel).toBeVisible();
+  // Код реестра и стабильный ruleId правила в тексте находки.
+  await expect(panel).toContainText('W-021');
+  await expect(panel).toContainText('V1_MULTIPLE_SECURITY_FUNCTIONS');
+  // Оба грубых домена названы по именам.
+  await expect(panel).toContainText('blk-plan');
+  await expect(panel).toContainText('blk-link');
+  // Ограничение модели (V6) сопровождает находки правил.
+  await expect(panel).toContainText('W-026');
+
+  await panel.getByRole('button', { name: 'Закрыть' }).click();
+  await expect(panel).toBeHidden();
+});

@@ -18,6 +18,11 @@ import { computeTrust, type DomainTrustClass } from './trust';
 import { goalStatus } from './coverage';
 import { computeAdvice } from './advisor';
 import { groupDepths } from './groups';
+import {
+  validateEstimates,
+  CALIBRATION_RULE_ID,
+  type CalibrationFinding,
+} from './calibrate';
 
 /** Метрики бюджетa ДВБ: размер доверенной зоны и её границы. */
 export interface DvbMetrics {
@@ -86,6 +91,19 @@ export interface AdviceMetrics {
   bestSavingPercent: number;
 }
 
+/**
+ * Находки валидатора оценок доверенных доменов (v0.03.02b, engine/calibrate.ts):
+ * машиночитаемый срез для CLI/MCP/скриптов — все находки целиком и счётчик
+ * по правилам (детерминированный снимок, одинаковый проект — одинаковый).
+ */
+export interface CalibrationMetrics {
+  count: number;
+  /** Число находок по ruleId; правило без находок в запись не попадает. */
+  byRule: Record<string, number>;
+  /** Полный список находок (формат раздела 5 внешнего задания). */
+  findings: CalibrationFinding[];
+}
+
 /** Полный снимок метрик проекта (computeMetrics). */
 export interface SystemMetrics {
   systemCost: number;
@@ -95,6 +113,8 @@ export interface SystemMetrics {
   sequences: SequencesMetrics | null;
   groups: GroupsMetrics;
   advice: AdviceMetrics;
+  /** Правила калибровки оценок V1–V6 (v0.03.02b). */
+  calibration: CalibrationMetrics;
 }
 
 /**
@@ -173,6 +193,13 @@ export function computeMetrics(project: Project): SystemMetrics {
   const totalSaving = advices.reduce((sum, a) => sum + Math.max(0, a.deltaC ?? 0), 0);
   const bestSaving = advices.reduce((best, a) => Math.max(best, a.deltaC ?? 0), 0);
 
+  const calibrationFindings = validateEstimates(project);
+  const byRule: Record<string, number> = {};
+  for (const ruleId of Object.values(CALIBRATION_RULE_ID)) byRule[ruleId] = 0;
+  for (const finding of calibrationFindings) {
+    byRule[finding.ruleId] = (byRule[finding.ruleId] ?? 0) + 1;
+  }
+
   return {
     systemCost,
     dvb: {
@@ -215,6 +242,11 @@ export function computeMetrics(project: Project): SystemMetrics {
       totalSavingPercent: systemCost > 0 ? Math.round((totalSaving / systemCost) * 100) : 0,
       bestSaving,
       bestSavingPercent: systemCost > 0 ? Math.round((bestSaving / systemCost) * 100) : 0,
+    },
+    calibration: {
+      count: calibrationFindings.length,
+      byRule,
+      findings: calibrationFindings,
     },
   };
 }

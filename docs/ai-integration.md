@@ -61,9 +61,12 @@
 | Команда | Назначение | Ключевые поля вывода |
 |---|---|---|
 | `validate <файл>` | структура и ссылки state.yaml | `errors[].{code,message,path,hint}`, `summary.systemCost` |
-| `check <файл>` | семантика «Проверить»: трассировка цель→функция→домен, кросс-проверка ДП↔ДАП, структура блоков ДП (v0.03.01e), W-013 | `errors` (E-501/E-502/E-601/E-605), `warnings` (W-006, W-008, W-013) |
-| `metrics <файл>` | снимок метрик | `metrics.{systemCost, dvb, composition, goals, sequences, groups, advice}` |
+| `check <файл>` | семантика «Проверить»: трассировка цель→функция→домен, кросс-проверка ДП↔ДАП, структура блоков ДП (v0.03.01e), W-013 и правила калибровки оценок V1–V6 (v0.03.02b, W-021…W-026; пороги — флаги `--calib-*`) | `errors` (E-501/E-502/E-601/E-605), `warnings` (W-006, W-008, W-013, W-021…W-026), `calibration.{thresholds, count, byRule, findings}` |
+| `metrics <файл>` | снимок метрик | `metrics.{systemCost, dvb, composition, goals, sequences, groups, advice, calibration}` |
 | `advice <файл>` | советы с оценкой экономии | `advice[].{kind, blocks, functions, deltaC, params}` |
+| `iteration export <файл> [--out путь]` | запись итерации (A3): версии, ревизия архитектуры, прогноз с разложением, поля под факт | `record.{kind, recordVersion, modelVersion, architectureRevision, estimate, actual}` |
+| `iteration record <record.json> --actual-cost N [--actual-scope S] [--volumes-initial N] [--volumes-recheck N] [--notes T] [--changes T]` | заполнить фактические данные сертификации в записи (после и1); прогноз и0 не перезаписывается | `record.actual`, `record.postImplementationChanges` |
+| `compare <baseline.yaml> <candidate.yaml> [--actual-baseline N] [--actual-candidate N] [--scope S]` | сравнение «до/после» (A5): снижение прогноза с числителем/знаменателем/единицами, изменения доменов, отклонение прогноза от факта | `forecast.{numerator, denominator, units, expectedReductionPercent}`, `domainChanges`, `actual.forecastVsActual`, `notes` |
 | `export <файл>` `--format state\|plantuml [--out путь]` | канонический экспорт | `content` или `out` |
 | `schema` | JSON-схема state.yaml v1 | `schema` |
 | `version` | версия движка | `version` |
@@ -116,6 +119,66 @@ node cli/skib.mjs metrics model.yaml         # проверяем экономи
 трёх вариантов разбиения, повторное применение кандидата С1 не порождает новый
 совет для того же домена.
 
+## 4а. Правила калибровки оценок доверенных доменов (V1–V6, v0.03.02b)
+
+Валидатор оценок (`src/engine/calibrate.ts`, функция `validateEstimates(project,
+thresholds?)`) — помощник архитектора: находки предупреждают о подозрительных,
+несогласованных или необоснованных численных оценках доверенных доменов, но
+ничего не меняют (ни оценки, ни архитектуру — закреплено тестом). В отличие
+от советчика правило срабатывает независимо от ΔC: security-мотивация хранится
+отдельно от экономического эффекта (`estimatedCostDelta = null`, когда
+кандидата нет). Находка — только при наличии фактов; недоверенные домены
+доверенными правилами не флагаются.
+
+| Правило | Что находит | Код |
+|---|---|---|
+| `V1_MULTIPLE_SECURITY_FUNCTIONS` | ≥ 2 уникальные функции безопасности в одном доверенном домене (возможно, слишком грубое объединение); ΔC — лучший вариант разбиения советчика, если он даёт экономию | W-021 |
+| `V2_LOW_COMPLEXITY_FUNCTION_RICH` | несколько функций безопасности при минимальной C_блока (≤ `v2ComplexityMax`, по умолчанию 1) — триггер сверки, не формула | W-022 |
+| `V3_MIXED_CRITICAL_FUNCTIONS` | смешение критичных и некритичных функций в доверенном домене | W-023 |
+| `V4_UNJUSTIFIED_ESTIMATE_DIFFERENCE` | структурно сходные доверенные домены (класс, ±`v4FunctionTolerance` функции, ±`v4EdgeTolerance` связи) с разницей C_блока больше `v4EstimateRatio` (по умолчанию 3×) | W-024 |
+| `V5_ESTIMATE_INTERACTION_MISMATCH` | оценка не согласована со сложностью взаимодействий: много связей (≥ `v5EdgeMin`) при минимальной C_блока; или C_домена ≥ `v5MedianRatio`× медианы при меньшем числе функций и связей | W-025 |
+| `V6_ESTIMATE_PROVENANCE_LIMITATION` | ограничение модели: поля provenance нет, проверка обоснований не реализуема; выдаётся один раз только при находках V1–V5 | W-026 |
+
+Формат находки (машиночитаемый, в `check.calibration.findings` и
+`metrics.calibration`): `ruleId`, `severity` (info/warning/critical),
+`category` (security/calibration/architecture/model-quality), `domains`,
+`title`, `explanation`, `evidence[]` (конкретные факты модели),
+`recommendation`, `calibrationHint`, `estimatedCostDelta` (только через
+существующий пересчёт; null — кандидата нет), `confidence` (качественная).
+Дедупликация: одна находка на (правило, домен) или (правило, пара).
+Пороги — именованные константы `DEFAULT_CALIBRATION_THRESHOLDS` (стартовые
+эвристики до калибровки по фактическим данным; статистическая подгонка
+запрещена), переопределяются флагами `--calib-v2-max`, `--calib-v4-fn-tol`,
+`--calib-v4-edge-tol`, `--calib-v4-ratio`, `--calib-v5-edge-min`,
+`--calib-v5-complexity-max`, `--calib-v5-ratio`.
+
+## 4б. Контур итераций и калибровки (A3/A5, v0.03.02b)
+
+Семантика оценки (A1): `C_системы` — **архитектурный прокси** в условных
+единицах; соответствие фактическим затратам сертификации не установлено и
+не заявляется. Модель прогноза версионируется (`modelVersion = 'arch-proxy-1'`,
+некалиброванная идентичность): коэффициенты калибровки вводятся только по
+фактическим данным сертификации, не подгонкой под единичный эксперимент
+(«6 раз против 2 раз» — одно наблюдение, не корреляция).
+
+- **Запись итерации (A3)** — `iteration export`: артефакт JSON с версиями
+  (`appVersion`, `fileVersion`, `modelVersion`), ревизией архитектуры
+  (`sha256` канонической семантики без позиций узлов и meta), прогнозом
+  с разложением по доменам и бюджетом ДВБ, допущениями и пустыми полями
+  под факт (`actual`, `postImplementationChanges`). Ревизия детерминирована:
+  одинаковый файл — одинаковая запись; время генерации не пишется.
+- **Факт после и1** — `iteration record --actual-cost N [--actual-scope S]
+  [--volumes-initial/--volumes-recheck] [--notes] [--changes]`: заполняет
+  `actual`, не трогая прогноз и0 (baseline не перезаписывается).
+- **Сравнение «до/после» (A5)** — `compare baseline.yaml candidate.yaml`:
+  ожидаемое снижение прогноза (числитель `C0 − C1`, знаменатель `C0`, единицы
+  явны), изменения доменов (added/removed/changed) и, при обоих фактах
+  (`--actual-baseline`, `--actual-candidate`), фактическое снижение с
+  отклонением прогноза от факта в процентных пунктах. Сопоставимые границы
+  сертификации (первичная/повторная/повторные проверки/регресс) задаёт
+  `--scope`; половина фактической пары не интерпретируется; одна пара —
+  не статистическая корреляция (примечания выводятся в `notes`).
+
 ## 5. Метрики и «бюджет ДВБ»
 
 `skib metrics` выдаёт, в том числе, бюджет доверенной зоны — ключевые числа для
@@ -125,7 +188,8 @@ node cli/skib.mjs metrics model.yaml         # проверяем экономи
 {"systemCost":486,"dvb":{"size":3,"cost":485,"costPercent":100,"boundaryEdges":2,"trustTransitions":1},
  "composition":{"domains":{"total":6,"internal":4,"external":2,"byTrust":{"ndb":1,"ddb":1,"ddbpcd":2}},
  "functions":{"total":7,"placed":5,"unplaced":2},"edges":{"total":6,"red":2,"green":4}},
- "goals":{"total":5,"red":1,"yellow":0,"green":4},"advice":{"count":8,"totalSaving":730,"totalSavingPercent":150,"bestSaving":140,"bestSavingPercent":29}}
+ "goals":{"total":5,"red":1,"yellow":0,"green":4},"advice":{"count":8,"totalSaving":730,"totalSavingPercent":150,"bestSaving":140,"bestSavingPercent":29},
+ "calibration":{"count":3,"byRule":{"V1_MULTIPLE_SECURITY_FUNCTIONS":2,"V6_ESTIMATE_PROVENANCE_LIMITATION":1},"findings":[{"ruleId":"V1_MULTIPLE_SECURITY_FUNCTIONS","severity":"warning","category":"security","domains":["blk-plan"],"evidence":["…"],"estimatedCostDelta":140}]}}
 ```
 
 Интерпретация: `size` — домены в ДВБ; `costPercent` — доля ДВБ в C_системы;

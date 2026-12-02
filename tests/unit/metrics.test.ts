@@ -30,6 +30,9 @@ describe('Метрики — базовые сценарии (v0.03.01)', () => 
     expect(m.sequences).toBeNull();
     expect(m.groups).toEqual({ count: 0, maxDepth: 0 });
     expect(m.advice.count).toBe(0);
+    // Правила калибровки оценок на пустом проекте молчат (v0.03.02b).
+    expect(m.calibration.count).toBe(0);
+    expect(m.calibration.findings).toEqual([]);
   });
 
   it('robot: метрики демо-состояния стабильны', () => {
@@ -51,6 +54,16 @@ describe('Метрики — базовые сценарии (v0.03.01)', () => 
     expect(m.dvb.boundaryEdges).toBeGreaterThan(0);
     // Доля ДВБ в стоимости: ДДБПЦД доминируют.
     expect(m.dvb.costPercent).toBeGreaterThan(50);
+    // Правила калибровки оценок (v0.03.02b): robot — две находки V1
+    // (blk-plan и blk-link по две критичные функции) и ограничение V6.
+    expect(m.calibration.byRule).toMatchObject({
+      V1_MULTIPLE_SECURITY_FUNCTIONS: 2,
+      V6_ESTIMATE_PROVENANCE_LIMITATION: 1,
+    });
+    expect(m.calibration.count).toBe(Object.values(m.calibration.byRule).reduce((a, b) => a + b, 0));
+    for (const finding of m.calibration.findings) {
+      expect(finding.evidence.length).toBeGreaterThan(0);
+    }
   });
 
   it('vessel: метрики демо-состояния стабильны', () => {

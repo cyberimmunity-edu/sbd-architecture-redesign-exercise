@@ -36,6 +36,7 @@ import { MAX_FILE_SIZE, MAX_SEQUENCES } from '../engine/types';
 import type { Architecture, Project, SecuritySpec, SequenceDiagram } from '../engine/types';
 import { frameBounds } from '../engine/trust';
 import { validateProject } from '../engine/audit';
+import { validateEstimates, findingsToMessages } from '../engine/calibrate';
 import {
   parseArchitectureYaml,
   parseSecurityYaml,
@@ -470,9 +471,15 @@ export function ToolApp() {
   }, [isEmpty, resetProject]);
 
   /** Проверка диаграммы (v0.01.08): трассировка «цель → функция → домен»
-   *  по текущему состоянию; чисто — тост, иначе панель валидации. */
+   *  по текущему состоянию; v0.03.02b — плюс правила калибровки оценок
+   *  доверенных доменов (engine/calibrate.ts, W-021…W-026); чисто — тост,
+   *  иначе панель валидации. */
   const handleCheckDiagram = useCallback(() => {
-    const messages = validateProject(useSkibStore.getState().project);
+    const state = useSkibStore.getState().project;
+    const messages = [
+      ...validateProject(state),
+      ...findingsToMessages(validateEstimates(state)),
+    ];
     const errors = messages.filter((message) => message.code.startsWith('E-'));
     const warnings = messages.filter((message) => message.code.startsWith('W-'));
     if (errors.length === 0 && warnings.length === 0) {

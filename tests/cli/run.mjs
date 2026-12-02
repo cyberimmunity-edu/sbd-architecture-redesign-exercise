@@ -247,6 +247,40 @@ check('schema: JSON-схема state.yaml v1', () => {
   assertEquals(schema.properties.version.const, 1, 'version.const');
 });
 
+check('iteration export robot: прогноз 486, ревизия sha256, факт пуст (v0.03.02b)', () => {
+  const result = runCli(['iteration', 'export', 'samples/robot/state.yaml']);
+  assertEquals(result.status, 0, 'код возврата');
+  const record = parseJson(result).record;
+  assertEquals(record.kind, 'skib-iteration-record', 'kind');
+  assertEquals(record.modelVersion, 'arch-proxy-1', 'modelVersion');
+  assertTrue(/^sha256:[0-9a-f]{64}$/.test(record.architectureRevision), 'ревизия sha256');
+  assertEquals(record.estimate.systemCost, 486, 'прогноз C_системы');
+  const sum = record.estimate.breakdown.domains.reduce((acc, d) => acc + d.domainCost, 0);
+  assertEquals(sum, 486, 'разложение сходится в C_системы');
+  assertEquals(record.actual, null, 'факт до сертификации пуст');
+});
+
+check('compare robot/robot-удешевлённый: снижение прогноза 37 %, факт 40 % (v0.03.02b)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'skib-run-cli-'));
+  const candidate = join(dir, 'candidate.yaml');
+  try {
+    const baseline = readFileSync(join(repoRoot, 'samples', 'robot', 'state.yaml'), 'utf8');
+    writeFileSync(candidate, baseline.replace('cost: 4', 'cost: 1'), 'utf8');
+    const result = runCli([
+      'compare', 'samples/robot/state.yaml', candidate,
+      '--actual-baseline', '100', '--actual-candidate', '60', '--scope', 'recertification',
+    ]);
+    assertEquals(result.status, 0, 'код возврата');
+    const parsed = parseJson(result);
+    assertEquals(parsed.forecast.expectedReduction, 180, 'снижение прогноза');
+    assertEquals(parsed.forecast.expectedReductionPercent, 37, 'процент снижения');
+    assertEquals(parsed.actual.actualReductionPercent, 40, 'фактическое снижение');
+    assertTrue(parsed.notes.some((n) => n.includes('не является статистической корреляцией')), 'примечание о корреляции');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 check('неизвестная команда — код 2 и подсказка --help', () => {
   const result = runCli(['frobnicate']);
   assertEquals(result.status, 2, 'код возврата');

@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,7 +92,158 @@ describe('CLI «skib» — команды и коды возврата (v0.03.01
     expect(parsed.metrics.systemCost).toBe(486);
     expect(parsed.metrics.dvb.size).toBe(3);
     expect(parsed.metrics.groups.count).toBe(1);
+    // Правила калибровки оценок в машинном снимке (v0.03.02b).
+    expect(parsed.metrics.calibration.byRule.V1_MULTIPLE_SECURITY_FUNCTIONS).toBe(2);
+    expect(parsed.metrics.calibration.count).toBeGreaterThan(0);
+    expect(parsed.metrics.calibration.findings[0].ruleId).toMatch(/^V[1-6]_/);
   });
+
+  it('check: правила калибровки — находки V1 и пороги по умолчанию', () => {
+    const result = runCli(['check', 'samples/robot/state.yaml']);
+    const parsed = parseJson(result);
+    expect(parsed.calibration.count).toBeGreaterThan(0);
+    expect(parsed.calibration.byRule.V1_MULTIPLE_SECURITY_FUNCTIONS).toBe(2);
+    expect(parsed.calibration.thresholds).toEqual({
+      v2ComplexityMax: 1,
+      v4FunctionTolerance: 1,
+      v4EdgeTolerance: 2,
+      v4EstimateRatio: 3,
+      v5EdgeMin: 6,
+      v5ComplexityMax: 1,
+      v5MedianRatio: 3,
+    });
+    const v1 = parsed.calibration.findings.filter(
+      (f) => f.ruleId === 'V1_MULTIPLE_SECURITY_FUNCTIONS',
+    );
+    for (const finding of v1) {
+      expect(finding.severity).toBe('warning');
+      expect(finding.category).toBe('security');
+      expect(finding.evidence.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('check: переопределение порогов --calib-v2-max включает V2 на robot', () => {
+    const result = runCli(['check', 'samples/robot/state.yaml', '--calib-v2-max', '100']);
+    expect(result.status).toBe(1); // ошибки E-501 никуда не деваются
+    const parsed = parseJson(result);
+    expect(parsed.calibration.thresholds.v2ComplexityMax).toBe(100);
+    // blk-plan (4) и blk-link (2) — многофункциональные доверенные домены с
+    // низким C_блока; blk-drive (3) — одна функция, V2 не срабатывает.
+    expect(parsed.calibration.byRule.V2_LOW_COMPLEXITY_FUNCTION_RICH).toBe(2);
+  });
+
+  it('check: некорректный порог --calib-v4-ratio — код 2 и сообщение об ошибке', () => {
+    const result = runCli(['check', 'samples/robot/state.yaml', '--calib-v4-ratio', 'abc']);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('--calib-v4-ratio');
+  });
+
+  it('iteration export: запись итерации robot — прогноз 486, ревизия sha256', () => {
+    const result = runCli(['iteration', 'export', 'samples/robot/state.yaml']);
+    expect(result.status).toBe(0);
+    const parsed = parseJson(result);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.record.kind).toBe('skib-iteration-record');
+    expect(parsed.record.recordVersion).toBe(1);
+    expect(parsed.record.modelVersion).toBe('arch-proxy-1');
+    expect(parsed.record.architectureRevision).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(parsed.record.estimate.systemCost).toBe(486);
+    const sum = parsed.record.estimate.breakdown.domains.reduce(
+      (acc: number, d: { domainCost: number }) => acc + d.domainCost,
+      0,
+    );
+    expect(sum).toBe(486);
+    expect(parsed.record.actual).toBeNull();
+  });
+
+  it('iteration export/record: факт сертификации записывается, прогноз сохраняется', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'skib-cli-'));
+    const recordFile = join(dir, 'record.json');
+    try {
+      const exported = runCli(['iteration', 'export', 'samples/robot/state.yaml', '--out', recordFile]);
+      expect(exported.status).toBe(0);
+      const recorded = runCli([
+        'iteration', 'record', recordFile,
+        '--actual-cost', '120',
+        '--actual-scope', 'primary',
+        '--volumes-initial', '15',
+        '--notes', 'первая сертификация',
+        '--changes', 'добавлен фильтр на входе',
+      ]);
+      expect(recorded.status).toBe(0);
+      const parsed = parseJson(recorded);
+      expect(parsed.ok).toBe(true);
+      expect(parsed.record.actual.certificationCost).toBe(120);
+      expect(parsed.record.actual.scope).toBe('primary');
+      expect(parsed.record.actual.volumes.initialChecks).toBe(15);
+      expect(parsed.record.postImplementationChanges).toBe('добавлен фильтр на входе');
+      // Прогноз и0 не перезаписан фактом.
+      expect(parsed.record.estimate.systemCost).toBe(486);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('iteration record без --actual-cost — код 2', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'skib-cli-'));
+    const recordFile = join(dir, 'record.json');
+    try {
+      runCli(['iteration', 'export', 'samples/robot/state.yaml', '--out', recordFile]);
+      const result = runCli(['iteration', 'record', recordFile]);
+      expect(result.status).toBe(2);
+      const parsed = parseJson(result);
+      expect(parsed.ok).toBe(false);
+      expect(parsed.error).toContain('--actual-cost');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('iteration: неизвестная подкоманда — код 2', () => {
+    const result = runCli(['iteration', 'frobnicate', 'samples/robot/state.yaml']);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('export, record');
+  });
+
+  it('compare: robot против удешевлённой версии — снижение прогноза и факт', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'skib-cli-'));
+    const candidate = join(dir, 'candidate.yaml');
+    try {
+      const baseline = readFileSync('samples/robot/state.yaml', 'utf8');
+      // Удешевление: blk-plan 4 → 1 (первое вхождение стоимости планировщика).
+      const modified = baseline.replace('cost: 4', 'cost: 1');
+      expect(modified).not.toBe(baseline);
+      writeFileSync(candidate, modified, 'utf8');
+      const result = runCli([
+        'compare', 'samples/robot/state.yaml', candidate,
+        '--actual-baseline', '100',
+        '--actual-candidate', '60',
+        '--scope', 'recertification',
+      ]);
+      expect(result.status).toBe(0);
+      const parsed = parseJson(result);
+      expect(parsed.ok).toBe(true);
+      expect(parsed.forecast.denominator).toBe(486);
+      expect(parsed.forecast.expectedReduction).toBe(180);
+      expect(parsed.forecast.expectedReductionPercent).toBe(37);
+      expect(parsed.domainChanges.changed).toEqual([
+        { id: 'blk-plan', from: 240, to: 60, delta: -180 },
+      ]);
+      expect(parsed.actual.actualReduction).toBe(40);
+      expect(parsed.actual.actualReductionPercent).toBe(40);
+      expect(parsed.actual.forecastVsActual.deviationPercentPoints).toBe(-3);
+      expect(parsed.notes.some((n: string) => n.includes('корреляцией'))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('compare: без второго файла — код 2', () => {
+    const result = runCli(['compare', 'samples/robot/state.yaml']);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('compare <baseline.yaml> <candidate.yaml>');
+  });
+
 
   it('advice: советы vessel — JSON с kind и deltaC', () => {
     const result = runCli(['advice', 'samples/vessel/state.yaml']);

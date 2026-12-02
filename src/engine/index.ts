@@ -78,8 +78,24 @@ export type {
   SequencesMetrics,
   GroupsMetrics,
   AdviceMetrics,
+  CalibrationMetrics,
 } from './metrics';
 export { validateProject } from './audit';
+/** Валидатор численных оценок доверенных доменов (v0.03.02b, правила V1–V6). */
+export {
+  validateEstimates,
+  findingsToMessages,
+  resolveThresholds,
+  DEFAULT_CALIBRATION_THRESHOLDS,
+  CALIBRATION_RULE_ID,
+} from './calibrate';
+export type {
+  CalibrationFinding,
+  CalibrationThresholds,
+  FindingSeverity,
+  FindingCategory,
+  FindingConfidence,
+} from './calibrate';
 /** Режим «Диаграммы последовательности» и автонумерация доменов (v0.02.01). */
 export {
   domainNumber,
