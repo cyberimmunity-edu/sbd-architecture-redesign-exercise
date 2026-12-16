@@ -18,8 +18,9 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
-  // 4 внутренних домена + 2 внешние системы + рамка периметра + рамка ЛГ (v0.02.03).
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  // 4 внутренних домена + 3 внешние системы (смежные + среда) + рамка
+  // периметра + рамка ЛГ (v0.02.03).
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
 });
 
 async function dropCard(page: import('@playwright/test').Page, cardId: string, blockId: string) {
@@ -53,8 +54,8 @@ async function nodeTransform(page: import('@playwright/test').Page, id: string):
 
 test('v0.01.02: кнопка «Стрелки» скрывает и показывает стрелки-связи', async ({ page }) => {
   const edges = page.locator('.react-flow__edge');
-  // В примере 1 шесть стрелок (3 внутренние + 3 с внешними системами).
-  await expect(edges).toHaveCount(6);
+  // В примере 1 девять стрелок (3 внутренние + 6 через внешние системы и среду).
+  await expect(edges).toHaveCount(9);
   await expect(page.getByTestId('toggle-edges')).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByTestId('toggle-edges').click();
@@ -62,7 +63,7 @@ test('v0.01.02: кнопка «Стрелки» скрывает и показы
   await expect(page.getByTestId('toggle-edges')).toHaveAttribute('aria-pressed', 'false');
 
   await page.getByTestId('toggle-edges').click();
-  await expect(page.locator('.react-flow__edge')).toHaveCount(6);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(9);
 
   // Вид не влияет на расчёты: C_системы = 4 (4 домена без функций, НДБ).
   await expect(page.getByTestId('summary-bar')).toContainText('C_системы: 4');
@@ -74,17 +75,17 @@ test('v0.01.02: кнопка «Периметр» скрывает внешни�
   await page.getByTestId('focus-internal').click();
   // Остаются 4 внутренних домена, рамка периметра и рамка ЛГ; внешние системы скрыты.
   await expect(page.locator('.react-flow__node')).toHaveCount(6);
-  // Скрыты 3 связи с внешними системами, остаются 3 внутренние.
+  // Скрыты 6 связей с внешними системами и средой, остаются 3 внутренние.
   await expect(page.locator('.react-flow__edge')).toHaveCount(3);
   await expect(page.locator('[data-block-id^="ext-"]')).toHaveCount(0);
 
   await page.getByTestId('focus-internal').click();
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
-  await expect(page.locator('.react-flow__edge')).toHaveCount(6);
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(9);
 
   // Расчёты остаются полными: внешние потоки учитываются в C_системы.
   await expect(page.getByTestId('summary-bar')).toContainText('C_системы: 4');
-  await expect(page.getByTestId('summary-bar')).toContainText('внешние системы: 2');
+  await expect(page.getByTestId('summary-bar')).toContainText('внешние системы: 3');
 });
 
 test('v0.01.02: справка открывается и объясняет порядок работы и обозначения блока', async ({ page }) => {
@@ -142,27 +143,27 @@ test('v0.01.03: мини-навигатор и кнопки масштаба с 
 
 test('v0.01.03: кнопка «+/−» у порта сворачивает и разворачивает стрелки порта', async ({ page }) => {
   const edges = page.locator('.react-flow__edge');
-  await expect(edges).toHaveCount(6);
+  await expect(edges).toHaveCount(9);
 
   // У входного порта «Планировщика» две стрелки (perc→plan, link→plan).
   const planIn = page.getByTestId('port-toggle-blk-plan-in');
   await expect(planIn).toHaveAttribute('aria-pressed', 'false');
   await planIn.click();
-  // Свёрнутые стрелки не отображаются: 6 − 2 = 4.
-  await expect(edges).toHaveCount(4);
+  // Свёрнутые стрелки не отображаются: 9 − 2 = 7.
+  await expect(edges).toHaveCount(7);
   await expect(planIn).toHaveAttribute('aria-pressed', 'true');
 
   // Явное открытие кнопкой «+» возвращает стрелки.
   await planIn.click();
-  await expect(edges).toHaveCount(6);
+  await expect(edges).toHaveCount(9);
 
   // Смена режима вида («Стрелки» скрыть/показать) тоже возвращает стрелки.
   await planIn.click();
-  await expect(edges).toHaveCount(4);
+  await expect(edges).toHaveCount(7);
   await page.getByTestId('toggle-edges').click();
   await expect(edges).toHaveCount(0);
   await page.getByTestId('toggle-edges').click();
-  await expect(edges).toHaveCount(6);
+  await expect(edges).toHaveCount(9);
   await expect(planIn).toHaveAttribute('aria-pressed', 'false');
 
   // Расчёты не зависят от вида: свёрнутые потоки учитываются в M.
@@ -175,8 +176,8 @@ test('v0.01.03: кнопка «Раскладка» выстраивает до�
   await page.getByTestId('auto-layout').click();
   await expect(page.getByText('Раскладка применена').first()).toBeVisible();
   // Все узлы и стрелки на месте, расчёты не изменились.
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
-  await expect(page.locator('.react-flow__edge')).toHaveCount(6);
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(9);
   await expect(page.getByTestId('summary-bar')).toContainText('C_системы: 4');
 
   // Позиции изменились: домены выстроены слоями слева направо.

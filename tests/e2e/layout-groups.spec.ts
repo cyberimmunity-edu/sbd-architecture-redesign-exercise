@@ -395,7 +395,7 @@ test('масштаб канвы отдаляется ниже 0.25 — круп�
   await page.reload();
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
 
   const scale = async (): Promise<number> =>
     page.evaluate(() => {

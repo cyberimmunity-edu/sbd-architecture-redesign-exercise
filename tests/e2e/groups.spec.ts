@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
   // 4 внутренних домена + 2 внешние системы + рамка периметра + рамка ЛГ.
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
   // Пример содержит ЛГ «Контур управления движением» (планировщик + привод).
   await expect(page.locator('[data-lg-id="lg-1"]')).toHaveCount(1);
   await expect(page.getByTestId('lg-chip-lg-1')).toContainText('Контур управления движением');
@@ -98,8 +98,8 @@ test('v0.02.03: свёрнутая ЛГ скрывает члены, связи 
   await expect(page.locator('[data-lg-id="lg-1"][data-lg-collapsed="true"]')).toHaveCount(1);
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveCount(0);
   await expect(page.locator('[data-block-id="blk-drive"]')).toHaveCount(0);
-  // Стрелки: 6 − внутренняя связь членов свёрнутой ЛГ = 5.
-  await expect(page.locator('.react-flow__edge')).toHaveCount(5);
+  // Стрелки: 9 − внутренняя связь членов свёрнутой ЛГ = 8.
+  await expect(page.locator('.react-flow__edge')).toHaveCount(8);
 
   // Подсветка скрытого ДБ из таблицы ДВБ раскрывает ЛГ (Ф-76).
   await page.getByTestId('dvb-row-blk-plan').hover();
@@ -116,7 +116,7 @@ test('v0.02.03: удаление ЛГ оставляет ДБ несгруппи
   await expect(page.locator('[data-lg-id="lg-1"]')).toHaveCount(0);
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveCount(1);
   await expect(page.locator('[data-block-id="blk-drive"]')).toHaveCount(1);
-  await expect(page.locator('.react-flow__node')).toHaveCount(7);
+  await expect(page.locator('.react-flow__node')).toHaveCount(8);
 
   await page.getByTestId('undo').click();
   await expect(page.locator('[data-lg-id="lg-1"]')).toHaveCount(1);
@@ -156,9 +156,9 @@ test('v0.02.03: ЛГ сохраняются в автосохранении и �
   await expect(page.locator('[data-lg-id="lg-1"][data-lg-collapsed="true"]')).toHaveCount(1);
   await page.waitForTimeout(600); // дебаунс автосохранения 300 мс
   await page.reload();
-  // Свёрнутая ЛГ: 2 скрытых домена не отображаются — 2 домена + 2 внешние
-  // системы + рамка периметра + свёрнутая рамка ЛГ.
-  await expect(page.locator('.react-flow__node')).toHaveCount(6);
+  // Свёрнутая ЛГ: 2 скрытых домена не отображаются — 2 домена + 3 внешние
+  // системы (смежные + среда) + рамка периметра + свёрнутая рамка ЛГ.
+  await expect(page.locator('.react-flow__node')).toHaveCount(7);
   await expect(page.locator('[data-lg-id="lg-1"][data-lg-collapsed="true"]')).toHaveCount(1);
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveCount(0);
   // Развёртывание после перезагрузки возвращает членов.
@@ -208,7 +208,7 @@ test('v0.02.03b: ЛГ перемещается целиком плашкой; Д
   // Перенос сохраняется в модели и переживает перезагрузку.
   await page.waitForTimeout(600); // дебаунс автосохранения 300 мс
   await page.reload();
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
   expect((await nodePos('blk-plan'))!.x).toBeCloseTo(afterPlan.x, 0);
 
   // ДБ не тащится за периметр: дальнейшее движение курсора за границей
@@ -247,11 +247,11 @@ test('v0.03.01h: вложенная ЛГ создаётся из контекс�
   await page.getByTestId('lg-name-input').fill('Исполнительный контур');
   await page.getByTestId('lg-apply').click();
   // Вложенная рамка с двумя членами появилась внутри lg-1:
-  // 4 ДБ + 2 внешние + периметр + lg-1 + lg-2.
+  // 4 ДБ + 3 внешние (смежные + среда) + периметр + lg-1 + lg-2.
   await expect(page.locator('[data-lg-id="lg-2"]')).toHaveCount(1);
   await expect(page.getByTestId('lg-chip-lg-2')).toContainText('Исполнительный контур');
   await expect(page.getByTestId('lg-chip-lg-2')).toContainText('(2)');
-  await expect(page.locator('.react-flow__node')).toHaveCount(9);
+  await expect(page.locator('.react-flow__node')).toHaveCount(10);
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveCount(1);
   // Один шаг истории: Ctrl+Z удаляет вложенную ЛГ, члены остаются в lg-1.
   await page.getByTestId('undo').click();
@@ -274,16 +274,16 @@ test('v0.03.01h: кнопки канвы «Свернуть ЛГ»/«Разве�
   await expect(page.locator('[data-lg-id="lg-1"][data-lg-collapsed="true"]')).toHaveCount(1);
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveCount(0);
   await expect(page.locator('[data-block-id="blk-drive"]')).toHaveCount(0);
-  // Несгруппированные домены остаются; внутренняя связь ЛГ скрыта (6 → 5).
+  // Несгруппированные домены остаются; внутренняя связь ЛГ скрыта (9 → 8).
   await expect(page.locator('[data-block-id="blk-perc"]')).toHaveCount(1);
-  await expect(page.locator('.react-flow__edge')).toHaveCount(5);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(8);
 
   // «Развернуть ЛГ» возвращает всё: и вложенную рамку, и членов.
   await page.getByTestId('lg-expand-all-canvas').click();
   await expect(page.locator('[data-lg-id="lg-1"][data-lg-collapsed="false"]')).toHaveCount(1);
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveCount(1);
   await expect(page.locator('[data-block-id="blk-drive"]')).toHaveCount(1);
-  await expect(page.locator('.react-flow__edge')).toHaveCount(6);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(9);
 
   // Пара кнопок — две операции истории: Ctrl+Z возвращает свёрнутость.
   await page.getByTestId('undo').click();

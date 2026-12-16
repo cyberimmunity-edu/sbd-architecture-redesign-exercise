@@ -141,16 +141,16 @@ describe('Хранилище проекта', () => {
         { name: 'Связь.2', cost: 2 },
       ],
       edgeAssignments: [
-        { edgeId: 'e-disp-link', childIndex: 0 },
-        { edgeId: 'e-charge-link', childIndex: 0 },
+        { edgeId: 'e-med-link-cmd', childIndex: 0 },
+        { edgeId: 'e-med-link-charge', childIndex: 0 },
         { edgeId: 'e-link-plan', childIndex: 1 },
-        { edgeId: 'e-link-ctrl', childIndex: 1 },
+        { edgeId: 'e-link-med', childIndex: 1 },
       ],
     });
     expect(result.ok).toBe(true);
-    expect(useSkibStore.getState().project.architecture.blocks).toHaveLength(7);
+    expect(useSkibStore.getState().project.architecture.blocks).toHaveLength(8);
     useSkibStore.getState().undo(); // отменить декомпозицию
-    expect(useSkibStore.getState().project.architecture.blocks).toHaveLength(6);
+    expect(useSkibStore.getState().project.architecture.blocks).toHaveLength(7);
     useSkibStore.getState().undo(); // отменить размещение
     const restored = useSkibStore.getState().project;
     expect(
@@ -198,7 +198,7 @@ describe('Хранилище проекта', () => {
     useSkibStore.getState().placeFunction('fn-auth', 'blk-link');
     useSkibStore.getState().loadArchitecture(arch, 'architecture.yaml');
     expect(useSkibStore.getState().project.assignments).toHaveLength(0);
-    expect(useSkibStore.getState().project.architecture.blocks).toHaveLength(6);
+    expect(useSkibStore.getState().project.architecture.blocks).toHaveLength(7);
   });
 
   it('Ф-13/Ф-15: добавление домена и удаление домена с возвратом функций', () => {

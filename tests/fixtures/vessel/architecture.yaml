@@ -1,7 +1,7 @@
 version: 1
 system:
   name: "Безэкипажное судно-доставщик"
-  description: "Пример 2: автономная доставка грузов в речной акватории"
+  description: "Пример 2: автономная доставка грузов в речной акватории. Все взаимодействия со смежными системами — через внешнюю неблагонадёжную среду «Радиоэфир» (ПБ о среде нет): потоки через среду становятся низкоцелостными"
 blocks:
   - id: blk-gps-ins
     name: "01. Навигация GPS/INS"
@@ -60,15 +60,28 @@ blocks:
     cost: 0
     external: true
     position: { x: 2660, y: 314 }
+  - id: ext-ether
+    name: "Радиоэфир (неблагонадёжная среда)"
+    cost: 0
+    external: true
+    position: { x: 1250, y: 1080 }
 edges:
-  - id: e-shore-radio
+  - id: e-shore-med
     from: ext-shore
-    to: blk-radio
+    to: ext-ether
     label: "судоходная обстановка"
-  - id: e-lock-radio
-    from: ext-lock
+  - id: e-med-radio
+    from: ext-ether
     to: blk-radio
+    label: "судоходная обстановка в радиоэфире"
+  - id: e-lock-med
+    from: ext-lock
+    to: ext-ether
     label: "разрешение шлюзования"
+  - id: e-med-radio-2
+    from: ext-ether
+    to: blk-radio
+    label: "разрешение шлюзования в радиоэфире"
   - id: e-radio-nav
     from: blk-radio
     to: blk-nav
@@ -77,10 +90,14 @@ edges:
     from: blk-radio
     to: blk-ota
     label: "пакеты обновлений (OTA)"
-  - id: e-radio-lock
+  - id: e-radio-med
     from: blk-radio
-    to: ext-lock
+    to: ext-ether
     label: "заявка на шлюзование"
+  - id: e-med-lock
+    from: ext-ether
+    to: ext-lock
+    label: "заявка на шлюзование в радиоэфире"
   - id: e-gps-nav
     from: blk-gps-ins
     to: blk-nav
@@ -113,10 +130,14 @@ edges:
     from: blk-nav
     to: blk-cargo
     label: "маршрутный лист"
-  - id: e-cargo-shore
+  - id: e-cargo-med
     from: blk-cargo
-    to: ext-shore
+    to: ext-ether
     label: "статус груза"
+  - id: e-med-shore
+    from: ext-ether
+    to: ext-shore
+    label: "статус груза в радиоэфире"
   - id: e-ota-nav
     from: blk-ota
     to: blk-nav

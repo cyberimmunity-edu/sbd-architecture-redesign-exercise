@@ -2,6 +2,7 @@ version: 1
 domains:
   ext-shore: Береговой пост (СУДС) (внешняя)
   ext-lock: Оператор шлюза (внешняя)
+  ext-ether: Радиоэфир (внешняя)
   blk-radio: 10. Радиосвязь
   blk-ota: 06. Подсистема OTA-обновления
   blk-nav: 04. Навигационный вычислитель
@@ -12,37 +13,41 @@ domains:
 sequences:
   - id: seq-1
     name: Удалённое обновление прошивки
-    lifelines: [ext-shore, blk-radio, blk-ota, blk-nav, blk-ai]
+    lifelines: [ext-shore, ext-ether, blk-radio, blk-ota, blk-nav, blk-ai]
     arrows:
       - id: a-1
         from: ext-shore
-        to: blk-radio
+        to: ext-ether
         label: команда удалённого обновления прошивки
       - id: a-2
+        from: ext-ether
+        to: blk-radio
+        label: команда и пакет образа из радиоэфира
+      - id: a-3
         from: blk-radio
         to: blk-ota
         label: передача пакета образа (OTA)
-      - id: a-3
-        from: blk-ota
-        to: blk-ota
-        label: проверка подписи образа
       - id: a-4
         from: blk-ota
         to: blk-ota
-        label: применение верифицированной прошивки
+        label: проверка подписи образа
       - id: a-5
+        from: blk-ota
+        to: blk-ota
+        label: применение верифицированной прошивки
+      - id: a-6
         from: blk-ota
         to: blk-nav
         label: ввод прошивки в работу
-      - id: a-6
+      - id: a-7
         from: blk-ota
         to: blk-ai
         label: обновление моделей ИИ
-      - id: a-7
+      - id: a-8
         from: blk-ota
         to: blk-ota
         label: отклонение обновления
-      - id: a-8
+      - id: a-9
         from: blk-ota
         to: blk-ota
         label: запись события безопасности
@@ -51,71 +56,87 @@ sequences:
         kind: loop
         name: до получения полного образа
         color: '#1E88E5'
-        arrows: [a-1, a-2]
+        arrows: [a-1, a-2, a-3]
       - id: g-2
         kind: cond
         name: подлинность прошивки подтверждена
         thenLabel: нормальное обновление
         elseLabel: нарушение подлинности
-        elseFrom: a-7
-        arrows: [a-3, a-4, a-5, a-6, a-7, a-8]
+        elseFrom: a-8
+        arrows: [a-4, a-5, a-6, a-7, a-8, a-9]
   - id: seq-2
     name: Выполнение новой миссии
-    lifelines: [ext-shore, ext-lock, blk-radio, blk-gps-ins, blk-nav, blk-ai, blk-avoid, blk-cargo]
+    lifelines: [ext-shore, ext-lock, ext-ether, blk-radio, blk-gps-ins, blk-nav, blk-ai, blk-avoid, blk-cargo]
     arrows:
       - id: a-1
         from: ext-shore
-        to: blk-radio
+        to: ext-ether
         label: передача новой миссии
       - id: a-2
+        from: ext-ether
+        to: blk-radio
+        label: миссия из радиоэфира
+      - id: a-3
         from: blk-radio
         to: blk-nav
         label: приём миссии на борту
-      - id: a-3
+      - id: a-4
         from: blk-nav
         to: blk-nav
         label: контроль подлинности миссии
-      - id: a-4
+      - id: a-5
         from: blk-gps-ins
         to: blk-nav
         label: данные курса и позиции
-      - id: a-5
+      - id: a-6
         from: blk-nav
         to: blk-ai
         label: оценка обстановки и планирование маршрута
-      - id: a-6
+      - id: a-7
         from: blk-ai
         to: blk-avoid
         label: уход от столкновения
-      - id: a-7
+      - id: a-8
         from: blk-avoid
         to: blk-nav
         label: корректировка маршрута
-      - id: a-8
+      - id: a-9
         from: blk-nav
         to: blk-cargo
         label: маршрутный лист
-      - id: a-9
-        from: blk-radio
-        to: ext-lock
-        label: заявка на шлюзование
       - id: a-10
-        from: ext-lock
-        to: blk-radio
-        label: разрешение шлюзования
+        from: blk-radio
+        to: ext-ether
+        label: заявка на шлюзование
       - id: a-11
-        from: blk-cargo
-        to: ext-shore
-        label: отчёт о выполнении миссии
+        from: ext-ether
+        to: ext-lock
+        label: заявка на шлюзование в радиоэфире
       - id: a-12
+        from: ext-lock
+        to: ext-ether
+        label: разрешение шлюзования
+      - id: a-13
+        from: ext-ether
+        to: blk-radio
+        label: разрешение шлюзования в радиоэфире
+      - id: a-14
+        from: blk-cargo
+        to: ext-ether
+        label: отчёт о выполнении миссии
+      - id: a-15
+        from: ext-ether
+        to: ext-shore
+        label: отчёт о выполнении миссии в радиоэфире
+      - id: a-16
         from: blk-ai
         to: blk-avoid
         label: аварийный уход от столкновения
-      - id: a-13
+      - id: a-17
         from: blk-avoid
         to: blk-nav
         label: блокировка движения
-      - id: a-14
+      - id: a-18
         from: blk-avoid
         to: blk-avoid
         label: запись события безопасности
@@ -124,11 +145,11 @@ sequences:
         kind: loop
         name: контроль обстановки по ходу миссии
         color: '#1E88E5'
-        arrows: [a-4, a-5, a-6, a-7]
+        arrows: [a-5, a-6, a-7, a-8]
       - id: g-2
         kind: cond
         name: критических нарушений в системе управления не выявлено
         thenLabel: нормальное выполнение миссии
         elseLabel: аварийная остановка
-        elseFrom: a-12
-        arrows: [a-8, a-9, a-10, a-11, a-12, a-13, a-14]
+        elseFrom: a-16
+        arrows: [a-9, a-10, a-11, a-12, a-13, a-14, a-15, a-16, a-17, a-18]

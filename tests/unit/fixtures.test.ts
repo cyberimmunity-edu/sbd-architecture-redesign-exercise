@@ -79,11 +79,12 @@ describe('Фикстуры (раздел 11.4)', () => {
     }
   });
 
-  it('PlantUML всех примеров разбирается без ошибок, включая внешние системы', () => {
+  it('PlantUML всех примеров разбирается без ошибок, включая внешние системы и среду', () => {
     for (const puml of [ROBOT_PUML, VESSEL_PUML, VESSEL_OPT_PUML]) {
       const result = parsePlantUml(puml);
       expect(result.errors).toEqual([]);
-      expect(result.model!.blocks.filter((b) => b.external)).toHaveLength(2);
+      // Две смежные системы + неблагонадёжная среда «Радиоэфир» (з2).
+      expect(result.model!.blocks.filter((b) => b.external)).toHaveLength(3);
     }
   });
 });
@@ -144,6 +145,12 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     expect(trust.internal.get('blk-link')).toBe('ddbpcd');
     expect(trust.external.get('ext-ctrl')).toBe('green');
     expect(trust.external.get('ext-charge')).toBe('red');
+    // Среда «Радиоэфир» (з2): недоверенная внешняя система без ПБ — красная.
+    expect(trust.external.get('ext-ether')).toBe('red');
+    // Потоки через среду низкоцелостные: у «04. Модуль связи» красный вход
+    // даже от доверенного диспетчера (определяет недоверенный источник — эфир).
+    expect(trust.edges.get('e-med-link-cmd')).toBe('red');
+    expect(trust.edges.get('e-disp-med')).toBe('green');
   });
 
   it('Пример 2 (судно, доработка v0.01.05): C_системы = 943, картина доверия', () => {
@@ -166,9 +173,11 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     expect(trust.internal.get('blk-gps-ins')).toBe('ndb');
     expect(trust.external.get('ext-shore')).toBe('green');
     expect(trust.external.get('ext-lock')).toBe('red');
+    // Среда «Радиоэфир» (з2): недоверенная внешняя система без ПБ — красная.
+    expect(trust.external.get('ext-ether')).toBe('red');
   });
 
-  it('Пример 3 (переработка ДАП, v0.03.02d): C_системы = 610 (−35,3 % от 943), цели 9/9 зелёные', () => {
+  it('Пример 3 (переработка ДАП + среда, v0.03.02d): C_системы = 660 (−30 % от 943), цели 9/9 зелёные', () => {
     const parsed = parseStateYaml(VESSEL_OPT_STATE);
     expect(parsed.errors).toEqual([]);
     // Готовое решение (v0.03.02d): все 10 механизмов размещены — проверка
@@ -183,7 +192,9 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     expect(costs.get('blk-nav')!.domainCost).toBe(240);
     // Радиолиния: канал (fn-ais-auth + fn-sign, M = 2.5) + валидатор команд
     // с красным входом от оператора шлюза (ДДБПЦД, M = 1.5).
-    expect(costs.get('blk-radio')!.domainCost).toBe(50);
+    // з2: «Радиосвязь» принимает красный поток из эфира — ДДБПЦД (K = 10):
+    // честная цена канала связи, среда без ПБ делает вход низкоцелостным.
+    expect(costs.get('blk-radio')!.domainCost).toBe(100);
     expect(costs.get('blk-radio-exec')!.domainCost).toBe(90);
     // Линия расхождения: валидатор fn-avoid (красный вход от ИИ, K = 10)
     // + исполнитель движения (зелёный вход, K = 5) + торможение.
@@ -196,7 +207,7 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     // Недоверенная переработка восприятия (НДБ принимает красные входы).
     expect(costs.get('blk-vision')!.domainCost).toBe(1);
     expect(costs.get('blk-ai')!.domainCost).toBe(1);
-    expect(systemCost).toBe(610);
+    expect(systemCost).toBe(660);
     // Покрытие целей: все mandatory размещены — 9/9 зелёные, система зелёная.
     const coverage = recalcCoverage(parsed.model!);
     expect([...coverage.goalStatuses.values()].every((s) => s === 'green')).toBe(true);
@@ -213,29 +224,32 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     expect(trust.internal.get('blk-ai')).toBe('ndb');
     expect(trust.internal.get('blk-avoid')).toBe('ddbpcd');
     expect(trust.internal.get('blk-cargo')).toBe('ddb');
-    expect(trust.internal.get('blk-radio')).toBe('ddb');
+    // з2: красный вход из эфира — «Радиосвязь» повышает целостность (ДДБПЦД).
+    expect(trust.internal.get('blk-radio')).toBe('ddbpcd');
     expect(trust.internal.get('blk-radio-exec')).toBe('ddbpcd');
     expect(trust.internal.get('blk-avoid-exec')).toBe('ddb');
     expect(trust.internal.get('blk-brake')).toBe('ddb');
     expect(trust.internal).toHaveLength(13);
     expect(trust.external.get('ext-shore')).toBe('green');
     expect(trust.external.get('ext-lock')).toBe('red');
+    // Среда «Радиоэфир» (з2): недоверенная внешняя система без ПБ — красная.
+    expect(trust.external.get('ext-ether')).toBe('red');
   });
 
-  it('Пример 3 (v0.03.02d): 4 ДП покрывают каждое взаимодействие ДАП — кросс-проверка и W-008 чисто (П-3, E-601/E-605)', () => {
+  it('Пример 3 (v0.03.02d, среда): 4 ДП покрывают каждое взаимодействие ДАП — кросс-проверка и W-008 чисто (П-3, E-601/E-605)', () => {
     const project = parseStateYaml(VESSEL_OPT_STATE).model!;
-    // Четыре ДП: прошивка (5 линий жизни, 8 стрелок), приём миссии (6/8),
-    // движение с контролем обстановки (9/12), выгрузка (3/3).
+    // Четыре ДП: прошивка (6 линий жизни, 9 стрелок), приём миссии (7/11),
+    // движение с контролем обстановки (9/12), выгрузка (4/4).
     expect(project.sequences).toHaveLength(4);
     const [seq1, seq2, seq3, seq4] = project.sequences!;
-    expect(seq1.lifelines).toHaveLength(5);
-    expect(seq1.arrows).toHaveLength(8);
-    expect(seq2.lifelines).toHaveLength(6);
-    expect(seq2.arrows).toHaveLength(8);
+    expect(seq1.lifelines).toHaveLength(6);
+    expect(seq1.arrows).toHaveLength(9);
+    expect(seq2.lifelines).toHaveLength(7);
+    expect(seq2.arrows).toHaveLength(11);
     expect(seq3.lifelines).toHaveLength(9);
     expect(seq3.arrows).toHaveLength(12);
-    expect(seq4.lifelines).toHaveLength(3);
-    expect(seq4.arrows).toHaveLength(3);
+    expect(seq4.lifelines).toHaveLength(4);
+    expect(seq4.arrows).toHaveLength(4);
     // Каждая стрелка (кроме self) — связь ДАП с точным направлением (П-3);
     // структура блоков корректна (E-601/E-602/E-604/E-605 отсутствуют).
     const rows = validateSequencesRows(project);
@@ -268,12 +282,13 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     // После переработки: разбиения avoid-линии применены (валидатор/исполнитель,
     // торможение — отдельный домен); остались контуры с обоснованным
     // объединением — канал связи и контроль команд. Кандидаты советчика для
-    // них делят C_блока = 1 и дают валидатору нулевую оценку — отклонены.
+    // них делят C_блока = 1 и дают валидатору нулевую оценку — отклонены;
+    // з2: канал стал ДДБПЦД (красный вход из эфира), ΔC кандидата вырос 40 → 90.
     expect(optimizedV1.map((f) => f.domains)).toEqual([
       ['blk-radio'],
       ['blk-radio-exec'],
     ]);
-    expect(optimizedV1.map((f) => f.estimatedCostDelta)).toEqual([40, 75]);
+    expect(optimizedV1.map((f) => f.estimatedCostDelta)).toEqual([90, 75]);
   });
 
   it('Пример 2 (судно): 9 целей ПЛО, 2 предположения, 10 механизмов', () => {
@@ -362,6 +377,6 @@ describe('НФ-1: пересчёт на максимальной модели н
     for (const diagram of parsed.model ?? []) {
       for (const lifeline of diagram.lifelines) expect(blockIds.has(lifeline)).toBe(true);
     }
-    expect(parsed.model?.map((s) => s.arrows.length)).toEqual([8, 14]);
+    expect(parsed.model?.map((s) => s.arrows.length)).toEqual([9, 18]);
   });
 });

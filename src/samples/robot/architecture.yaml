@@ -1,7 +1,7 @@
 version: 1
 system:
   name: "Автономный коммунальный робот"
-  description: "Пример 1: уборка и полив городской территории, взаимодействие со смежными системами"
+  description: "Пример 1: уборка и полив городской территории, взаимодействие со смежными системами через неблагонадёжную среду «Радиоэфир» (ПБ о среде нет): потоки через среду становятся низкоцелостными"
 blocks:
   - id: blk-perc
     name: "01. Подсистема восприятия"
@@ -32,15 +32,28 @@ blocks:
     cost: 0
     external: true
     position: { x: 80, y: 80 }
+  - id: ext-ether
+    name: "Радиоэфир (неблагонадёжная среда)"
+    cost: 0
+    external: true
+    position: { x: 80, y: 600 }
 edges:
-  - id: e-disp-link
+  - id: e-disp-med
     from: ext-ctrl
-    to: blk-link
+    to: ext-ether
     label: "команды диспетчера"
-  - id: e-charge-link
-    from: ext-charge
+  - id: e-med-link-cmd
+    from: ext-ether
     to: blk-link
+    label: "команды диспетчера в радиоэфире"
+  - id: e-charge-med
+    from: ext-charge
+    to: ext-ether
     label: "статус зарядки"
+  - id: e-med-link-charge
+    from: ext-ether
+    to: blk-link
+    label: "статус зарядки в радиоэфире"
   - id: e-link-plan
     from: blk-link
     to: blk-plan
@@ -53,10 +66,14 @@ edges:
     from: blk-plan
     to: blk-drive
     label: "маршрут"
-  - id: e-link-ctrl
+  - id: e-link-med
     from: blk-link
-    to: ext-ctrl
+    to: ext-ether
     label: "телеметрия"
+  - id: e-med-ctrl
+    from: ext-ether
+    to: ext-ctrl
+    label: "телеметрия в радиоэфире"
 groups:
   - id: lg-1
     name: "Контур управления движением"
