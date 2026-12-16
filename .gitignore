@@ -56,3 +56,4 @@ server.log
 tool-results/
 skib-lab-*-src.zip
 scripts/out-*.png
+test-results/

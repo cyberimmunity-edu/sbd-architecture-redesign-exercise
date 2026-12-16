@@ -1,6 +1,7 @@
 /**
  * Генерация файлов примеров и фикстур из единых источников
- * src/samples/robot/content.ts и src/samples/vessel/content.ts.
+ * src/samples/robot/content.ts, src/samples/vessel/content.ts и
+ * src/samples/vessel-optimized/content.ts (v0.03.02c).
  * Запуск: bun run scripts/emit-fixtures.ts
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,6 +17,12 @@ import {
   DEMO_SECURITY_YAML as VESSEL_SECURITY,
   DEMO_STATE_YAML as VESSEL_STATE,
 } from '../src/samples/vessel/content';
+import {
+  DEMO_ARCHITECTURE_YAML as VESSEL_OPT_ARCH,
+  DEMO_PUML as VESSEL_OPT_PUML,
+  DEMO_SECURITY_YAML as VESSEL_OPT_SECURITY,
+  DEMO_STATE_YAML as VESSEL_OPT_STATE,
+} from '../src/samples/vessel-optimized/content';
 
 // Старый демо-комплект (АСУ ТП учебного стенда) заменён двумя примерами 14.4 ТЗ.
 rmSync('tests/fixtures/demo', { recursive: true, force: true });
@@ -25,10 +32,13 @@ rmSync('src/samples/demo', { recursive: true, force: true });
 const targets = [
   ['tests/fixtures/robot', { 'architecture.yaml': ROBOT_ARCH, 'security.yaml': ROBOT_SECURITY, 'architecture.puml': ROBOT_PUML, 'state.yaml': ROBOT_STATE }],
   ['tests/fixtures/vessel', { 'architecture.yaml': VESSEL_ARCH, 'security.yaml': VESSEL_SECURITY, 'architecture.puml': VESSEL_PUML, 'state.yaml': VESSEL_STATE }],
+  ['tests/fixtures/vessel-optimized', { 'architecture.yaml': VESSEL_OPT_ARCH, 'security.yaml': VESSEL_OPT_SECURITY, 'architecture.puml': VESSEL_OPT_PUML, 'state.yaml': VESSEL_OPT_STATE }],
   ['samples/robot', { 'architecture.yaml': ROBOT_ARCH, 'security.yaml': ROBOT_SECURITY, 'architecture.puml': ROBOT_PUML, 'state.yaml': ROBOT_STATE }],
   ['samples/vessel', { 'architecture.yaml': VESSEL_ARCH, 'security.yaml': VESSEL_SECURITY, 'architecture.puml': VESSEL_PUML, 'state.yaml': VESSEL_STATE }],
+  ['samples/vessel-optimized', { 'architecture.yaml': VESSEL_OPT_ARCH, 'security.yaml': VESSEL_OPT_SECURITY, 'architecture.puml': VESSEL_OPT_PUML, 'state.yaml': VESSEL_OPT_STATE }],
   ['src/samples/robot', { 'architecture.yaml': ROBOT_ARCH, 'security.yaml': ROBOT_SECURITY, 'architecture.puml': ROBOT_PUML, 'state.yaml': ROBOT_STATE }],
   ['src/samples/vessel', { 'architecture.yaml': VESSEL_ARCH, 'security.yaml': VESSEL_SECURITY, 'architecture.puml': VESSEL_PUML, 'state.yaml': VESSEL_STATE }],
+  ['src/samples/vessel-optimized', { 'architecture.yaml': VESSEL_OPT_ARCH, 'security.yaml': VESSEL_OPT_SECURITY, 'architecture.puml': VESSEL_OPT_PUML, 'state.yaml': VESSEL_OPT_STATE }],
 ] as const;
 
 for (const [dir, files] of targets) {

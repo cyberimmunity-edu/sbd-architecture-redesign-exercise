@@ -28,6 +28,13 @@ import {
   DEMO_STATE_YAML as VESSEL_STATE,
 } from '@/samples/vessel/content';
 import {
+  DEMO_ARCHITECTURE_YAML as VESSEL_OPT_ARCH,
+  DEMO_PUML as VESSEL_OPT_PUML,
+  DEMO_SECURITY_YAML as VESSEL_OPT_SECURITY,
+  DEMO_STATE_YAML as VESSEL_OPT_STATE,
+} from '@/samples/vessel-optimized/content';
+import { CALIBRATION_RULE_ID, validateEstimates } from '@/engine/calibrate';
+import {
   DEMO_SEQUENCES_YAML as VESSEL_DEMO_SEQUENCES,
   SCENARIO_SEQUENCES_YAML as VESSEL_SCENARIO_SEQUENCES,
 } from '@/samples/vessel/content';
@@ -72,8 +79,8 @@ describe('Фикстуры (раздел 11.4)', () => {
     }
   });
 
-  it('PlantUML обоих примеров разбирается без ошибок, включая внешние системы', () => {
-    for (const puml of [ROBOT_PUML, VESSEL_PUML]) {
+  it('PlantUML всех примеров разбирается без ошибок, включая внешние системы', () => {
+    for (const puml of [ROBOT_PUML, VESSEL_PUML, VESSEL_OPT_PUML]) {
       const result = parsePlantUml(puml);
       expect(result.errors).toEqual([]);
       expect(result.model!.blocks.filter((b) => b.external)).toHaveLength(2);
@@ -85,6 +92,15 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
   const samples: Array<[{ arch: string; sec: string; puml: string; state: string }, string]> = [
     [{ arch: ROBOT_ARCH, sec: ROBOT_SECURITY, puml: ROBOT_PUML, state: ROBOT_STATE }, 'robot'],
     [{ arch: VESSEL_ARCH, sec: VESSEL_SECURITY, puml: VESSEL_PUML, state: VESSEL_STATE }, 'vessel'],
+    [
+      {
+        arch: VESSEL_OPT_ARCH,
+        sec: VESSEL_OPT_SECURITY,
+        puml: VESSEL_OPT_PUML,
+        state: VESSEL_OPT_STATE,
+      },
+      'vessel-optimized',
+    ],
   ];
 
   it('Встроенные строки совпадают с файлами src/samples и tests/fixtures', () => {
@@ -150,6 +166,58 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     expect(trust.internal.get('blk-gps-ins')).toBe('ndb');
     expect(trust.external.get('ext-shore')).toBe('green');
     expect(trust.external.get('ext-lock')).toBe('red');
+  });
+
+  it('Пример 3 (судно после оптимизации, v0.03.02c): C_системы = 468 (−50,4 % от 943), картина доверия', () => {
+    const parsed = parseStateYaml(VESSEL_OPT_STATE);
+    expect(parsed.errors).toEqual([]);
+    // Размещения — как в примере 2 (6 из 10): сравнение изолирует эффект
+    // перестроения архитектуры.
+    expect(parsed.model!.assignments).toHaveLength(6);
+    const { systemCost, costs } = recalcCosts(parsed.model!);
+    // Навигация: посредник снял красный вход — ДДБПЦД (480) → ДДБ (240).
+    expect(costs.get('blk-nav')!.domainCost).toBe(240);
+    // Радиосвязь: красный вход снят + fn-cmd-auth ушла исполнителю: 250 → 30.
+    expect(costs.get('blk-radio')!.domainCost).toBe(30);
+    expect(costs.get('blk-radio-exec')!.domainCost).toBe(15);
+    expect(costs.get('blk-avoid')!.domainCost).toBe(60);
+    // Дешёвые посредники: C_блока = 1, forceTrusted + красный вход → ДДБПЦД.
+    expect(costs.get('blk-nav-filter')!.domainCost).toBe(10);
+    expect(costs.get('blk-radio-filter')!.domainCost).toBe(10);
+    expect(costs.get('blk-avoid-filter')!.domainCost).toBe(10);
+    // Без изменений (оптимизация их не касалась).
+    expect(costs.get('blk-ota')!.domainCost).toBe(68);
+    expect(costs.get('blk-cargo')!.domainCost).toBe(20);
+    expect(systemCost).toBe(468);
+    const trust = computeTrust(parsed.model!);
+    // Бывшие ДДБПЦД вернулись в ДДБ — красные входы приняли посредники.
+    expect(trust.internal.get('blk-nav')).toBe('ddb');
+    expect(trust.internal.get('blk-radio')).toBe('ddb');
+    expect(trust.internal.get('blk-avoid')).toBe('ddb');
+    expect(trust.internal.get('blk-radio-exec')).toBe('ddb');
+    expect(trust.internal.get('blk-nav-filter')).toBe('ddbpcd');
+    expect(trust.internal.get('blk-radio-filter')).toBe('ddbpcd');
+    expect(trust.internal.get('blk-avoid-filter')).toBe('ddbpcd');
+    expect(trust.internal.get('blk-ota')).toBe('ddb');
+    expect(trust.internal.get('blk-cargo')).toBe('ddb');
+    expect(trust.internal.get('blk-ai')).toBe('ndb');
+    expect(trust.internal).toHaveLength(14);
+    expect(trust.external.get('ext-shore')).toBe('green');
+    expect(trust.external.get('ext-lock')).toBe('red');
+  });
+
+  it('Пример 3: оптимизация устраняет находку V1 (две функции безопасности в одном домене)', () => {
+    const baseline = parseStateYaml(VESSEL_STATE).model!;
+    const optimized = parseStateYaml(VESSEL_OPT_STATE).model!;
+    const baselineV1 = validateEstimates(baseline).filter(
+      (finding) => finding.ruleId === CALIBRATION_RULE_ID.v1,
+    );
+    expect(baselineV1).toHaveLength(1);
+    expect(baselineV1[0].estimatedCostDelta).toBe(175);
+    const optimizedV1 = validateEstimates(optimized).filter(
+      (finding) => finding.ruleId === CALIBRATION_RULE_ID.v1,
+    );
+    expect(optimizedV1).toEqual([]);
   });
 
   it('Пример 2 (судно): 9 целей ПЛО, 2 предположения, 10 механизмов', () => {
