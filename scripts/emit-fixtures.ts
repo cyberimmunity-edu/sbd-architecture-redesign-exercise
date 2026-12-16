@@ -1,7 +1,7 @@
 /**
  * Генерация файлов примеров и фикстур из единых источников
  * src/samples/robot/content.ts, src/samples/vessel/content.ts и
- * src/samples/vessel-optimized/content.ts (v0.03.02c).
+ * src/samples/vessel-optimized/content.ts (v0.03.02d).
  * Запуск: bun run scripts/emit-fixtures.ts
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,6 +21,7 @@ import {
   DEMO_ARCHITECTURE_YAML as VESSEL_OPT_ARCH,
   DEMO_PUML as VESSEL_OPT_PUML,
   DEMO_SECURITY_YAML as VESSEL_OPT_SECURITY,
+  DEMO_SEQUENCES_YAML as VESSEL_OPT_SEQUENCES,
   DEMO_STATE_YAML as VESSEL_OPT_STATE,
 } from '../src/samples/vessel-optimized/content';
 
@@ -66,3 +67,16 @@ for (const [dir, content] of seqTargets) {
   writeFileSync(`${dir}/sequences.yaml`, content);
 }
 console.log('sequences.yaml emitted:', seqTargets.map(([dir]) => `${dir}/sequences.yaml`).join(', '));
+
+// ДП примера 3 (v0.03.02d): демо-образцы под оптимизированную ДАП —
+// в samples, src/samples и fixtures (unit-тест кросс-проверки ДП↔ДАП).
+const optSeqTargets = [
+  ['tests/fixtures/vessel-optimized', VESSEL_OPT_SEQUENCES],
+  ['samples/vessel-optimized', VESSEL_OPT_SEQUENCES],
+  ['src/samples/vessel-optimized', VESSEL_OPT_SEQUENCES],
+] as const;
+
+for (const [dir, content] of optSeqTargets) {
+  writeFileSync(`${dir}/sequences.yaml`, content);
+}
+console.log('vessel-optimized sequences.yaml emitted:', optSeqTargets.map(([dir]) => `${dir}/sequences.yaml`).join(', '));

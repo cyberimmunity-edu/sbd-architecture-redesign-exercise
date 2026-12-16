@@ -61,6 +61,7 @@ import {
   DEMO_ARCHITECTURE_YAML as VESSEL_OPT_ARCH,
   DEMO_ASSIGNMENTS as VESSEL_OPT_ASSIGNMENTS,
   DEMO_SECURITY_YAML as VESSEL_OPT_SECURITY,
+  DEMO_SEQUENCES_YAML as VESSEL_OPT_SEQUENCES,
 } from '../samples/vessel-optimized/content';
 import { TopBar, type ValidationStatus } from './TopBar';
 import { PoolPanel } from './PoolPanel';
@@ -90,19 +91,26 @@ type PendingAction =
   | { kind: 'demo'; demo: DemoKind }
   | { kind: 'reset' };
 
-/** Демо-комплекты примеров 14.4 ТЗ v0.01.01; третий (v0.03.02c) — судно
+/** Демо-комплекты примеров 14.4 ТЗ v0.01.01; третий (v0.03.02d) — судно
  *  после оптимизации по советам советника: загружается СРАЗУ с размещениями
- *  функций, чтобы показать итоговую стоимость и картину доверия. */
+ *  функций (10/10) и образцами ДП, чтобы показать итоговую стоимость,
+ *  картину доверия и прохождение обеих проверок (ДАП и ДП↔ДАП). */
 const DEMOS: Record<
   DemoKind,
-  { architecture: string; security: string; assignments?: ReadonlyArray<{ function: string; block: string }> }
+  {
+    architecture: string;
+    security: string;
+    assignments?: ReadonlyArray<{ function: string; block: string }>;
+    sequences?: string;
+  }
 > = {
   robot: { architecture: ROBOT_ARCH, security: ROBOT_SECURITY },
-  vessel: { architecture: VESSEL_ARCH, security: VESSEL_SECURITY },
+  vessel: { architecture: VESSEL_ARCH, security: VESSEL_SECURITY, sequences: VESSEL_SEQUENCES },
   'vessel-optimized': {
     architecture: VESSEL_OPT_ARCH,
     security: VESSEL_OPT_SECURITY,
     assignments: VESSEL_OPT_ASSIGNMENTS,
+    sequences: VESSEL_OPT_SEQUENCES,
   },
 };
 
@@ -309,7 +317,8 @@ export function ToolApp() {
   );
 
   /** Ф-5: демо-проект одной командой; без подтверждения, если проект пуст.
-   *  v0.02.01: пример судна включает образцы ДП из src/samples/vessel/sequences.yaml (9.1). */
+   *  v0.02.01: пример судна включает образцы ДП из src/samples/vessel/sequences.yaml (9.1);
+   *  v0.03.02d: пример 3 — те же ДП под оптимизированную ДАП (vessel-optimized/sequences.yaml). */
   const loadDemoProject = useCallback(
     (kind: DemoKind) => {
       const demo = DEMOS[kind];
@@ -325,8 +334,8 @@ export function ToolApp() {
         return;
       }
       let sequences: SequenceDiagram[] = [];
-      if (kind === 'vessel' && VESSEL_SEQUENCES) {
-        const seq = parseSequencesYaml(VESSEL_SEQUENCES, arch.model!.blocks);
+      if (demo.sequences) {
+        const seq = parseSequencesYaml(demo.sequences, arch.model!.blocks);
         if (seq.errors.length === 0 && seq.model) {
           sequences = seq.model;
         }
