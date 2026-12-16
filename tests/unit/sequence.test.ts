@@ -476,15 +476,15 @@ describe('Сквозная проверка образцов ДП (9.1)', () => 
     expect(result.model).toHaveLength(2);
     const [seq1, seq2] = result.model!;
     expect(seq1.name).toBe('Удалённое обновление прошивки');
-    expect(seq1.lifelines).toHaveLength(5);
-    expect(seq1.arrows).toHaveLength(8);
+    expect(seq1.lifelines).toHaveLength(6);
+    expect(seq1.arrows).toHaveLength(9);
     expect(seq1.blocks.map((b) => b.kind)).toEqual(['loop', 'cond']);
-    expect(seq1.blocks[1].elseFrom).toBe('a-7');
+    expect(seq1.blocks[1].elseFrom).toBe('a-8');
     expect(seq2.name).toBe('Выполнение новой миссии');
-    expect(seq2.lifelines).toHaveLength(8);
-    expect(seq2.arrows).toHaveLength(14);
+    expect(seq2.lifelines).toHaveLength(9);
+    expect(seq2.arrows).toHaveLength(18);
     expect(seq2.blocks.map((b) => b.kind)).toEqual(['loop', 'cond']);
-    expect(seq2.blocks[1].elseFrom).toBe('a-12');
+    expect(seq2.blocks[1].elseFrom).toBe('a-16');
     // Все стрелки (кроме self) опираются на связи ДАП примера 2 (П-3).
     expect(
       validateSequences({

@@ -43,7 +43,7 @@ describe('Метрики — базовые сценарии (v0.03.01)', () => 
     // ДВБ: blk-plan, blk-link (ДДБПЦД) + blk-drive (ДДБ) = 3 домена.
     expect(m.dvb.size).toBe(3);
     expect(m.composition.domains.byTrust).toEqual({ ndb: 1, ddb: 1, ddbpcd: 2 });
-    expect(m.composition.domains.external).toBe(2);
+    expect(m.composition.domains.external).toBe(3);
     // Функции: 7 функций, 5 размещено (fn-charge-guard и fn-log в пуле).
     expect(m.composition.functions.total).toBe(7);
     expect(m.composition.functions.placed).toBe(5);

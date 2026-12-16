@@ -16,8 +16,8 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
-  // 4 внутренних домена + 2 внешние системы + рамка периметра.
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  // 4 внутренних домена + 3 внешние системы (смежные + среда) + рамка периметра.
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
 });
 
 test('v0.02.02: пять тулбаров на месте; скрытие через меню ≡ и показ обратно', async ({ page }) => {

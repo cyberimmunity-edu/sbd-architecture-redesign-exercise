@@ -33,7 +33,7 @@ test('v0.01.08: «Проверить» на чистой модели — тос
 test('v0.01.08: «Проверить» на примере без размещений — E-501 и W-006', async ({ page }) => {
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
 
   await page.getByTestId('check-diagram').click();
   const panel = page.getByTestId('validation-panel');
@@ -51,7 +51,7 @@ test('v0.01.08: «Проверить» на примере без размеще
 test('v0.01.08: панель «Советы» показывает цели и экономию, применение вручную', async ({ page }) => {
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
 
   const panel = page.getByTestId('advisor-panel');
   await expect(panel).toBeVisible();
@@ -83,7 +83,7 @@ test('v0.01.08: панель «Советы» показывает цели и �
 test('v0.03.02b: «Проверить» показывает правила калибровки оценок (W-021, V1)', async ({ page }) => {
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
 
   // Полное размещение функций демо: blk-link и blk-plan получают по две
   // критичные функции — срабатывает правило V1 валидатора оценок.
