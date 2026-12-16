@@ -90,7 +90,7 @@ test('Э-04: возврат карточки кнопкой «Убрать» —
   await expect(page.getByTestId('pool-card-fn-auth')).toContainText('свободна');
 });
 
-test('Пример 3 (v0.03.02d): оптимизированное судно — полное размещение 10/10, C_системы = 618, обе проверки проходят', async ({
+test('Пример 3 (v0.03.02d): переработанная ДАП — размещения 10/10, C_системы = 610, обе проверки без замечаний', async ({
   page,
 }) => {
   await page.getByTestId('demo-project').click();
@@ -99,45 +99,49 @@ test('Пример 3 (v0.03.02d): оптимизированное судно �
   await expect(page.getByTestId('demo-vessel')).toBeVisible();
   await page.getByTestId('demo-vessel-optimized').click();
 
-  // 14 внутренних доменов (10 исходных + 3 посредника + исполнитель) +
-  // 2 внешние системы + рамка периметра + 4 рамки ЛГ.
-  await expect(page.locator('.react-flow__node')).toHaveCount(21);
+  // 13 внутренних доменов (10 исходных + контроль команд + исполнитель
+  // движения + торможение) + 2 внешние системы + рамка периметра + 4 рамки ЛГ.
+  await expect(page.locator('.react-flow__node')).toHaveCount(20);
 
   const summary = page.getByTestId('summary-bar');
-  await expect(summary).toContainText('C_системы: 618'); // 943 → 618: оптимизация + полное покрытие целей
-  await expect(summary).toContainText('домены: 14');
+  await expect(summary).toContainText('C_системы: 610'); // 943 → 610: честная переработка ДАП
+  await expect(summary).toContainText('домены: 13');
   await expect(summary).toContainText('внешние системы: 2');
   await expect(summary).toContainText('размещено 10 из 10 функций');
   // Готовое решение (v0.03.02d): пул показывает все 10 функций, свободных нет.
   await expect(page.getByTestId(/^pool-card-/)).toHaveCount(10);
   await expect(page.locator('[data-testid^="pool-card-"]', { hasText: 'свободна' })).toHaveCount(0);
-  await expect(page.getByTestId('pool-card-fn-thruster-power')).toContainText('08. Подсистема расхождения');
+  await expect(page.getByTestId('pool-card-fn-thruster-power')).toContainText('12. Исполнительный контур движения');
+  await expect(page.getByTestId('pool-card-fn-brake')).toContainText('13. Контроль экстренного торможения');
 
-  // Посредники в канве — фильтры с forceTrusted и исполнитель разбиения.
-  await expect(page.getByTestId('rf__node-blk-nav-filter')).toBeVisible();
-  await expect(page.getByTestId('rf__node-blk-radio-filter')).toBeVisible();
-  await expect(page.getByTestId('rf__node-blk-avoid-filter')).toBeVisible();
+  // Переработка ДАП: посредники forceTrusted удалены, доверенные сенсоры и
+  // исполнительные домены разбиения на канве.
+  await expect(page.getByTestId('rf__node-blk-avoid-exec')).toBeVisible();
+  await expect(page.getByTestId('rf__node-blk-brake')).toBeVisible();
   await expect(page.getByTestId('rf__node-blk-radio-exec')).toBeVisible();
 
-  // Валидация ДАП («Проверить»): ошибок нет — в v0.03.02c было 7 × E-502
-  // (безусловные цели ПЛО с неразмещёнными обязательными функциями).
+  // Валидация ДАП («Проверить»): ошибок нет и W-013 нет — forceTrusted
+  // перенесён на сенсоры без красного входа (честная семантика).
   await page.getByTestId('check-diagram').click();
   const panel = page.getByTestId('validation-panel');
   await expect(panel).toBeVisible();
   await expect(panel).not.toContainText('E-502');
   await expect(panel).not.toContainText('E-601');
   await expect(panel).not.toContainText('W-006');
+  await expect(panel).not.toContainText('W-013');
   await panel.getByRole('button', { name: 'Закрыть' }).click();
   await expect(panel).toBeHidden();
 
-  // Режим ДП: обе ДП примера 3 загружены демо-кнопкой; «Проверить ДП» —
-  // без расхождений (кросс-проверка ДП↔ДАП, П-3); 3 × W-008 —
-  // cam/lidar/vision вне ДП, информационно (П-12).
+  // Режим ДП: четыре ДП покрывают каждое взаимодействие ДАП; «Проверить ДП»
+  // — без расхождений (П-3) и без W-008 (полное покрытие доменов).
   await page.getByTestId('mode-sequence').click();
   await expect(page.getByTestId('seq-left-panel')).toBeVisible();
   await expect(page.getByTestId('seq-item-seq-1')).toBeVisible();
   await expect(page.getByTestId('seq-item-seq-2')).toBeVisible();
+  await expect(page.getByTestId('seq-item-seq-3')).toBeVisible();
+  await expect(page.getByTestId('seq-item-seq-4')).toBeVisible();
   await page.getByTestId('seq-check').click();
-  await expect(page.getByTestId('seq-validation')).toContainText('W-008');
+  await expect(page.getByTestId('seq-validation')).not.toContainText('W-008');
+  await expect(page.getByTestId('seq-validation')).not.toContainText('E-601');
   await expect(page.getByTestId('seq-validation-table')).toHaveCount(0); // ошибок E- нет
 });

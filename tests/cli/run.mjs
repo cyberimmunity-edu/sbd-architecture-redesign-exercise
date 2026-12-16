@@ -81,7 +81,7 @@ check('version: совпадает с APP_VERSION из движка', () => {
 for (const [sample, control] of [
   ['samples/robot/state.yaml', 486],
   ['samples/vessel/state.yaml', 943],
-  ['samples/vessel-optimized/state.yaml', 618],
+  ['samples/vessel-optimized/state.yaml', 610],
   ['tests/fixtures/vessel-user-state.yaml', 335],
 ]) {
   check(`validate ${sample}: ok=true, C_системы = ${control}`, () => {
@@ -134,20 +134,19 @@ check('check vessel-user (честная модель): код 0, W-013 нет',
   assertTrue(!codes.includes('W-013'), `W-013 не должно быть: ${codes.join(',')}`);
 });
 
-check('check vessel-optimized (v0.03.02d): код 0, 0 ошибок, кросс-проверка ДП↔ДАП выполнена', () => {
-  // Готовое решение: размещения 10/10 (v0.03.02d) — без E-502/E-601; ДП
-  // встроены в state.yaml, кросс-проверка даёт 3 × W-008 (cam/lidar/vision
-  // вне ДП, информационно, П-12); находки калибровки — предупреждения.
+check('check vessel-optimized (переработка ДАП): код 0, 0 ошибок, без W-013/W-008, кросс-проверка ДП↔ДАП выполнена', () => {
+  // Честная семантика forceTrusted: сенсоры forceTrusted без красного входа
+  // (W-013 нет), красные потоки в ДДБПЦД-валидаторах; 4 ДП покрывают все
+  // взаимодействия ДАП (W-008 нет); находки калибровки — триггеры сверки.
   const result = runCli(['check', 'samples/vessel-optimized/state.yaml']);
   assertEquals(result.status, 0, 'код возврата');
   const parsed = parseJson(result);
   assertEquals(parsed.ok, true, 'ok');
   assertEquals(parsed.errors.length, 0, 'ошибок нет');
   const codes = parsed.warnings.map((m) => m.code);
-  assertTrue(codes.includes('W-008'), `W-008 (кросс-проверка ДП) в ${codes.join(',')}`);
-  assertTrue(codes.includes('W-013'), `W-013 (обоснование посредников) в ${codes.join(',')}`);
-  assertEquals(codes.filter((c) => c === 'W-008').length, 3, '3 × W-008');
-  assertEquals(parsed.calibration.count, 8, 'находки калибровки: V1×3 + V2×2 + V4 + V5 + V6');
+  assertTrue(!codes.includes('W-013'), `W-013 не должно быть: ${codes.join(',')}`);
+  assertTrue(!codes.includes('W-008'), `W-008 не должно быть: ${codes.join(',')}`);
+  assertEquals(parsed.calibration.count, 6, 'находки калибровки: V1×2 + V2×2 + V4 + V6');
 });
 
 check('check: forceTrusted-домен с красным входом — W-013 (модель лидара до исправления)', () => {
@@ -298,22 +297,22 @@ check('compare robot/robot-удешевлённый: снижение прогн
   }
 });
 
-check('compare vessel/vessel-optimized: оптимизация по советам снижает прогноз на 34,5 % (v0.03.02d)', () => {
+check('compare vessel/vessel-optimized: честная переработка ДАП снижает прогноз на 35,3 % (v0.03.02d)', () => {
   const result = runCli([
     'compare', 'samples/vessel/state.yaml', 'samples/vessel-optimized/state.yaml',
   ]);
   assertEquals(result.status, 0, 'код возврата');
   const parsed = parseJson(result);
   assertEquals(parsed.baseline.systemCost, 943, 'C_системы базовой архитектуры');
-  assertEquals(parsed.candidate.systemCost, 618, 'C_системы оптимизированной');
-  assertEquals(parsed.forecast.expectedReduction, 325, 'снижение прогноза, усл. ед.');
-  assertEquals(parsed.forecast.expectedReductionPercent, 34.5, 'процент снижения');
+  assertEquals(parsed.candidate.systemCost, 610, 'C_системы оптимизированной');
+  assertEquals(parsed.forecast.expectedReduction, 333, 'снижение прогноза, усл. ед.');
+  assertEquals(parsed.forecast.expectedReductionPercent, 35.3, 'процент снижения');
   assertEquals(parsed.actual, null, 'факта сертификации нет — сравнение только прогнозное');
   const addedIds = parsed.domainChanges.added.map((d) => d.id).sort();
   assertEquals(
     JSON.stringify(addedIds),
-    JSON.stringify(['blk-avoid-filter', 'blk-nav-filter', 'blk-radio-exec', 'blk-radio-filter']),
-    'новые домены оптимизации',
+    JSON.stringify(['blk-avoid-exec', 'blk-brake', 'blk-radio-exec']),
+    'новые домены переработки (валидатор/исполнитель движения, торможение, контроль команд)',
   );
   assertEquals(parsed.domainChanges.removed.length, 0, 'домены не удалялись');
 });
