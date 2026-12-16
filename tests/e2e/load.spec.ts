@@ -89,3 +89,32 @@ test('Э-04: возврат карточки кнопкой «Убрать» —
   await expect(page.getByTestId('summary-bar')).toContainText('C_системы: 4');
   await expect(page.getByTestId('pool-card-fn-auth')).toContainText('свободна');
 });
+
+test('Пример 3 (v0.03.02c): оптимизированное судно — меню из трёх примеров, загрузка с размещениями, C_системы = 468', async ({
+  page,
+}) => {
+  await page.getByTestId('demo-project').click();
+  // Три контрольных комплекта в меню «Примеры».
+  await expect(page.getByTestId('demo-robot')).toBeVisible();
+  await expect(page.getByTestId('demo-vessel')).toBeVisible();
+  await page.getByTestId('demo-vessel-optimized').click();
+
+  // 14 внутренних доменов (10 исходных + 3 посредника + исполнитель) +
+  // 2 внешние системы + рамка периметра + 4 рамки ЛГ.
+  await expect(page.locator('.react-flow__node')).toHaveCount(21);
+
+  const summary = page.getByTestId('summary-bar');
+  await expect(summary).toContainText('C_системы: 468'); // 943 → 468 после оптимизации
+  await expect(summary).toContainText('домены: 14');
+  await expect(summary).toContainText('внешние системы: 2');
+  await expect(summary).toContainText('размещено 6 из 10 функций');
+  // Пул показывает все 10 функций; размещены 6 — 4 карточки остались «свободна».
+  await expect(page.getByTestId(/^pool-card-/)).toHaveCount(10);
+  await expect(page.locator('[data-testid^="pool-card-"]', { hasText: 'свободна' })).toHaveCount(4);
+
+  // Посредники в канве — фильтры с forceTrusted и исполнитель разбиения.
+  await expect(page.getByTestId('rf__node-blk-nav-filter')).toBeVisible();
+  await expect(page.getByTestId('rf__node-blk-radio-filter')).toBeVisible();
+  await expect(page.getByTestId('rf__node-blk-avoid-filter')).toBeVisible();
+  await expect(page.getByTestId('rf__node-blk-radio-exec')).toBeVisible();
+});

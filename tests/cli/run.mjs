@@ -81,6 +81,7 @@ check('version: совпадает с APP_VERSION из движка', () => {
 for (const [sample, control] of [
   ['samples/robot/state.yaml', 486],
   ['samples/vessel/state.yaml', 943],
+  ['samples/vessel-optimized/state.yaml', 468],
   ['tests/fixtures/vessel-user-state.yaml', 335],
 ]) {
   check(`validate ${sample}: ok=true, C_системы = ${control}`, () => {
@@ -279,6 +280,26 @@ check('compare robot/robot-удешевлённый: снижение прогн
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+check('compare vessel/vessel-optimized: оптимизация по советам снижает прогноз на 50,4 % (v0.03.02c)', () => {
+  const result = runCli([
+    'compare', 'samples/vessel/state.yaml', 'samples/vessel-optimized/state.yaml',
+  ]);
+  assertEquals(result.status, 0, 'код возврата');
+  const parsed = parseJson(result);
+  assertEquals(parsed.baseline.systemCost, 943, 'C_системы базовой архитектуры');
+  assertEquals(parsed.candidate.systemCost, 468, 'C_системы оптимизированной');
+  assertEquals(parsed.forecast.expectedReduction, 475, 'снижение прогноза, усл. ед.');
+  assertEquals(parsed.forecast.expectedReductionPercent, 50.4, 'процент снижения');
+  assertEquals(parsed.actual, null, 'факта сертификации нет — сравнение только прогнозное');
+  const addedIds = parsed.domainChanges.added.map((d) => d.id).sort();
+  assertEquals(
+    JSON.stringify(addedIds),
+    JSON.stringify(['blk-avoid-filter', 'blk-nav-filter', 'blk-radio-exec', 'blk-radio-filter']),
+    'новые домены оптимизации',
+  );
+  assertEquals(parsed.domainChanges.removed.length, 0, 'домены не удалялись');
 });
 
 check('неизвестная команда — код 2 и подсказка --help', () => {

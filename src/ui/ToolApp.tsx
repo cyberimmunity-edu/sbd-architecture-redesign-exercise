@@ -57,6 +57,11 @@ import {
   DEMO_SECURITY_YAML as VESSEL_SECURITY,
   DEMO_SEQUENCES_YAML as VESSEL_SEQUENCES,
 } from '../samples/vessel/content';
+import {
+  DEMO_ARCHITECTURE_YAML as VESSEL_OPT_ARCH,
+  DEMO_ASSIGNMENTS as VESSEL_OPT_ASSIGNMENTS,
+  DEMO_SECURITY_YAML as VESSEL_OPT_SECURITY,
+} from '../samples/vessel-optimized/content';
 import { TopBar, type ValidationStatus } from './TopBar';
 import { PoolPanel } from './PoolPanel';
 import { GoalsPanel } from './GoalsPanel';
@@ -77,7 +82,7 @@ import { useAppearanceStore } from '../store/appearanceStore';
 import { AutoHidePanel } from './AutoHidePanel';
 import { ru } from '../i18n/ru';
 
-type DemoKind = 'robot' | 'vessel';
+type DemoKind = 'robot' | 'vessel' | 'vessel-optimized';
 
 type PendingAction =
   | { kind: 'architecture'; model: Architecture; warnings: import('../engine/types').ImportMessage[]; file: string }
@@ -85,10 +90,20 @@ type PendingAction =
   | { kind: 'demo'; demo: DemoKind }
   | { kind: 'reset' };
 
-/** Демо-комплекты примеров 14.4 ТЗ v0.01.01. */
-const DEMOS: Record<DemoKind, { architecture: string; security: string }> = {
+/** Демо-комплекты примеров 14.4 ТЗ v0.01.01; третий (v0.03.02c) — судно
+ *  после оптимизации по советам советника: загружается СРАЗУ с размещениями
+ *  функций, чтобы показать итоговую стоимость и картину доверия. */
+const DEMOS: Record<
+  DemoKind,
+  { architecture: string; security: string; assignments?: ReadonlyArray<{ function: string; block: string }> }
+> = {
   robot: { architecture: ROBOT_ARCH, security: ROBOT_SECURITY },
   vessel: { architecture: VESSEL_ARCH, security: VESSEL_SECURITY },
+  'vessel-optimized': {
+    architecture: VESSEL_OPT_ARCH,
+    security: VESSEL_OPT_SECURITY,
+    assignments: VESSEL_OPT_ASSIGNMENTS,
+  },
 };
 
 export function ToolApp() {
@@ -316,11 +331,18 @@ export function ToolApp() {
           sequences = seq.model;
         }
       }
+      const demoSource: Record<DemoKind, string> = {
+        robot: ru.topBar.demoRobot,
+        vessel: ru.topBar.demoVessel,
+        'vessel-optimized': ru.topBar.demoVesselOptimized,
+      };
       loadState({
         architecture: arch.model!,
         security: security.model!,
-        assignments: [],
-        meta: { source: kind === 'robot' ? ru.topBar.demoRobot : ru.topBar.demoVessel },
+        // Третий пример несёт готовые размещения (итог оптимизации); в
+        // примерах 1–2 размещения пусты — это шаг 1 для студента (Ф-5).
+        assignments: demo.assignments ? [...demo.assignments] : [],
+        meta: { source: demoSource[kind] },
         sequences,
       });
       setValidation({ errors: [], warnings: [...arch.warnings, ...security.warnings] });
@@ -509,7 +531,9 @@ export function ToolApp() {
     if (pending.kind === 'architecture') return ru.dialogs.confirmReplaceArchitecture;
     if (pending.kind === 'state') return ru.dialogs.confirmReplaceState;
     if (pending.kind === 'demo') {
-      return pending.demo === 'robot' ? ru.dialogs.confirmDemoRobot : ru.dialogs.confirmDemoVessel;
+      if (pending.demo === 'robot') return ru.dialogs.confirmDemoRobot;
+      if (pending.demo === 'vessel') return ru.dialogs.confirmDemoVessel;
+      return ru.dialogs.confirmDemoVesselOptimized;
     }
     return ru.dialogs.confirmReset;
   }, [pending]);

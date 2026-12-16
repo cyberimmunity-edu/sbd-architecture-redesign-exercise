@@ -110,7 +110,7 @@ export interface TopBarProps {
   onImportSecurity: (file: File) => void;
   onImportPuml: (file: File) => void;
   onImportState: (file: File) => void;
-  onDemo: (kind: 'robot' | 'vessel') => void;
+  onDemo: (kind: 'robot' | 'vessel' | 'vessel-optimized') => void;
   onAddDomain: () => void;
   onAddExternal: () => void;
   onExport: (kind: 'architecture' | 'puml' | 'state') => void;
@@ -502,6 +502,12 @@ export function TopBar(props: TopBarProps) {
             </DropdownMenuItem>
             <DropdownMenuItem data-testid="demo-vessel" onClick={() => props.onDemo('vessel')}>
               {ru.topBar.demoVessel}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              data-testid="demo-vessel-optimized"
+              onClick={() => props.onDemo('vessel-optimized')}
+            >
+              {ru.topBar.demoVesselOptimized}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
