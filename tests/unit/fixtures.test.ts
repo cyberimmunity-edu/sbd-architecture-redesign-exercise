@@ -168,71 +168,92 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     expect(trust.external.get('ext-lock')).toBe('red');
   });
 
-  it('Пример 3 (судно после оптимизации, v0.03.02d): C_системы = 618 (−34,5 % от 943), цели 9/9 зелёные', () => {
+  it('Пример 3 (переработка ДАП, v0.03.02d): C_системы = 610 (−35,3 % от 943), цели 9/9 зелёные', () => {
     const parsed = parseStateYaml(VESSEL_OPT_STATE);
     expect(parsed.errors).toEqual([]);
     // Готовое решение (v0.03.02d): все 10 механизмов размещены — проверка
-    // «Проверить» проходит без ошибок E-502/W-006 (v0.03.02c несла 6 из 10
-    // как в примере 2 — 7 × E-502 на безусловных целях ПЛО).
+    // «Проверить» проходит без ошибок E-502/W-006.
     expect(parsed.model!.assignments).toHaveLength(10);
     const { systemCost, costs } = recalcCosts(parsed.model!);
-    // Навигация: посредник снял красный вход — ДДБПЦД (480) → ДДБ (240).
+    // Доверенные датчики (AGENTS.md): forceTrusted без красного входа — ДДБ.
+    expect(costs.get('blk-gps-ins')!.domainCost).toBe(15);
+    expect(costs.get('blk-cam')!.domainCost).toBe(10);
+    expect(costs.get('blk-lidar')!.domainCost).toBe(10);
+    // Навигация: сенсор forceTrusted дал зелёный вход — ДДБ (K = 5).
     expect(costs.get('blk-nav')!.domainCost).toBe(240);
-    // Радиосвязь: валидатор + fn-sign (S = 4, M = 3): 30 → 60.
-    expect(costs.get('blk-radio')!.domainCost).toBe(60);
-    // Исполнитель разбиения + fn-mission-auth (S = 6): 15 → 30.
-    expect(costs.get('blk-radio-exec')!.domainCost).toBe(30);
-    // Подсистема расхождения + fn-thruster-power и fn-brake (S = 11): 60 → 165.
-    expect(costs.get('blk-avoid')!.domainCost).toBe(165);
-    // Дешёвые посредники: C_блока = 1, forceTrusted + красный вход → ДДБПЦД.
-    expect(costs.get('blk-nav-filter')!.domainCost).toBe(10);
-    expect(costs.get('blk-radio-filter')!.domainCost).toBe(10);
-    expect(costs.get('blk-avoid-filter')!.domainCost).toBe(10);
-    // Без изменений (оптимизация и доразмещение их не касались).
+    // Радиолиния: канал (fn-ais-auth + fn-sign, M = 2.5) + валидатор команд
+    // с красным входом от оператора шлюза (ДДБПЦД, M = 1.5).
+    expect(costs.get('blk-radio')!.domainCost).toBe(50);
+    expect(costs.get('blk-radio-exec')!.domainCost).toBe(90);
+    // Линия расхождения: валидатор fn-avoid (красный вход от ИИ, K = 10)
+    // + исполнитель движения (зелёный вход, K = 5) + торможение.
+    expect(costs.get('blk-avoid')!.domainCost).toBe(60);
+    expect(costs.get('blk-avoid-exec')!.domainCost).toBe(30);
+    expect(costs.get('blk-brake')!.domainCost).toBe(15);
+    // Без изменений (переработка их не касалась).
     expect(costs.get('blk-ota')!.domainCost).toBe(68);
     expect(costs.get('blk-cargo')!.domainCost).toBe(20);
-    expect(systemCost).toBe(618);
+    // Недоверенная переработка восприятия (НДБ принимает красные входы).
+    expect(costs.get('blk-vision')!.domainCost).toBe(1);
+    expect(costs.get('blk-ai')!.domainCost).toBe(1);
+    expect(systemCost).toBe(610);
     // Покрытие целей: все mandatory размещены — 9/9 зелёные, система зелёная.
     const coverage = recalcCoverage(parsed.model!);
     expect([...coverage.goalStatuses.values()].every((s) => s === 'green')).toBe(true);
     expect(coverage.systemStatus).toBe('green');
     const trust = computeTrust(parsed.model!);
-    // Бывшие ДДБПЦД вернулись в ДДБ — красные входы приняли посредники;
-    // доразмещение входы принимающих доменов не покраснело (все зелёные).
+    // Честная семантика forceTrusted: сенсоры — ДДБ (без красного входа);
+    // красные потоки принимают ДДБПЦД-валидаторы (команды и расхождение).
+    expect(trust.internal.get('blk-gps-ins')).toBe('ddb');
+    expect(trust.internal.get('blk-cam')).toBe('ddb');
+    expect(trust.internal.get('blk-lidar')).toBe('ddb');
     expect(trust.internal.get('blk-nav')).toBe('ddb');
-    expect(trust.internal.get('blk-radio')).toBe('ddb');
-    expect(trust.internal.get('blk-avoid')).toBe('ddb');
-    expect(trust.internal.get('blk-radio-exec')).toBe('ddb');
-    expect(trust.internal.get('blk-nav-filter')).toBe('ddbpcd');
-    expect(trust.internal.get('blk-radio-filter')).toBe('ddbpcd');
-    expect(trust.internal.get('blk-avoid-filter')).toBe('ddbpcd');
+    expect(trust.internal.get('blk-vision')).toBe('ndb');
     expect(trust.internal.get('blk-ota')).toBe('ddb');
-    expect(trust.internal.get('blk-cargo')).toBe('ddb');
     expect(trust.internal.get('blk-ai')).toBe('ndb');
-    expect(trust.internal).toHaveLength(14);
+    expect(trust.internal.get('blk-avoid')).toBe('ddbpcd');
+    expect(trust.internal.get('blk-cargo')).toBe('ddb');
+    expect(trust.internal.get('blk-radio')).toBe('ddb');
+    expect(trust.internal.get('blk-radio-exec')).toBe('ddbpcd');
+    expect(trust.internal.get('blk-avoid-exec')).toBe('ddb');
+    expect(trust.internal.get('blk-brake')).toBe('ddb');
+    expect(trust.internal).toHaveLength(13);
     expect(trust.external.get('ext-shore')).toBe('green');
     expect(trust.external.get('ext-lock')).toBe('red');
   });
 
-  it('Пример 3 (v0.03.02d): ДП встроены в state.yaml — кросс-проверка ДП↔ДАП проходит (П-3, E-601/E-605)', () => {
+  it('Пример 3 (v0.03.02d): 4 ДП покрывают каждое взаимодействие ДАП — кросс-проверка и W-008 чисто (П-3, E-601/E-605)', () => {
     const project = parseStateYaml(VESSEL_OPT_STATE).model!;
-    // Две ДП: прошивка (5 линий жизни, 8 стрелок) и миссия (12 линий жизни,
-    // 20 стрелок — через исполнитель разбиения и посредников).
-    expect(project.sequences).toHaveLength(2);
-    const [seq1, seq2] = project.sequences!;
+    // Четыре ДП: прошивка (5 линий жизни, 8 стрелок), приём миссии (6/8),
+    // движение с контролем обстановки (9/12), выгрузка (3/3).
+    expect(project.sequences).toHaveLength(4);
+    const [seq1, seq2, seq3, seq4] = project.sequences!;
     expect(seq1.lifelines).toHaveLength(5);
     expect(seq1.arrows).toHaveLength(8);
-    expect(seq2.lifelines).toHaveLength(12);
-    expect(seq2.arrows).toHaveLength(20);
-    // Каждая стрелка (кроме self) — связь ДАП с точным направлением;
-    // структура блоков корректна: ошибок E-601/E-602/E-604/E-605 нет.
+    expect(seq2.lifelines).toHaveLength(6);
+    expect(seq2.arrows).toHaveLength(8);
+    expect(seq3.lifelines).toHaveLength(9);
+    expect(seq3.arrows).toHaveLength(12);
+    expect(seq4.lifelines).toHaveLength(3);
+    expect(seq4.arrows).toHaveLength(3);
+    // Каждая стрелка (кроме self) — связь ДАП с точным направлением (П-3);
+    // структура блоков корректна (E-601/E-602/E-604/E-605 отсутствуют).
     const rows = validateSequencesRows(project);
     expect(rows.filter((row) => row.code.startsWith('E-'))).toEqual([]);
-    // W-008 — информационно: cam/lidar/vision не входят ни в одну ДП (П-12).
-    expect(rows.filter((row) => row.code === 'W-008')).toHaveLength(3);
+    // Полное покрытие взаимодействий: ни один домен вне ДП (W-008 нет).
+    expect(rows.filter((row) => row.code === 'W-008')).toHaveLength(0);
+    // Каждая связь ДАП показана хотя бы в одной ДП (требование покрытия).
+    const shown = new Set(
+      project.sequences!.flatMap((d) =>
+        d.arrows.filter((a) => a.from !== a.to).map((a) => `${a.from}>${a.to}`),
+      ),
+    );
+    for (const edge of project.architecture.edges) {
+      expect(shown.has(`${edge.from}>${edge.to}`), edge.id).toBe(true);
+    }
   });
 
-  it('Пример 3 (v0.03.02d): доразмещение возвращает находки V1 — кандидаты разбиения для следующей итерации', () => {
+  it('Пример 3 (v0.03.02d): находки V1 — только контуры с обоснованным объединением функций', () => {
     const baseline = parseStateYaml(VESSEL_STATE).model!;
     const optimized = parseStateYaml(VESSEL_OPT_STATE).model!;
     const baselineV1 = validateEstimates(baseline).filter(
@@ -244,15 +265,15 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     const optimizedV1 = validateEstimates(optimized).filter(
       (finding) => finding.ruleId === CALIBRATION_RULE_ID.v1,
     );
-    // Готовое решение 10/10: три домена с несколькими механизмами —
-    // информационные триггеры сверки с кандидатами разбиения советника
-    // (в v0.03.02c при 6/10 V1 была устранена; полное покрытие её возвращает).
+    // После переработки: разбиения avoid-линии применены (валидатор/исполнитель,
+    // торможение — отдельный домен); остались контуры с обоснованным
+    // объединением — канал связи и контроль команд. Кандидаты советчика для
+    // них делят C_блока = 1 и дают валидатору нулевую оценку — отклонены.
     expect(optimizedV1.map((f) => f.domains)).toEqual([
-      ['blk-avoid'],
       ['blk-radio'],
       ['blk-radio-exec'],
     ]);
-    expect(optimizedV1.map((f) => f.estimatedCostDelta)).toEqual([65, 50, 15]);
+    expect(optimizedV1.map((f) => f.estimatedCostDelta)).toEqual([40, 75]);
   });
 
   it('Пример 2 (судно): 9 целей ПЛО, 2 предположения, 10 механизмов', () => {

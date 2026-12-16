@@ -1,9 +1,9 @@
 version: 1
 system:
   name: Безэкипажное судно-доставщик (оптимизированное)
-  description: 'Пример 3: архитектура после применения рекомендаций советника — посредники перед ДДБПЦД
-    (навигация, радиосвязь, расхождение), разбиение радиосвязи «валидатор + исполнитель»
-    и полное размещение всех 10 механизмов безопасности'
+  description: 'Пример 3: архитектура после повторной оптимизации по рекомендациям советника — forceTrusted
+    перенесён с посредников на периферийные сенсоры (доверенные датчики), красные потоки принимают ДДБПЦД-валидаторы
+    (контроль команд и разбиение расхождения «валидатор + исполнитель»), размещены все 10 механизмов безопасности'
 blocks:
 - id: blk-gps-ins
   name: 01. Навигация GPS/INS
@@ -12,6 +12,7 @@ blocks:
   position:
     x: 530
     y: 80
+  forceTrusted: true
 - id: blk-cam
   name: 02. Камера (техническое зрение)
   cost: 2
@@ -19,6 +20,7 @@ blocks:
   position:
     x: 530
     y: 548
+  forceTrusted: true
 - id: blk-lidar
   name: 03. Лидар
   cost: 2
@@ -26,6 +28,7 @@ blocks:
   position:
     x: 530
     y: 782
+  forceTrusted: true
 - id: blk-nav
   name: 04. Навигационный вычислитель
   cost: 4
@@ -53,7 +56,7 @@ blocks:
     y: 197
 - id: blk-avoid
   name: 08. Подсистема расхождения
-  cost: 3
+  cost: 1
   group: lg-3
   position:
     x: 2210
@@ -86,13 +89,6 @@ blocks:
   position:
     x: 2660
     y: 314
-- id: blk-nav-filter
-  name: 04а. Фильтр навигационных данных
-  cost: 1
-  forceTrusted: true
-  position:
-    x: 1160
-    y: 80
 - id: blk-radio-exec
   name: 11. Контроль критичных команд
   cost: 1
@@ -100,28 +96,28 @@ blocks:
   position:
     x: 720
     y: 431
-- id: blk-radio-filter
-  name: 10а. Фильтр радиоданных
+- id: blk-avoid-exec
+  name: 12. Исполнительный контур движения
   cost: 1
-  forceTrusted: true
-  position:
-    x: 280
-    y: 550
-- id: blk-avoid-filter
-  name: 08а. Фильтр потока манёвра
-  cost: 1
-  forceTrusted: true
+  group: lg-3
   position:
     x: 2210
-    y: 80
+    y: 431
+- id: blk-brake
+  name: 13. Контроль экстренного торможения
+  cost: 1
+  group: lg-3
+  position:
+    x: 2210
+    y: 665
 edges:
 - id: e-shore-radio
   from: ext-shore
   to: blk-radio
-  label: судоходная обстановка
-- id: e-lock-radio
+  label: судоходная обстановка, миссия и критичные команды
+- id: e-lock-exec
   from: ext-lock
-  to: blk-radio-filter
+  to: blk-radio-exec
   label: разрешение шлюзования
 - id: e-radio-nav
   from: blk-radio
@@ -137,7 +133,7 @@ edges:
   label: заявка на шлюзование
 - id: e-gps-nav
   from: blk-gps-ins
-  to: blk-nav-filter
+  to: blk-nav
   label: навигационное решение
 - id: e-cam-vision
   from: blk-cam
@@ -157,7 +153,7 @@ edges:
   label: данные курса и позиции
 - id: e-ai-avoid
   from: blk-ai
-  to: blk-avoid-filter
+  to: blk-avoid
   label: план манёвра
 - id: e-avoid-nav
   from: blk-avoid
@@ -179,22 +175,22 @@ edges:
   from: blk-ota
   to: blk-ai
   label: обновление моделей ИИ
-- id: e-gps-nav-via
-  from: blk-nav-filter
-  to: blk-nav
-  label: очищенное навигационное решение
-- id: blk-radio-exec-link
+- id: e-radio-exec
   from: blk-radio
   to: blk-radio-exec
   label: критичные команды
-- id: e-lock-radio-via
-  from: blk-radio-filter
-  to: blk-radio
-  label: очищенное разрешение шлюзования
-- id: e-ai-avoid-via
-  from: blk-avoid-filter
-  to: blk-avoid
-  label: очищенный план манёвра
+- id: e-exec-avoid
+  from: blk-radio-exec
+  to: blk-avoid-exec
+  label: проверенные команды движения
+- id: e-avoid-exec-link
+  from: blk-avoid
+  to: blk-avoid-exec
+  label: проверенный манёвр
+- id: e-exec-brake
+  from: blk-avoid-exec
+  to: blk-brake
+  label: команда экстренного торможения
 groups:
 - id: lg-1
   name: Связь и позиционирование
