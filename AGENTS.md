@@ -38,8 +38,9 @@ docs/ai-integration.md (справочник ИИ-агента), docs/testing-gu
 
 ## 3. Контрольные числа и совместимость
 
-- Контрольные числа примеров **не меняются**: robot — 486, vessel — 943
-  (тесты `advisor.test.ts`, `metrics.test.ts`, `fixtures.test.ts`, `make cli`).
+- Контрольные числа примеров **не меняются**: robot — 486, vessel — 943,
+  vessel-optimized — 618 (v0.03.02d; тесты `advisor.test.ts`,
+  `metrics.test.ts`, `fixtures.test.ts`, `make cli`).
 - Фикстура пользовательской модели `tests/fixtures/vessel-user-state.yaml`
   — честная модель «Безэкипажное судно-доставщик» (лидар без forceTrusted,
   C_блока 3): C_системы = 335 = база сводного отчёта анализатора.
