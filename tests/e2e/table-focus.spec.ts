@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
 });
 
 async function dropCard(page: import('@playwright/test').Page, cardId: string, blockId: string) {
@@ -42,10 +42,10 @@ test('v0.01.04: заголовок страницы показывает акт�
 });
 
 test('v0.01.04: стрелки отображаются как пути с обходом доменов', async ({ page }) => {
-  // Все шесть стрелок примера отрисованы кастомным ребром с расчётной формой.
+  // Все девять стрелок примера отрисованы кастомным ребром с расчётной формой.
   const paths = page.locator('.react-flow__edge-path');
-  await expect(paths).toHaveCount(6);
-  for (let i = 0; i < 6; i += 1) {
+  await expect(paths).toHaveCount(9);
+  for (let i = 0; i < 9; i += 1) {
     await expect(paths.nth(i)).toHaveAttribute('d', /^M /);
   }
   // Расчёты не изменились: C_системы = 4 (домены без функций, НДБ).

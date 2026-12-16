@@ -14,8 +14,8 @@ test.beforeEach(async ({ page }) => {
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
   // 4 внутренних домена + 2 внешние системы + рамка периметра.
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
-  await expect(page.locator('.react-flow__edge')).toHaveCount(6);
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(9);
 });
 
 /** БoundingBox после остановки начальной подгонки вида (fitView). */
@@ -59,7 +59,7 @@ test('v0.01.08: жест «от точки выхода к домену» даё
   // Тянем от правой точки blk-perc к телу blk-drive (пару perc → drive
   // в примере ещё нет): источник — blk-perc.
   await dragFromHandleToNode(page, 'blk-perc', 'right', 'blk-drive');
-  await expect(page.locator('.react-flow__edge')).toHaveCount(7);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(10);
   await expect(page.getByTestId('inspector-panel')).toContainText(
     'Из: 01. Подсистема восприятия → В: 03. Привод движения',
   );
@@ -69,7 +69,7 @@ test('v0.01.08: жест «назад» (слева направо по экра
   // Тянем от левой точки blk-link к телу blk-perc: источник — blk-link,
   // приёмник — blk-perc (стрелка «назад» относительно колонок).
   await dragFromHandleToNode(page, 'blk-link', 'left', 'blk-perc');
-  await expect(page.locator('.react-flow__edge')).toHaveCount(7);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(10);
   await expect(page.getByTestId('inspector-panel')).toContainText(
     'Из: 04. Модуль связи → В: 01. Подсистема восприятия',
   );
@@ -84,7 +84,7 @@ test('v0.01.08: дроп мимо доменов не создаёт стрел�
   await page.mouse.down();
   await page.mouse.move(from.x + 40, from.y - 200, { steps: 8 });
   await page.mouse.up();
-  await expect(page.locator('.react-flow__edge')).toHaveCount(6);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(9);
 });
 
 test('v0.01.08: режим «Размеры» растягивает домены по стоимости и не меняет расчёты', async ({ page }) => {
@@ -129,5 +129,5 @@ test('v0.01.08: режим «Размеры» растягивает домен�
 
   // Вид не влияет на расчёты: C_системы прежняя, стрелки на месте.
   await expect(page.getByTestId('summary-bar')).toContainText('C_системы: 123');
-  await expect(page.locator('.react-flow__edge')).toHaveCount(6);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(9);
 });

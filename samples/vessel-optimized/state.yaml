@@ -5,7 +5,9 @@ architecture:
     description: 'Пример 3: архитектура после повторной оптимизации по рекомендациям советника — forceTrusted
       перенесён с посредников на периферийные сенсоры (доверенные датчики), красные потоки принимают ДДБПЦД-валидаторы
       (контроль команд и разбиение расхождения «валидатор + исполнитель»), размещены все 10 механизмов
-      безопасности'
+      безопасности. Все взаимодействия со смежными системами идут через внешнюю неблагонадёжную среду
+      «Радиоэфир» (благонадёжность среды не оговорена предположением безопасности): входящие и исходящие
+      потоки проходят через неё и становятся низкоцелостными (красными)'
   blocks:
   - id: blk-gps-ins
     name: 01. Навигация GPS/INS
@@ -91,6 +93,13 @@ architecture:
     position:
       x: 2660
       y: 314
+  - id: ext-ether
+    name: Радиоэфир (неблагонадёжная среда)
+    cost: 0
+    external: true
+    position:
+      x: 1250
+      y: 1080
   - id: blk-radio-exec
     name: 11. Контроль критичных команд
     cost: 1
@@ -113,14 +122,22 @@ architecture:
       x: 2210
       y: 665
   edges:
-  - id: e-shore-radio
+  - id: e-shore-med
     from: ext-shore
-    to: blk-radio
+    to: ext-ether
     label: судоходная обстановка, миссия и критичные команды
-  - id: e-lock-exec
+  - id: e-med-radio
+    from: ext-ether
+    to: blk-radio
+    label: 'принятые из эфира данные: обстановка, миссия, команды'
+  - id: e-lock-med
     from: ext-lock
-    to: blk-radio-exec
+    to: ext-ether
     label: разрешение шлюзования
+  - id: e-med-exec
+    from: ext-ether
+    to: blk-radio-exec
+    label: разрешение шлюзования в радиоэфире
   - id: e-radio-nav
     from: blk-radio
     to: blk-nav
@@ -129,10 +146,14 @@ architecture:
     from: blk-radio
     to: blk-ota
     label: пакеты обновлений (OTA)
-  - id: e-radio-lock
+  - id: e-radio-med
     from: blk-radio
-    to: ext-lock
+    to: ext-ether
     label: заявка на шлюзование
+  - id: e-med-lock
+    from: ext-ether
+    to: ext-lock
+    label: заявка на шлюзование в радиоэфире
   - id: e-gps-nav
     from: blk-gps-ins
     to: blk-nav
@@ -165,10 +186,14 @@ architecture:
     from: blk-nav
     to: blk-cargo
     label: маршрутный лист
-  - id: e-cargo-shore
+  - id: e-cargo-med
     from: blk-cargo
-    to: ext-shore
+    to: ext-ether
     label: статус груза
+  - id: e-med-shore
+    from: ext-ether
+    to: ext-shore
+    label: статус груза и отчёт в радиоэфире
   - id: e-ota-nav
     from: blk-ota
     to: blk-nav
@@ -355,12 +380,14 @@ assignments:
 meta:
   savedAt: '2026-12-16T00:00:00Z'
   source: 'Пример 3: переработка ДАП — честная семантика forceTrusted, разбиение расхождения по совету
-    советчика, ДП с полным покрытием разрешённых взаимодействий (v0.03.02d)'
+    советчика, среда «Радиоэфир» между смежными системами и целевой системой (потоки через среду
+    низкоцелостные), ДП с полным покрытием разрешённых взаимодействий (v0.03.02d)'
 sequences:
 - id: seq-1
   name: Удалённое обновление прошивки
   lifelines:
   - ext-shore
+  - ext-ether
   - blk-radio
   - blk-ota
   - blk-nav
@@ -368,33 +395,37 @@ sequences:
   arrows:
   - id: a-1
     from: ext-shore
-    to: blk-radio
+    to: ext-ether
     label: команда удалённого обновления прошивки
   - id: a-2
+    from: ext-ether
+    to: blk-radio
+    label: команда и пакет образа из радиоэфира
+  - id: a-3
     from: blk-radio
     to: blk-ota
     label: передача пакета образа (OTA)
-  - id: a-3
-    from: blk-ota
-    to: blk-ota
-    label: проверка подписи образа
   - id: a-4
     from: blk-ota
     to: blk-ota
-    label: применение верифицированной прошивки
+    label: проверка подписи образа
   - id: a-5
+    from: blk-ota
+    to: blk-ota
+    label: применение верифицированной прошивки
+  - id: a-6
     from: blk-ota
     to: blk-nav
     label: ввод прошивки в работу
-  - id: a-6
+  - id: a-7
     from: blk-ota
     to: blk-ai
     label: обновление моделей ИИ
-  - id: a-7
+  - id: a-8
     from: blk-ota
     to: blk-ota
     label: отклонение обновления
-  - id: a-8
+  - id: a-9
     from: blk-ota
     to: blk-ota
     label: запись события безопасности
@@ -406,24 +437,26 @@ sequences:
     arrows:
     - a-1
     - a-2
+    - a-3
   - id: g-2
     kind: cond
     name: подлинность прошивки подтверждена
     thenLabel: нормальное обновление
     elseLabel: нарушение подлинности
-    elseFrom: a-7
+    elseFrom: a-8
     arrows:
-    - a-3
     - a-4
     - a-5
     - a-6
     - a-7
     - a-8
+    - a-9
 - id: seq-2
   name: Приём миссии и контроль критичных команд
   lifelines:
   - ext-shore
   - ext-lock
+  - ext-ether
   - blk-radio
   - blk-radio-exec
   - blk-nav
@@ -431,33 +464,45 @@ sequences:
   arrows:
   - id: a-1
     from: ext-shore
-    to: blk-radio
+    to: ext-ether
     label: передача новой миссии
   - id: a-2
+    from: ext-ether
+    to: blk-radio
+    label: миссия из радиоэфира
+  - id: a-3
     from: blk-radio
     to: blk-radio-exec
     label: передача критичных команд миссии
-  - id: a-3
+  - id: a-4
     from: blk-radio-exec
     to: blk-radio-exec
     label: контроль подлинности миссии и критичных команд
-  - id: a-4
+  - id: a-5
     from: blk-radio
     to: blk-nav
     label: приём миссии на борту
-  - id: a-5
-    from: blk-radio
-    to: ext-lock
-    label: заявка на шлюзование
   - id: a-6
-    from: ext-lock
-    to: blk-radio-exec
-    label: разрешение шлюзования
+    from: blk-radio
+    to: ext-ether
+    label: заявка на шлюзование
   - id: a-7
+    from: ext-ether
+    to: ext-lock
+    label: заявка на шлюзование в радиоэфире
+  - id: a-8
+    from: ext-lock
+    to: ext-ether
+    label: разрешение шлюзования
+  - id: a-9
+    from: ext-ether
+    to: blk-radio-exec
+    label: разрешение шлюзования в радиоэфире
+  - id: a-10
     from: blk-radio-exec
     to: blk-avoid-exec
     label: проверенные команды движения
-  - id: a-8
+  - id: a-11
     from: blk-radio-exec
     to: blk-radio-exec
     label: 'отказ: команда не проходит контроль подлинности'
@@ -467,15 +512,17 @@ sequences:
     name: подлинность подтверждена, разрешение шлюзования получено
     thenLabel: команды передаются исполнителю движения
     elseLabel: команда отклонена
-    elseFrom: a-8
+    elseFrom: a-11
     arrows:
-    - a-2
     - a-3
     - a-4
     - a-5
     - a-6
     - a-7
     - a-8
+    - a-9
+    - a-10
+    - a-11
 - id: seq-3
   name: Движение по маршруту с контролем обстановки
   lifelines:
@@ -567,6 +614,7 @@ sequences:
   lifelines:
   - blk-nav
   - blk-cargo
+  - ext-ether
   - ext-shore
   arrows:
   - id: a-1
@@ -579,6 +627,10 @@ sequences:
     label: контроль питания привода выгрузки в авторизованном районе
   - id: a-3
     from: blk-cargo
-    to: ext-shore
+    to: ext-ether
     label: статус груза и отчёт о выполнении миссии
+  - id: a-4
+    from: ext-ether
+    to: ext-shore
+    label: статус груза и отчёт в радиоэфире
   blocks: []

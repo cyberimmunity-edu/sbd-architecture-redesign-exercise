@@ -35,8 +35,8 @@ describe('architecture.yaml (раздел 6.1)', () => {
     const result = parseArchitectureYaml(text);
     expect(result.errors).toEqual([]);
     expect(result.model).toBeDefined();
-    expect(result.model!.blocks).toHaveLength(6);
-    expect(result.model!.edges).toHaveLength(6);
+    expect(result.model!.blocks).toHaveLength(7);
+    expect(result.model!.edges).toHaveLength(9);
     expect(result.model!.blocks[0]).toMatchObject({
       id: 'blk-perc',
       // v0.02.01 (Ф-36): домены примеров носят префиксы автонумерации.

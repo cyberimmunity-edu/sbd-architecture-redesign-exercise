@@ -17,11 +17,11 @@ test.beforeEach(async ({ page }) => {
 async function loadRobot(page: import('@playwright/test').Page) {
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
-  // 4 внутренних домена + 2 внешние системы + рамка периметра.
-  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  // 4 внутренних домена + 3 внешние системы (смежные + среда) + рамка периметра.
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
 }
 
-test('Э-01: старт и пример 1 — 4 внутренних домена, 2 внешние системы, 7 карточек, C_системы = 4, цели красные', async ({
+test('Э-01: старт и пример 1 — 4 внутренних домена, 3 внешние системы, 7 карточек, C_системы = 4, цели красные', async ({
   page,
 }) => {
   await loadRobot(page);
@@ -30,7 +30,7 @@ test('Э-01: старт и пример 1 — 4 внутренних домен�
   const summary = page.getByTestId('summary-bar');
   await expect(summary).toContainText('C_системы: 4'); // 4 внутренних домена по ceil(C_блока × 0.1)
   await expect(summary).toContainText('домены: 4');
-  await expect(summary).toContainText('внешние системы: 2');
+  await expect(summary).toContainText('внешние системы: 3');
   await expect(summary).toContainText('размещено 0 из 7 функций');
   await expect(summary).toContainText('покрыто целей: 0 из 5');
   await expect(summary).toContainText('Обязательные цели не покрыты');
@@ -100,13 +100,14 @@ test('Пример 3 (v0.03.02d): переработанная ДАП — раз
   await page.getByTestId('demo-vessel-optimized').click();
 
   // 13 внутренних доменов (10 исходных + контроль команд + исполнитель
-  // движения + торможение) + 2 внешние системы + рамка периметра + 4 рамки ЛГ.
-  await expect(page.locator('.react-flow__node')).toHaveCount(20);
+  // движения + торможение) + 3 внешние системы (смежные + среда) + рамка
+  // периметра + 4 рамки ЛГ.
+  await expect(page.locator('.react-flow__node')).toHaveCount(21);
 
   const summary = page.getByTestId('summary-bar');
-  await expect(summary).toContainText('C_системы: 610'); // 943 → 610: честная переработка ДАП
+  await expect(summary).toContainText('C_системы: 660'); // 943 → 660: переработка ДАП + среда
   await expect(summary).toContainText('домены: 13');
-  await expect(summary).toContainText('внешние системы: 2');
+  await expect(summary).toContainText('внешние системы: 3');
   await expect(summary).toContainText('размещено 10 из 10 функций');
   // Готовое решение (v0.03.02d): пул показывает все 10 функций, свободных нет.
   await expect(page.getByTestId(/^pool-card-/)).toHaveCount(10);
