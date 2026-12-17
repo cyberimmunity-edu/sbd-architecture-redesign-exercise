@@ -282,7 +282,10 @@ describe('CLI «skib» — команды и коды возврата (v0.03.01
       expect(parsed.baseline.diagnostics[0].suggestedBlockCostMinimum).toBe(2);
       expect(parsed.securitySplits.length).toBeGreaterThan(0);
       expect(parsed.securitySplits.every((x) => x.deltaCStatus === 'provisional')).toBe(true);
-      expect(parsed.securitySplits.some((x) => x.deltaC !== null && x.deltaC <= 0)).toBe(true);
+      /* Билинейная модель стоимости даёт разбиениям строго положительную
+         экономию: security-кандидаты показываются независимо от знака ΔC,
+         но фактически все они положительны. */
+      expect(parsed.securitySplits.every((x) => x.deltaC !== null && x.deltaC > 0)).toBe(true);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 

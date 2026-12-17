@@ -642,7 +642,7 @@ describe('Честная модель примера пользователя (v
 });
 
 describe('Варианты разбиения при ненадёжной базовой оценке', () => {
-  it('сохраняет по запросу варианты с нулевой экономией', () => {
+  it('по запросу возвращает структурные варианты сверх фильтра экономии', () => {
     const project = {
       architecture: { blocks: [{ id: 'd-pair', name: 'Парный домен', cost: 1 }], edges: [] },
       security: { goals: [{ id: 't-main', name: 'Цель' }], functions: [
@@ -651,9 +651,16 @@ describe('Варианты разбиения при ненадёжной баз
       ] },
       assignments: [{ function: 'f-p1', block: 'd-pair' }, { function: 'f-p2', block: 'd-pair' }], meta: {},
     } satisfies Project;
-    expect(splitVariants(project, 'd-pair')).toEqual([]);
+    /* При целых C_блока/C_функций билинейная модель
+       C_домена = C_блока × S × M × K делает экономию разбиения строго
+       положительной, поэтому фильтр `saving <= 0` в default-режиме ничего
+       не отсеивает, а includeNonPositive=true возвращает тот же набор —
+       параметр сохранён для CLI-маршрута securitySplits (opt-in). */
+    const def = splitVariants(project, 'd-pair');
+    expect(def.length).toBeGreaterThan(0);
+    expect(def.every((x) => x.deltaC !== null && x.deltaC > 0)).toBe(true);
     const structural = splitVariants(project, 'd-pair', true);
-    expect(structural.length).toBeGreaterThan(0);
-    expect(structural.every((x) => x.deltaC !== null && x.deltaC <= 0)).toBe(true);
+    expect(structural.length).toBeGreaterThanOrEqual(def.length);
+    expect(structural.every((x) => x.deltaC !== null && x.deltaC > 0)).toBe(true);
   });
 });

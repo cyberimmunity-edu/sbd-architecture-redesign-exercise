@@ -39,7 +39,7 @@ docs/ai-integration.md (справочник ИИ-агента), docs/testing-gu
 ## 3. Контрольные числа и совместимость
 
 - Контрольные числа примеров **не меняются**: robot — 486, vessel — 943,
-  vessel-optimized — 660 (v0.03.02d, переработка ДАП по честной семантике
+  vessel-optimized — 660 (v0.03.02e, переработка ДАП по честной семантике
   forceTrusted и среда «Радиоэфир»: «Радиосвязь» принимает красный поток
   из неблагонадёжной среды и стала ДДБПЦД; тесты `advisor.test.ts`,
   `metrics.test.ts`, `fixtures.test.ts`, `make cli`, `tests/cli/run.mjs`).
