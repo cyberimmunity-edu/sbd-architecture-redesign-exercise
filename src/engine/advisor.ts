@@ -443,7 +443,7 @@ export function splitVariants(project: Project, blockId: string, includeNonPosit
     if (!candidate) continue;
     const recalc = recalcCosts(candidate.project);
     const saving = systemCost - recalc.systemCost;
-    if (saving < 0 && !includeNonPositive) continue;
+    if (saving <= 0 && !includeNonPositive) continue;
     variants.push({
       kind: splitKind(parentClass, candidate.routing, recalc.trust.internal.get(candidate.newId)),
       moved: candidate.moved,
