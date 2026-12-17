@@ -177,7 +177,7 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     expect(trust.external.get('ext-ether')).toBe('red');
   });
 
-  it('Пример 3 (переработка ДАП + среда, v0.03.02d): C_системы = 660 (−30 % от 943), цели 9/9 зелёные', () => {
+  it('Пример 3 (повторная оптимизация по доработанным советам, v0.03.02e): C_системы = 583 (−38,2 % от 943), цели 9/9 зелёные', () => {
     const parsed = parseStateYaml(VESSEL_OPT_STATE);
     expect(parsed.errors).toEqual([]);
     // Готовое решение (v0.03.02d): все 10 механизмов размещены — проверка
@@ -190,12 +190,16 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     expect(costs.get('blk-lidar')!.domainCost).toBe(10);
     // Навигация: сенсор forceTrusted дал зелёный вход — ДДБ (K = 5).
     expect(costs.get('blk-nav')!.domainCost).toBe(240);
-    // Радиолиния: канал (fn-ais-auth + fn-sign, M = 2.5) + валидатор команд
-    // с красным входом от оператора шлюза (ДДБПЦД, M = 1.5).
-    // з2: «Радиосвязь» принимает красный поток из эфира — ДДБПЦД (K = 10):
-    // честная цена канала связи, среда без ПБ делает вход низкоцелостным.
-    expect(costs.get('blk-radio')!.domainCost).toBe(100);
-    expect(costs.get('blk-radio-exec')!.domainCost).toBe(90);
+    // Радиолиния (раунд 6, trusted-split «валидатор + исполнитель»):
+    // валидатор AIS с красным входом из эфира (ДДБПЦД, M = 2.5) + подпись
+    // исходящих данных (ДДБ, зелёный вход от валидатора);
+    // контур команд: валидатор авторизации миссии (ДДБПЦД, красный вход
+    // от оператора шлюза через эфир) + контроль подлинности команд (ДДБ,
+    // зелёные входы) — по одной ФБ в каждом доверенном домене.
+    expect(costs.get('blk-radio')!.domainCost).toBe(50);
+    expect(costs.get('blk-sign')!.domainCost).toBe(10);
+    expect(costs.get('blk-radio-exec')!.domainCost).toBe(30);
+    expect(costs.get('blk-cmd-exec')!.domainCost).toBe(23);
     // Линия расхождения: валидатор fn-avoid (красный вход от ИИ, K = 10)
     // + исполнитель движения (зелёный вход, K = 5) + торможение.
     expect(costs.get('blk-avoid')!.domainCost).toBe(60);
@@ -207,7 +211,7 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     // Недоверенная переработка восприятия (НДБ принимает красные входы).
     expect(costs.get('blk-vision')!.domainCost).toBe(1);
     expect(costs.get('blk-ai')!.domainCost).toBe(1);
-    expect(systemCost).toBe(660);
+    expect(systemCost).toBe(583);
     // Покрытие целей: все mandatory размещены — 9/9 зелёные, система зелёная.
     const coverage = recalcCoverage(parsed.model!);
     expect([...coverage.goalStatuses.values()].every((s) => s === 'green')).toBe(true);
@@ -227,25 +231,29 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     // з2: красный вход из эфира — «Радиосвязь» повышает целостность (ДДБПЦД).
     expect(trust.internal.get('blk-radio')).toBe('ddbpcd');
     expect(trust.internal.get('blk-radio-exec')).toBe('ddbpcd');
+    // Раунд 6: исполнители разбиений — ДДБ с зелёными входами.
+    expect(trust.internal.get('blk-cmd-exec')).toBe('ddb');
+    expect(trust.internal.get('blk-sign')).toBe('ddb');
     expect(trust.internal.get('blk-avoid-exec')).toBe('ddb');
     expect(trust.internal.get('blk-brake')).toBe('ddb');
-    expect(trust.internal).toHaveLength(13);
+    expect(trust.internal).toHaveLength(15);
     expect(trust.external.get('ext-shore')).toBe('green');
     expect(trust.external.get('ext-lock')).toBe('red');
     // Среда «Радиоэфир» (з2): недоверенная внешняя система без ПБ — красная.
     expect(trust.external.get('ext-ether')).toBe('red');
   });
 
-  it('Пример 3 (v0.03.02d, среда): 4 ДП покрывают каждое взаимодействие ДАП — кросс-проверка и W-008 чисто (П-3, E-601/E-605)', () => {
+  it('Пример 3 (v0.03.02e, раунд 6): 4 ДП покрывают каждое взаимодействие ДАП — кросс-проверка и W-008 чисто (П-3, E-601/E-605)', () => {
     const project = parseStateYaml(VESSEL_OPT_STATE).model!;
-    // Четыре ДП: прошивка (6 линий жизни, 9 стрелок), приём миссии (7/11),
-    // движение с контролем обстановки (9/12), выгрузка (4/4).
+    // Четыре ДП: прошивка (6 линий жизни, 9 стрелок), приём миссии
+    // и авторизация (9/13), движение с контролем обстановки (9/12),
+    // выгрузка (4/4).
     expect(project.sequences).toHaveLength(4);
     const [seq1, seq2, seq3, seq4] = project.sequences!;
     expect(seq1.lifelines).toHaveLength(6);
     expect(seq1.arrows).toHaveLength(9);
-    expect(seq2.lifelines).toHaveLength(7);
-    expect(seq2.arrows).toHaveLength(11);
+    expect(seq2.lifelines).toHaveLength(9);
+    expect(seq2.arrows).toHaveLength(13);
     expect(seq3.lifelines).toHaveLength(9);
     expect(seq3.arrows).toHaveLength(12);
     expect(seq4.lifelines).toHaveLength(4);
@@ -267,7 +275,7 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     }
   });
 
-  it('Пример 3 (v0.03.02d): находки V1 — только контуры с обоснованным объединением функций', () => {
+  it('Пример 3 (v0.03.02e, раунд 6): калибровка чиста — разбиения применены, baseline validated', () => {
     const baseline = parseStateYaml(VESSEL_STATE).model!;
     const optimized = parseStateYaml(VESSEL_OPT_STATE).model!;
     const baselineV1 = validateEstimates(baseline).filter(
@@ -276,19 +284,12 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     // База: две функции в «10. Радиосвязь» (fn-ais-auth + fn-cmd-auth), ΔC = 175.
     expect(baselineV1).toHaveLength(1);
     expect(baselineV1[0].estimatedCostDelta).toBe(175);
-    const optimizedV1 = validateEstimates(optimized).filter(
-      (finding) => finding.ruleId === CALIBRATION_RULE_ID.v1,
-    );
-    // После переработки: разбиения avoid-линии применены (валидатор/исполнитель,
-    // торможение — отдельный домен); остались контуры с обоснованным
-    // объединением — канал связи и контроль команд. Кандидаты советчика для
-    // них делят C_блока = 1 и дают валидатору нулевую оценку — отклонены;
-    // з2: канал стал ДДБПЦД (красный вход из эфира), ΔC кандидата вырос 40 → 90.
-    expect(optimizedV1.map((f) => f.domains)).toEqual([
-      ['blk-radio'],
-      ['blk-radio-exec'],
-    ]);
-    expect(optimizedV1.map((f) => f.estimatedCostDelta)).toEqual([90, 75]);
+    // Раунд 6: доработки советчика (V2/W-022 по всем уникальным ФБ,
+    // baseline provisional, securitySplits) раскрыли заниженную базовую
+    // оценку контура связи; оба trusted-split «валидатор + исполнитель»
+    // применены честно (обе части по C_блока = 1, без артефакта нулевой
+    // оценки), в каждом доверенном домене — одна ФБ: V1/V2 не срабатывают.
+    expect(validateEstimates(optimized)).toEqual([]);
   });
 
   it('Пример 2 (судно): 9 целей ПЛО, 2 предположения, 10 механизмов', () => {

@@ -69,13 +69,15 @@ sequences:
     - a-8
     - a-9
 - id: seq-2
-  name: Приём миссии и контроль критичных команд
+  name: Приём миссии, авторизация и контроль критичных команд
   lifelines:
   - ext-shore
   - ext-lock
   - ext-ether
   - blk-radio
+  - blk-sign
   - blk-radio-exec
+  - blk-cmd-exec
   - blk-nav
   - blk-avoid-exec
   arrows:
@@ -89,47 +91,55 @@ sequences:
     label: миссия из радиоэфира
   - id: a-3
     from: blk-radio
-    to: blk-radio-exec
-    label: передача критичных команд миссии
-  - id: a-4
-    from: blk-radio-exec
-    to: blk-radio-exec
-    label: контроль подлинности миссии и критичных команд
-  - id: a-5
-    from: blk-radio
     to: blk-nav
     label: приём миссии на борту
+  - id: a-4
+    from: blk-radio
+    to: blk-cmd-exec
+    label: передача критичных команд миссии
+  - id: a-5
+    from: blk-cmd-exec
+    to: blk-cmd-exec
+    label: контроль подлинности критичных команд
   - id: a-6
     from: blk-radio
-    to: ext-ether
+    to: blk-sign
     label: заявка на шлюзование
   - id: a-7
+    from: blk-sign
+    to: ext-ether
+    label: подписанная заявка на шлюзование
+  - id: a-8
     from: ext-ether
     to: ext-lock
     label: заявка на шлюзование в радиоэфире
-  - id: a-8
+  - id: a-9
     from: ext-lock
     to: ext-ether
     label: разрешение шлюзования
-  - id: a-9
+  - id: a-10
     from: ext-ether
     to: blk-radio-exec
     label: разрешение шлюзования в радиоэфире
-  - id: a-10
-    from: blk-radio-exec
-    to: blk-avoid-exec
-    label: проверенные команды движения
   - id: a-11
     from: blk-radio-exec
-    to: blk-radio-exec
-    label: 'отказ: команда не проходит контроль подлинности'
+    to: blk-cmd-exec
+    label: авторизованная миссия
+  - id: a-12
+    from: blk-cmd-exec
+    to: blk-avoid-exec
+    label: проверенные команды движения
+  - id: a-13
+    from: blk-cmd-exec
+    to: blk-cmd-exec
+    label: 'отказ: контроль подлинности или авторизации не пройден'
   blocks:
   - id: g-1
     kind: cond
-    name: подлинность подтверждена, разрешение шлюзования получено
+    name: подлинность команд подтверждена, миссия авторизована
     thenLabel: команды передаются исполнителю движения
     elseLabel: команда отклонена
-    elseFrom: a-11
+    elseFrom: a-13
     arrows:
     - a-3
     - a-4
@@ -140,6 +150,8 @@ sequences:
     - a-9
     - a-10
     - a-11
+    - a-12
+    - a-13
 - id: seq-3
   name: Движение по маршруту с контролем обстановки
   lifelines:

@@ -90,7 +90,7 @@ test('Э-04: возврат карточки кнопкой «Убрать» —
   await expect(page.getByTestId('pool-card-fn-auth')).toContainText('свободна');
 });
 
-test('Пример 3 (v0.03.02d): переработанная ДАП — размещения 10/10, C_системы = 610, обе проверки без замечаний', async ({
+test('Пример 3 (v0.03.02e, раунд 6): повторная оптимизация — размещения 10/10, C_системы = 583, обе проверки без замечаний', async ({
   page,
 }) => {
   await page.getByTestId('demo-project').click();
@@ -99,39 +99,39 @@ test('Пример 3 (v0.03.02d): переработанная ДАП — раз
   await expect(page.getByTestId('demo-vessel')).toBeVisible();
   await page.getByTestId('demo-vessel-optimized').click();
 
-  // 13 внутренних доменов (10 исходных + контроль команд + исполнитель
-  // движения + торможение) + 3 внешние системы (смежные + среда) + рамка
-  // периметра + 4 рамки ЛГ.
-  await expect(page.locator('.react-flow__node')).toHaveCount(21);
+  // 15 внутренних доменов (10 исходных + контроль команд + исполнитель
+  // движения + торможение + контроль подлинности команд + подпись) + 3 внешние
+  // системы (смежные + среда) + рамка периметра + 4 рамки ЛГ.
+  await expect(page.locator('.react-flow__node')).toHaveCount(23);
 
   const summary = page.getByTestId('summary-bar');
-  await expect(summary).toContainText('C_системы: 660'); // 943 → 660: переработка ДАП + среда
-  await expect(summary).toContainText('домены: 13');
+  await expect(summary).toContainText('C_системы: 583'); // 943 → 583: раунд 6, доработки советчика
+  await expect(summary).toContainText('домены: 15');
   await expect(summary).toContainText('внешние системы: 3');
   await expect(summary).toContainText('размещено 10 из 10 функций');
-  // Готовое решение (v0.03.02d): пул показывает все 10 функций, свободных нет.
+  // Готовое решение (v0.03.02e, раунд 6): пул показывает все 10 функций, свободных нет.
   await expect(page.getByTestId(/^pool-card-/)).toHaveCount(10);
   await expect(page.locator('[data-testid^="pool-card-"]', { hasText: 'свободна' })).toHaveCount(0);
   await expect(page.getByTestId('pool-card-fn-thruster-power')).toContainText('12. Исполнительный контур движения');
   await expect(page.getByTestId('pool-card-fn-brake')).toContainText('13. Контроль экстренного торможения');
+  await expect(page.getByTestId('pool-card-fn-cmd-auth')).toContainText('14. Контроль подлинности команд');
+  await expect(page.getByTestId('pool-card-fn-sign')).toContainText('15. Подпись исходящих данных');
 
   // Переработка ДАП: посредники forceTrusted удалены, доверенные сенсоры и
-  // исполнительные домены разбиения на канве.
+  // исполнители разбиений на канве.
   await expect(page.getByTestId('rf__node-blk-avoid-exec')).toBeVisible();
   await expect(page.getByTestId('rf__node-blk-brake')).toBeVisible();
   await expect(page.getByTestId('rf__node-blk-radio-exec')).toBeVisible();
+  await expect(page.getByTestId('rf__node-blk-cmd-exec')).toBeVisible();
+  await expect(page.getByTestId('rf__node-blk-sign')).toBeVisible();
 
-  // Валидация ДАП («Проверить»): ошибок нет и W-013 нет — forceTrusted
-  // перенесён на сенсоры без красного входа (честная семантика).
+  // Валидация ДАП («Проверить»): раунд 6 — калибровка чиста и W-013 нет,
+  // ошибок и предупреждений нет вовсе → UI показывает toast, панели нет.
   await page.getByTestId('check-diagram').click();
-  const panel = page.getByTestId('validation-panel');
-  await expect(panel).toBeVisible();
-  await expect(panel).not.toContainText('E-502');
-  await expect(panel).not.toContainText('E-601');
-  await expect(panel).not.toContainText('W-006');
-  await expect(panel).not.toContainText('W-013');
-  await panel.getByRole('button', { name: 'Закрыть' }).click();
-  await expect(panel).toBeHidden();
+  await expect(
+    page.getByText('Проверка диаграммы: ошибок и предупреждений нет').first(),
+  ).toBeVisible();
+  await expect(page.getByTestId('validation-panel')).toHaveCount(0);
 
   // Режим ДП: четыре ДП покрывают каждое взаимодействие ДАП; «Проверить ДП»
   // — без расхождений (П-3) и без W-008 (полное покрытие доменов).
@@ -142,7 +142,6 @@ test('Пример 3 (v0.03.02d): переработанная ДАП — раз
   await expect(page.getByTestId('seq-item-seq-3')).toBeVisible();
   await expect(page.getByTestId('seq-item-seq-4')).toBeVisible();
   await page.getByTestId('seq-check').click();
-  await expect(page.getByTestId('seq-validation')).not.toContainText('W-008');
-  await expect(page.getByTestId('seq-validation')).not.toContainText('E-601');
+  await expect(page.getByTestId('seq-validation-clean')).toBeVisible();
   await expect(page.getByTestId('seq-validation-table')).toHaveCount(0); // ошибок E- нет
 });

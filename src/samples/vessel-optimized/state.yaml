@@ -2,11 +2,12 @@ version: 1
 architecture:
   system:
     name: Безэкипажное судно-доставщик (оптимизированное)
-    description: 'Пример 3: архитектура после повторной оптимизации по рекомендациям советника — forceTrusted
-      перенесён с посредников на периферийные сенсоры (доверенные датчики), красные потоки принимают ДДБПЦД-валидаторы
-      (контроль команд и разбиение расхождения «валидатор + исполнитель»), размещены все 10 механизмов
-      безопасности. Все взаимодействия со смежными системами идут через внешнюю неблагонадёжную среду
-      «Радиоэфир» (благонадёжность среды не оговорена предположением безопасности): входящие и исходящие
+    description: 'Пример 3: архитектура после повторной оптимизации по доработанным рекомендациям советчика
+      (v0.03.02e: V2/W-022 по всем уникальным ФБ, baseline, securitySplits) — forceTrusted на периферийных
+      сенсорах (доверенные датчики), красные потоки из неблагонадёжной среды принимают ДДБПЦД-валидаторы,
+      каждый доверенный домен несёт одну функцию безопасности (trusted-split «валидатор + исполнитель»
+      для контура связи и команд). Все взаимодействия со смежными системами идут через внешнюю неблагонадёжную
+      среду «Радиоэфир» (благонадёжность среды не оговорена предположением безопасности): входящие и исходящие
       потоки проходят через неё и становятся низкоцелостными (красными)'
   blocks:
   - id: blk-gps-ins
@@ -101,7 +102,7 @@ architecture:
       x: 1250
       y: 1080
   - id: blk-radio-exec
-    name: 11. Контроль критичных команд
+    name: 11. Контроль авторизации миссии
     cost: 1
     group: lg-1
     position:
@@ -121,6 +122,20 @@ architecture:
     position:
       x: 2210
       y: 665
+  - id: blk-cmd-exec
+    name: 14. Контроль подлинности команд
+    cost: 1
+    group: lg-1
+    position:
+      x: 910
+      y: 431
+  - id: blk-sign
+    name: 15. Подпись исходящих данных
+    cost: 1
+    group: lg-1
+    position:
+      x: 720
+      y: 197
   edges:
   - id: e-shore-med
     from: ext-shore
@@ -146,10 +161,14 @@ architecture:
     from: blk-radio
     to: blk-ota
     label: пакеты обновлений (OTA)
-  - id: e-radio-med
+  - id: e-radio-sign
     from: blk-radio
+    to: blk-sign
+    label: заявка на шлюзование для подписи
+  - id: e-sign-med
+    from: blk-sign
     to: ext-ether
-    label: заявка на шлюзование
+    label: подписанная заявка на шлюзование
   - id: e-med-lock
     from: ext-ether
     to: ext-lock
@@ -204,10 +223,10 @@ architecture:
     label: обновление моделей ИИ
   - id: e-radio-exec
     from: blk-radio
-    to: blk-radio-exec
+    to: blk-cmd-exec
     label: критичные команды
   - id: e-exec-avoid
-    from: blk-radio-exec
+    from: blk-cmd-exec
     to: blk-avoid-exec
     label: проверенные команды движения
   - id: e-avoid-exec-link
@@ -218,6 +237,10 @@ architecture:
     from: blk-avoid-exec
     to: blk-brake
     label: команда экстренного торможения
+  - id: e-mission-cmd
+    from: blk-radio-exec
+    to: blk-cmd-exec
+    label: авторизованная миссия
   groups:
   - id: lg-1
     name: Связь и позиционирование
@@ -360,7 +383,7 @@ assignments:
 - function: fn-ais-auth
   block: blk-radio
 - function: fn-cmd-auth
-  block: blk-radio-exec
+  block: blk-cmd-exec
 - function: fn-nav-integrity
   block: blk-nav
 - function: fn-ota-auth
@@ -376,12 +399,12 @@ assignments:
 - function: fn-mission-auth
   block: blk-radio-exec
 - function: fn-sign
-  block: blk-radio
+  block: blk-sign
 meta:
-  savedAt: '2026-12-16T00:00:00Z'
-  source: 'Пример 3: переработка ДАП — честная семантика forceTrusted, разбиение расхождения по совету
-    советчика, среда «Радиоэфир» между смежными системами и целевой системой (потоки через среду
-    низкоцелостные), ДП с полным покрытием разрешённых взаимодействий (v0.03.02d)'
+  savedAt: '2026-12-17T00:00:00Z'
+  source: 'Пример 3: повторная оптимизация по доработанным рекомендациям советчика v0.03.02e (V2/W-022,
+    baseline, securitySplits) — trusted-split «валидатор + исполнитель» в контуре связи и команд, по одной
+    ФБ в каждом доверенном домене, ДП с полным покрытием разрешённых взаимодействий'
 sequences:
 - id: seq-1
   name: Удалённое обновление прошивки
@@ -452,13 +475,15 @@ sequences:
     - a-8
     - a-9
 - id: seq-2
-  name: Приём миссии и контроль критичных команд
+  name: Приём миссии, авторизация и контроль критичных команд
   lifelines:
   - ext-shore
   - ext-lock
   - ext-ether
   - blk-radio
+  - blk-sign
   - blk-radio-exec
+  - blk-cmd-exec
   - blk-nav
   - blk-avoid-exec
   arrows:
@@ -472,47 +497,55 @@ sequences:
     label: миссия из радиоэфира
   - id: a-3
     from: blk-radio
-    to: blk-radio-exec
-    label: передача критичных команд миссии
-  - id: a-4
-    from: blk-radio-exec
-    to: blk-radio-exec
-    label: контроль подлинности миссии и критичных команд
-  - id: a-5
-    from: blk-radio
     to: blk-nav
     label: приём миссии на борту
+  - id: a-4
+    from: blk-radio
+    to: blk-cmd-exec
+    label: передача критичных команд миссии
+  - id: a-5
+    from: blk-cmd-exec
+    to: blk-cmd-exec
+    label: контроль подлинности критичных команд
   - id: a-6
     from: blk-radio
-    to: ext-ether
+    to: blk-sign
     label: заявка на шлюзование
   - id: a-7
+    from: blk-sign
+    to: ext-ether
+    label: подписанная заявка на шлюзование
+  - id: a-8
     from: ext-ether
     to: ext-lock
     label: заявка на шлюзование в радиоэфире
-  - id: a-8
+  - id: a-9
     from: ext-lock
     to: ext-ether
     label: разрешение шлюзования
-  - id: a-9
+  - id: a-10
     from: ext-ether
     to: blk-radio-exec
     label: разрешение шлюзования в радиоэфире
-  - id: a-10
-    from: blk-radio-exec
-    to: blk-avoid-exec
-    label: проверенные команды движения
   - id: a-11
     from: blk-radio-exec
-    to: blk-radio-exec
-    label: 'отказ: команда не проходит контроль подлинности'
+    to: blk-cmd-exec
+    label: авторизованная миссия
+  - id: a-12
+    from: blk-cmd-exec
+    to: blk-avoid-exec
+    label: проверенные команды движения
+  - id: a-13
+    from: blk-cmd-exec
+    to: blk-cmd-exec
+    label: 'отказ: контроль подлинности или авторизации не пройден'
   blocks:
   - id: g-1
     kind: cond
-    name: подлинность подтверждена, разрешение шлюзования получено
+    name: подлинность команд подтверждена, миссия авторизована
     thenLabel: команды передаются исполнителю движения
     elseLabel: команда отклонена
-    elseFrom: a-11
+    elseFrom: a-13
     arrows:
     - a-3
     - a-4
@@ -523,6 +556,8 @@ sequences:
     - a-9
     - a-10
     - a-11
+    - a-12
+    - a-13
 - id: seq-3
   name: Движение по маршруту с контролем обстановки
   lifelines:
