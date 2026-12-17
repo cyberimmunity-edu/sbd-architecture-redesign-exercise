@@ -258,6 +258,34 @@ describe('CLI «skib» — команды и коды возврата (v0.03.01
     }
   });
 
+  it('advice: V2 baseline diagnostic and non-positive security split are exposed', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'skib-cli-'));
+    const file = join(dir, 'underestimated.yaml');
+    writeFileSync(file, [
+      'version: 1', 'architecture:', '  blocks:',
+      '    - { id: d-pair, name: "Парный домен", cost: 1 }', '  edges: []',
+      'security:', '  goals:', '    - { id: t-main, name: "Цель" }', '  functions:',
+      '    - id: f-p1', '      name: "Критичная 1"', '      cost: 1',
+      '      implements: [{ goal: t-main, weight: mandatory }]',
+      '    - id: f-p2', '      name: "Критичная 2"', '      cost: 1',
+      '      implements: [{ goal: t-main, weight: mandatory }]',
+      'assignments:', '  - { function: f-p1, block: d-pair }', '  - { function: f-p2, block: d-pair }',
+      'meta: {}', '',
+    ].join('\\n'), 'utf8');
+    try {
+      const result = runCli(['advice', file]);
+      expect(result.status).toBe(0);
+      const parsed = parseJson(result);
+      expect(parsed.baseline.status).toBe('provisional');
+      expect(parsed.baseline.economicsReliable).toBe(false);
+      expect(parsed.warnings.some((w) => w.code === 'W-022')).toBe(true);
+      expect(parsed.baseline.diagnostics[0].suggestedBlockCostMinimum).toBe(2);
+      expect(parsed.securitySplits.length).toBeGreaterThan(0);
+      expect(parsed.securitySplits.every((x) => x.deltaCStatus === 'provisional')).toBe(true);
+      expect(parsed.securitySplits.some((x) => x.deltaC <= 0)).toBe(true);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
   it('export --format state: канонический экспорт читается обратно без потерь (round-trip)', () => {
     const result = runCli(['export', 'samples/robot/state.yaml', '--format', 'state']);
     expect(result.status).toBe(0);

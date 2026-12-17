@@ -521,3 +521,31 @@ describe('Гарантии валидатора — формат, дедупли
     }
   });
 });
+
+describe('V2 — диагностика базовой оценки доверенного домена', () => {
+  it('срабатывает при одной критичной и одной некритичной уникальной ФБ', () => {
+    const project = ddbpcdMixedProject();
+    const two: Project = { ...project, assignments: project.assignments.filter((a) => a.function !== 'f-c') };
+    const v2 = validateEstimates(two).find((x) => x.ruleId === CALIBRATION_RULE_ID.v2);
+    expect(v2).toBeDefined();
+    expect(v2!.suggestedBlockCostMinimum).toBe(2);
+    expect(v2!.evidence.join(' ')).toContain('f-a, f-b');
+  });
+  it('дублирующая ссылка не увеличивает число уникальных ФБ', () => {
+    const project = ddbpcdMixedProject();
+    const one: Project = { ...project, assignments: [{ function: 'f-a', block: 'd-main' }, { function: 'f-a', block: 'd-main' }] };
+    expect(validateEstimates(one).find((x) => x.ruleId === CALIBRATION_RULE_ID.v2)).toBeUndefined();
+  });
+  it('ручная корректировка до 2 снимает предупреждение и пересчитывает стоимость', () => {
+    const project = ddbpcdMixedProject();
+    const before = recalcCosts(project).systemCost;
+    const corrected: Project = { ...project, architecture: { ...project.architecture, blocks: project.architecture.blocks.map((b) => b.id === 'd-main' ? { ...b, cost: 2 } : b) } };
+    expect(validateEstimates(corrected).find((x) => x.ruleId === CALIBRATION_RULE_ID.v2)).toBeUndefined();
+    expect(recalcCosts(corrected).systemCost).toBeGreaterThan(before);
+  });
+  it('не применяется к НДБ', () => {
+    const project = ndbNonCriticalProject();
+    const ndb: Project = { ...project, assignments: [{ function: 'f-b', block: 'd-sink' }, { function: 'f-d', block: 'd-sink' }] };
+    expect(validateEstimates(ndb).find((x) => x.ruleId === CALIBRATION_RULE_ID.v2)).toBeUndefined();
+  });
+});

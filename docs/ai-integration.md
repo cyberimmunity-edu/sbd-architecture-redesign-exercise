@@ -1,6 +1,6 @@
 # Интеграция с ИИ-агентами — справочник по инструменту
 
-> Версия документа: 0.03.01c · Аудитория: LLM-агенты и разработчики интеграций ·
+> Версия документа: 0.03.02e · Аудитория: LLM-агенты и разработчики интеграций ·
 > Родительские документы: ТЗ_Конструктор_СКИБ.md, docs/dev-roadmap.md, AGENTS.md
 
 Инструмент «Моделирование СКИБ» — настольное приложение (static export, без сервера),
@@ -63,13 +63,15 @@
 | `validate <файл>` | структура и ссылки state.yaml | `errors[].{code,message,path,hint}`, `summary.systemCost` |
 | `check <файл>` | семантика «Проверить»: трассировка цель→функция→домен, кросс-проверка ДП↔ДАП, структура блоков ДП (v0.03.01e), W-013 и правила калибровки оценок V1–V6 (v0.03.02b, W-021…W-026; пороги — флаги `--calib-*`) | `errors` (E-501/E-502/E-601/E-605), `warnings` (W-006, W-008, W-013, W-021…W-026), `calibration.{thresholds, count, byRule, findings}` |
 | `metrics <файл>` | снимок метрик | `metrics.{systemCost, dvb, composition, goals, sequences, groups, advice, calibration}` |
-| `advice <файл>` | советы с оценкой экономии | `advice[].{kind, blocks, functions, deltaC, params}` |
+| `advice <файл>` | советы и структурные варианты; проверяет базовые оценки доверенных доменов | `baseline.{status,economicsReliable,diagnostics,correctionGuidance}`, `warnings[]`, `advice[].{kind,blocks,functions,deltaC,deltaCStatus,params}`, `securitySplits[].{kind,blocks,functions,deltaC,deltaCStatus,motivation,reason}` |
 | `iteration export <файл> [--out путь]` | запись итерации (A3): версии, ревизия архитектуры, прогноз с разложением, поля под факт | `record.{kind, recordVersion, modelVersion, architectureRevision, estimate, actual}` |
 | `iteration record <record.json> --actual-cost N [--actual-scope S] [--volumes-initial N] [--volumes-recheck N] [--notes T] [--changes T]` | заполнить фактические данные сертификации в записи (после и1); прогноз и0 не перезаписывается | `record.actual`, `record.postImplementationChanges` |
 | `compare <baseline.yaml> <candidate.yaml> [--actual-baseline N] [--actual-candidate N] [--scope S]` | сравнение «до/после» (A5): снижение прогноза с числителем/знаменателем/единицами, изменения доменов, отклонение прогноза от факта | `forecast.{numerator, denominator, units, expectedReductionPercent}`, `domainChanges`, `actual.forecastVsActual`, `notes` |
 | `export <файл>` `--format state\|plantuml [--out путь]` | канонический экспорт | `content` или `out` |
 | `schema` | JSON-схема state.yaml v1 | `schema` |
 | `version` | версия движка | `version` |
+
+**Важно для `advice`:** при `baseline.status = "provisional"` не принимайте решение по `deltaC`: оценки доверенных доменов потенциально занижены. W-022 укажет домен; `suggestedBlockCostMinimum = 2` — ориентир ручной проверки, не автокоррекция. После ручного изменения повторите команду для пересчёта. Структурные кандидаты в `securitySplits` включают `deltaC ≤ 0`, помечены `motivation = "security"` и `deltaCStatus = "provisional"`. НДБ не затрагиваются.
 
 Стандартный цикл агента («изменил → проверил → исправил»):
 

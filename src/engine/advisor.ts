@@ -411,7 +411,7 @@ function splitKind(
  * в ответе до MAX_VARIANTS_PER_DOMAIN лучших вариантов с положительной
  * экономией, отсортированных по ней. Детерминированная чистая функция.
  */
-export function splitVariants(project: Project, blockId: string): Advice[] {
+export function splitVariants(project: Project, blockId: string, includeNonPositive = false): Advice[] {
   const block = internalBlock(project, blockId);
   if (!block) return [];
   const trust = computeTrust(project);
@@ -443,7 +443,7 @@ export function splitVariants(project: Project, blockId: string): Advice[] {
     if (!candidate) continue;
     const recalc = recalcCosts(candidate.project);
     const saving = systemCost - recalc.systemCost;
-    if (saving <= 0) continue;
+    if (saving < 0 && !includeNonPositive) continue;
     variants.push({
       kind: splitKind(parentClass, candidate.routing, recalc.trust.internal.get(candidate.newId)),
       moved: candidate.moved,

@@ -42,7 +42,7 @@ import { parseStateYaml, serializeStateYaml } from '../src/io/stateFile';
 import { serializePuml } from '../src/io/plantuml';
 import { validateProject } from '../src/engine/audit';
 import { computeMetrics } from '../src/engine/metrics';
-import { computeAdvice } from '../src/engine/advisor';
+import { computeAdvice, splitVariants } from '../src/engine/advisor';
 import { recalcCosts } from '../src/engine/cost';
 import {
   validateEstimates,
@@ -177,18 +177,37 @@ function cmdMetrics(file: string) {
 function cmdAdvice(file: string) {
   const loaded = loadState(file);
   if (!loaded.ok) return { exit: loaded.exit, result: loaded.result };
+  const findings = validateEstimates(loaded.project);
+  const baselineFindings = findings.filter((x) => x.ruleId === CALIBRATION_RULE_ID.v2);
+  const provisional = baselineFindings.length > 0;
   const advice = computeAdvice(loaded.project).map((a) => ({
-    kind: a.kind,
-    blocks: a.blocks,
-    goals: a.goals,
-    functions: a.functions,
+    kind: a.kind, blocks: a.blocks, goals: a.goals, functions: a.functions,
     deltaC: a.deltaC,
+    deltaCStatus: a.deltaC === null ? 'not-applicable' : provisional ? 'provisional' : 'calculated',
     params: a.params,
   }));
-  return {
-    exit: 0,
-    result: { command: 'advice', ok: true, file, warnings: loaded.warnings, advice },
+  const securitySplits = baselineFindings.flatMap((finding) =>
+    finding.domains.flatMap((domainId) =>
+      splitVariants(loaded.project, domainId, true).map((candidate) => ({
+        kind: candidate.kind, blocks: candidate.blocks, functions: candidate.functions,
+        deltaC: candidate.deltaC, deltaCStatus: 'provisional', motivation: 'security',
+        reason: 'структурный кандидат показан независимо от знака экономии; базовая оценка потенциально занижена',
+      })),
+    ),
+  );
+  const baseline = {
+    status: provisional ? 'provisional' : 'validated',
+    economicsReliable: !provisional,
+    diagnostics: baselineFindings,
+    correctionGuidance: provisional
+      ? 'Проверьте C_блока доверенных доменов с несколькими уникальными ФБ; при C_блока = 1 ориентир после ручной проверки — не ниже 2. Затем повторите skib advice для пересчёта стоимости и deltaC.'
+      : null,
   };
+  return { exit: 0, result: {
+    command: 'advice', ok: true, file, baseline,
+    warnings: [...loaded.warnings, ...findingsToMessages(findings).map(messageJson)],
+    advice, securitySplits,
+  }};
 }
 
 function cmdExport(file: string, format: string, out: string | null) {

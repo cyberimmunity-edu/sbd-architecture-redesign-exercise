@@ -640,3 +640,20 @@ describe('Честная модель примера пользователя (v
     }
   });
 });
+
+describe('Варианты разбиения при ненадёжной базовой оценке', () => {
+  it('сохраняет по запросу варианты с нулевой экономией', () => {
+    const project = {
+      architecture: { blocks: [{ id: 'd-pair', name: 'Парный домен', cost: 1 }], edges: [] },
+      security: { goals: [{ id: 't-main', name: 'Цель' }], functions: [
+        { id: 'f-p1', name: 'Критичная 1', cost: 1, implements: [{ goal: 't-main', weight: 'mandatory' as const }] },
+        { id: 'f-p2', name: 'Критичная 2', cost: 1, implements: [{ goal: 't-main', weight: 'mandatory' as const }] },
+      ] },
+      assignments: [{ function: 'f-p1', block: 'd-pair' }, { function: 'f-p2', block: 'd-pair' }], meta: {},
+    } satisfies Project;
+    expect(splitVariants(project, 'd-pair')).toEqual([]);
+    const structural = splitVariants(project, 'd-pair', true);
+    expect(structural.length).toBeGreaterThan(0);
+    expect(structural.every((x) => x.deltaC !== null && x.deltaC <= 0)).toBe(true);
+  });
+});
