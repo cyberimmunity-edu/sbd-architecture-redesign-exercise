@@ -271,7 +271,7 @@ describe('CLI «skib» — команды и коды возврата (v0.03.01
       '      implements: [{ goal: t-main, weight: mandatory }]',
       'assignments:', '  - { function: f-p1, block: d-pair }', '  - { function: f-p2, block: d-pair }',
       'meta: {}', '',
-    ].join('\\n'), 'utf8');
+    ].join('\n'), 'utf8');
     try {
       const result = runCli(['advice', file]);
       expect(result.status).toBe(0);
