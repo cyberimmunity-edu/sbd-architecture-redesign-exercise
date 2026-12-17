@@ -41,6 +41,8 @@ make docker-run   # порт 8080, проверка: curl http://localhost:8080/
 | Администратор (развёртывание) | [docs/deployment-guide.md](docs/deployment-guide.md) | варианты В1–В4, Docker, Makefile, диагностика |
 | ИИ-агент / интегратор | [docs/ai-integration.md](docs/ai-integration.md) | CLI «skib» (validate/check/metrics/advice/iteration/compare/export/schema), форматы, коды ошибок с fix_hint, советы, правила калибровки, метрики, контур итераций |
 
+Для команды `skib advice` см. также статус базовой оценки (`validated`/`provisional`): при W-022 экономические результаты предварительны, а структурные security-варианты разбиения выводятся отдельно.
+
 Правила проекта для разработчиков и ИИ-агентов (отчёты только в md, проверки
 через make, контрольные числа, семантика forceTrusted, чек-лист релиза) —
 [AGENTS.md](AGENTS.md).

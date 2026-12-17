@@ -100,6 +100,7 @@ const RULE_CODE: Record<string, string> = {
 export interface CalibrationFinding {
   /** Стабильный идентификатор правила (CALIBRATION_RULE_ID). */
   ruleId: string;
+  suggestedBlockCostMinimum?: number;
   severity: FindingSeverity;
   category: FindingCategory;
   /** Домены-адресаты; для V4 — пара [a, b] по возрастанию id; для V6 — пусто. */
@@ -316,27 +317,31 @@ export function validateEstimates(
       });
     }
 
-    /* V2. Несколько функций безопасности при минимальной оценке сложности. */
-    if (criticalCount >= 2 && fact.blockCost <= thresholds.v2ComplexityMax) {
+    /* V2: все уникальные размещённые ФБ, не только связанные с целями.
+       collectFacts уже дедуплицирует ссылки по function id. */
+    const placedFunctions = [...critical, ...nonCritical];
+    if (placedFunctions.length >= 2 && fact.blockCost <= thresholds.v2ComplexityMax) {
+      const ids = placedFunctions.map((fn) => fn.id);
       findings.push({
         ruleId: CALIBRATION_RULE_ID.v2,
+        suggestedBlockCostMinimum: fact.blockCost < 2 ? 2 : undefined,
         severity: 'warning',
         category: 'calibration',
         domains: [fact.id],
-        title: 'Заниженная оценка сложности домена с несколькими функциями',
+        title: 'Заниженная оценка C_блока доверенного домена с несколькими ФБ',
         explanation:
-          `домен ${fact.id} («${fact.name}») содержит ${criticalCount} ${fnNoun(criticalCount)} ` +
-          `(${fnList(critical)}) при C_блока = ${fact.blockCost} — численная оценка может ` +
-          `не отражать фактический объём домена`,
+          `домен ${fact.id} («${fact.name}») содержит ${ids.length} уникальные размещённые ФБ ` +
+          `(${ids.join(', ')}) при C_блока = ${fact.blockCost}; оценка может не отражать объём доверенного кода и проверок`,
         evidence: [
-          `домен ${fact.id}: C_блока = ${fact.blockCost} ≤ порога ${thresholds.v2ComplexityMax}`,
-          `функции безопасности: ${fnList(critical)}`,
-          `S (сумма стоимостей функций) входит в C_домена = ${fact.domainCost} отдельным множителем`,
+          `домен ${fact.id}: класс доверия ${fact.trustClass}`,
+          `уникальные ФБ: ${ids.join(', ')}; критичные: ${fnList(critical)}; остальные: ${fnList(nonCritical) || 'нет'}`,
+          `C_блока = ${fact.blockCost} ≤ порога ${thresholds.v2ComplexityMax}; при значении 1 проверьте ориентир не ниже 2`,
+          `C_домена = ${fact.domainCost}; стоимость пересчитывается после явной корректировки C_блока`,
         ],
         recommendation:
-          'сверьте C_блока с числом функций, их связями и требованиями проверки; оценка остаётся ручным решением',
+          'пересмотрите C_блока вручную; значение 1 для доверенного домена с несколькими ФБ требует обоснования, ориентир после проверки — не ниже 2; автоматически оценка не меняется',
         calibrationHint:
-          'сопоставьте домен с ранее сертифицированными доменами сходной структуры; зафиксируйте фактическую трудоёмкость, когда она появится',
+          'сопоставьте объём доверенного кода и трудоёмкость проверки с оценками ранее сертифицированных доменов; после корректировки повторите skib advice',
         estimatedCostDelta: null,
         confidence: 'high',
       });
