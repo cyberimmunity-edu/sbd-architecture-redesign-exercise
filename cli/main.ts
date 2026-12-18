@@ -42,7 +42,7 @@ import { parseStateYaml, serializeStateYaml } from '../src/io/stateFile';
 import { serializePuml } from '../src/io/plantuml';
 import { validateProject } from '../src/engine/audit';
 import { computeMetrics } from '../src/engine/metrics';
-import { computeAdvice, splitVariants } from '../src/engine/advisor';
+import { computeAdvice, enumerateSplits, MAX_VARIANTS_PER_DOMAIN } from '../src/engine/advisor';
 import { recalcCosts } from '../src/engine/cost';
 import {
   validateEstimates,
@@ -180,19 +180,39 @@ function cmdAdvice(file: string) {
   const findings = validateEstimates(loaded.project);
   const baselineFindings = findings.filter((x) => x.ruleId === CALIBRATION_RULE_ID.v2);
   const provisional = baselineFindings.length > 0;
+  // Гейт оптимизации (v0.03.02f, задача #2 P2): при provisional-базовой
+  // оценке экономическая оптимизация закрывается машиночитаемым полем;
+  // диагностика и структурные варианты остаются доступны как справка.
+  const problemDomains = [...new Set(baselineFindings.flatMap((x) => x.domains))];
   const advice = computeAdvice(loaded.project).map((a) => ({
     kind: a.kind, blocks: a.blocks, goals: a.goals, functions: a.functions,
     deltaC: a.deltaC,
     deltaCStatus: a.deltaC === null ? 'not-applicable' : provisional ? 'provisional' : 'calculated',
     params: a.params,
   }));
-  const securitySplits = baselineFindings.flatMap((finding) =>
+  // Структурные варианты разбиения (v0.03.02f, задача #2 P3): нейтральное
+  // название structuralSplits вместо securitySplits — разделение не
+  // заявляется доказанным повышением безопасности; полный состав кандидата
+  // (исходный домен, части, перемещаемые ФБ, маршруты потоков, классы
+  // доверия, deltaC, ограничения) из enumerateSplits; deltaC ≤ 0 не скрывается.
+  const structuralSplits = baselineFindings.flatMap((finding) =>
     finding.domains.flatMap((domainId) =>
-      splitVariants(loaded.project, domainId, true).map((candidate) => ({
-        kind: candidate.kind, blocks: candidate.blocks, functions: candidate.functions,
-        deltaC: candidate.deltaC, deltaCStatus: 'provisional', motivation: 'security',
-        reason: 'структурный кандидат показан независимо от знака экономии; базовая оценка потенциально занижена',
-      })),
+      enumerateSplits(loaded.project, domainId, true)
+        .slice(0, MAX_VARIANTS_PER_DOMAIN)
+        .map((variant) => ({
+          kind: variant.kind,
+          sourceDomain: variant.source,
+          parts: variant.parts,
+          movedFunctions: variant.movedFunctions,
+          flows: variant.flows,
+          deltaC: variant.deltaC,
+          deltaCStatus: 'provisional' as const,
+          motivation: 'structural' as const,
+          constraints: variant.constraints,
+          reason:
+            'структурный кандидат показан независимо от знака экономии; базовая оценка потенциально занижена; ' +
+            'разделение не заявляется доказанным повышением безопасности',
+        })),
     ),
   );
   const baseline = {
@@ -200,13 +220,19 @@ function cmdAdvice(file: string) {
     economicsReliable: !provisional,
     diagnostics: baselineFindings,
     correctionGuidance: provisional
-      ? 'Проверьте C_блока доверенных доменов с несколькими уникальными ФБ; при C_блока = 1 ориентир после ручной проверки — не ниже 2. Затем повторите skib advice для пересчёта стоимости и deltaC.'
+      ? 'Экономическая оптимизация остановлена гейтом (optimizationAllowed = false): не считайте deltaC ' +
+        'подтверждённой экономией. Проверьте C_блока доверенных доменов из problemDomains — W-022 указывает ' +
+        'домен, ориентир после ручной проверки — не ниже 2; либо явно разрешите provisional-режим осознанным ' +
+        'решением и продолжайте с пометкой deltaCStatus = provisional. Затем повторите skib advice для ' +
+        'пересчёта. Диагностика и структурные варианты доступны как справка.'
       : null,
   };
   return { exit: 0, result: {
     command: 'advice', ok: true, file, baseline,
+    optimizationAllowed: !provisional,
+    problemDomains,
     warnings: [...loaded.warnings, ...findingsToMessages(findings).map(messageJson)],
-    advice, securitySplits,
+    advice, structuralSplits,
   }};
 }
 

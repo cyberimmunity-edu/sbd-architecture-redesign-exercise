@@ -272,13 +272,32 @@ describe('V1 — несколько функций безопасности в �
 
 describe('V2 — заниженная оценка сложности многофункционального домена', () => {
   it('срабатывает при C_блока = 1 и двух функциях безопасности', () => {
-    const findings = validateEstimates(ddbpcdMixedProject());
+    const project = ddbpcdMixedProject();
+    const findings = validateEstimates(project);
     const v2 = findings.find((f) => f.ruleId === CALIBRATION_RULE_ID.v2);
     expect(v2).toBeDefined();
     expect(v2!.domains).toEqual(['d-main']);
     expect(v2!.category).toBe('calibration');
     expect(v2!.estimatedCostDelta).toBeNull();
     expect(JSON.stringify(v2!.evidence)).toContain('≤ порога 1');
+    // Машиночитаемая деталь домена (v0.03.02f, задача #2 P1): класс, ФБ,
+    // критичность, оценки и связи — валидатор модель не меняет.
+    const costs = recalcCosts(project);
+    expect(v2!.domainDetails).toEqual([
+      {
+        domainId: 'd-main',
+        trustClass: 'ddbpcd',
+        functions: [
+          { id: 'f-a', critical: true },
+          { id: 'f-c', critical: true },
+          { id: 'f-b', critical: false },
+        ],
+        blockCost: 1,
+        domainCost: costs.costs.get('d-main')!.domainCost,
+        edgesIn: 1,
+        edgesOut: 1,
+      },
+    ]);
   });
 
   it('не срабатывает при заметной оценке (C_блока = 5)', () => {

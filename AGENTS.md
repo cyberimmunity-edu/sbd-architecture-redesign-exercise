@@ -42,7 +42,10 @@ docs/ai-integration.md (справочник ИИ-агента), docs/testing-gu
   vessel-optimized — 583 (v0.03.02e, раунд 6 — повторная оптимизация по
   доработанным рекомендациям советчика: trusted-split контура связи и команд
   с честным делением C_блока, по одной ФБ в доверенном домене, калибровка
-  V1–V6 чистая — baseline validated; тесты `advisor.test.ts`,
+  V1–V6 чистая — baseline validated; v0.03.02f — гейт оптимизации
+  `optimizationAllowed` при provisional-базе и структурные кандидаты
+  `structuralSplits`, сквозная регрессия — `tests/unit/baseline-gate.test.ts`;
+  тесты `advisor.test.ts`,
   `metrics.test.ts`, `fixtures.test.ts`, `make cli`, `tests/cli/run.mjs`).
 - Фикстура пользовательской модели `tests/fixtures/vessel-user-state.yaml`
   — честная модель «Безэкипажное судно-доставщик» (лидар без forceTrusted,
