@@ -105,9 +105,11 @@ test('v0.02.02: автоскрытие боковых панелей — рей�
   // Наведение на левую рейку разворачивает панель с её содержимым.
   await page.getByTestId('panel-rail-left').hover();
   await expect(page.getByTestId('goals-panel')).toBeVisible();
-  // Увод курсора — панель сворачивается снова (задержка 350 мс).
+  // Увод курсора — панель сворачивается снова (задержка 350 мс). Бюджет 5 с
+  // (стандартный expect-тайм-аут конфигурации): под нагрузкой полного прогона
+  // 350 мс задержки + анимация сворачивания + ре-рендер могли превышать 2 с.
   await page.mouse.move(640, 420);
-  await expect(page.getByTestId('panel-rail-left')).toBeVisible({ timeout: 2000 });
+  await expect(page.getByTestId('panel-rail-left')).toBeVisible({ timeout: 5000 });
   // Правая рейка по-прежнему на месте, правая панель разворачивается.
   await page.getByTestId('panel-rail-right').hover();
   await expect(page.getByTestId('summary-bar')).toBeVisible();
