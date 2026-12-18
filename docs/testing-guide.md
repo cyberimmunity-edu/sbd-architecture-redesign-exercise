@@ -61,8 +61,10 @@
   примера 3 (код 0, без ошибок, без W-013/W-008, кросс-проверка ДП↔ДАП
   по встроенным ДП); v0.03.02e — validate примера 3 (583, раунд 6:
   trusted-split контура связи применены), compare (снижение 38,2 %) и
-  check примера 3 (калибровка чиста — baseline validated).
-  21 проверка; запуск —
+  check примера 3 (калибровка чиста — baseline validated); v0.03.02f —
+  advice гейт (baseline validated/optimizationAllowed true на эталоне;
+  provisional → гейт закрыт → ручная коррекция → validated, задача #2).
+  23 проверки; запуск —
   `make test-cli` или `npm run test:cli`; включён в `make check` после
   смоука `make cli`. В vitest-среде те же команды страхует
   `tests/unit/cli.test.ts` (v0.03.01c — `check` ловит разрыв ДП↔ДАП: E-601

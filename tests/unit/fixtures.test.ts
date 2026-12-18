@@ -285,11 +285,19 @@ describe('Примеры 14.4 ТЗ — единый источник данны�
     expect(baselineV1).toHaveLength(1);
     expect(baselineV1[0].estimatedCostDelta).toBe(175);
     // Раунд 6: доработки советчика (V2/W-022 по всем уникальным ФБ,
-    // baseline provisional, securitySplits) раскрыли заниженную базовую
+    // baseline provisional, structuralSplits) раскрыли заниженную базовую
     // оценку контура связи; оба trusted-split «валидатор + исполнитель»
     // применены честно (обе части по C_блока = 1, без артефакта нулевой
     // оценки), в каждом доверенном домене — одна ФБ: V1/V2 не срабатывают.
     expect(validateEstimates(optimized)).toEqual([]);
+    // Контрольные домены раунда 6 (задача #2 P4): blk-radio и blk-radio-exec
+    // присутствуют и содержат по одной ФБ — W-022 на них не срабатывает.
+    const fnsIn = (blockId: string) =>
+      optimized.assignments.filter((a) => a.block === blockId).length;
+    expect(optimized.architecture.blocks.some((b) => b.id === 'blk-radio')).toBe(true);
+    expect(optimized.architecture.blocks.some((b) => b.id === 'blk-radio-exec')).toBe(true);
+    expect(fnsIn('blk-radio')).toBe(1);
+    expect(fnsIn('blk-radio-exec')).toBe(1);
   });
 
   it('Пример 2 (судно): 9 целей ПЛО, 2 предположения, 10 механизмов', () => {

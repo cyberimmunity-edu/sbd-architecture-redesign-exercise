@@ -405,13 +405,63 @@ function splitKind(
   return 'trusted-split';
 }
 
+/** Роль части разбиения в контуре (машиночитаемо для CLI structuralSplits). */
+export type SplitPartRole = 'validator' | 'executor' | 'gateway' | 'remainder';
+
+/** Часть разбиения: домен, его класс доверия, роль и состав функций. */
+export interface SplitPart {
+  id: string;
+  trustClass: DomainTrustClass;
+  role: SplitPartRole;
+  /** Функции части по возрастанию id (детерминизм). */
+  functions: string[];
+}
+
+/** Изменение маршрута потока в кандидате разбиения. */
+export interface SplitFlow {
+  from: string;
+  to: string;
+  /** added — новая стрелка между частями; redirected — красный вход перенаправлен. */
+  change: 'added' | 'redirected';
+}
+
 /**
- * Вариантный перебор разбиений доверенного домена (v0.03.01b): семейство
- * переносимых наборов × маршрут частей, каждый кандидат — точный пересчёт;
- * в ответе до MAX_VARIANTS_PER_DOMAIN лучших вариантов с положительной
- * экономией, отсортированных по ней. Детерминированная чистая функция.
+ * Детализованный структурный кандидат разбиения доверенного домена
+ * (v0.03.02f, задача #2 P3): полный состав для CLI structuralSplits —
+ * исходный домен, части с классами доверия и ролями, перемещаемые ФБ,
+ * маршруты потоков, точная deltaC и ограничения/допущения. Кандидат
+ * описывает перестроение, но не заявляется доказанным повышением
+ * безопасности: класс доверия — свойство модели, а не доказательство.
  */
-export function splitVariants(project: Project, blockId: string, includeNonPositive = false): Advice[] {
+export interface StructuralSplitVariant {
+  kind: AdviceKind;
+  /** Исходный (разбиваемый) домен. */
+  source: string;
+  /** Ровно две части: исходная (остаток) и новая. */
+  parts: SplitPart[];
+  /** Перемещаемые ФБ (= функции новой части), по возрастанию id. */
+  movedFunctions: string[];
+  /** Маршруты потоков: добавленная связь и перенаправленные красные входы. */
+  flows: SplitFlow[];
+  /** Точная экономия C_системы кандидата (пересчёт recalcCosts); не null. */
+  deltaC: number | null;
+  /** Ограничения и допущения кандидата (не автоприменение). */
+  constraints: string[];
+}
+
+/**
+ * Вариантный перебор разбиений доверенного домена (v0.03.01b; детализация
+ * v0.03.02f): семейство переносимых наборов × маршрут частей, каждый
+ * кандидат — точный пересчёт. Возвращает детализованных кандидатов
+ * (StructuralSplitVariant) — с положительной экономией или все при
+ * includeNonPositive. Детерминированная чистая функция; slice до лимита
+ * делает вызывающий код (советчик — MAX_VARIANTS_PER_DOMAIN лучших).
+ */
+export function enumerateSplits(
+  project: Project,
+  blockId: string,
+  includeNonPositive = false,
+): StructuralSplitVariant[] {
   const block = internalBlock(project, blockId);
   if (!block) return [];
   const trust = computeTrust(project);
@@ -423,7 +473,7 @@ export function splitVariants(project: Project, blockId: string, includeNonPosit
   const { systemCost } = recalcCosts(project);
 
   const seen = new Set<string>();
-  const variants: Array<{ kind: AdviceKind; moved: string[]; saving: number; params: Record<string, number> }> = [];
+  const details: StructuralSplitVariant[] = [];
   for (const candidateIds of movedSets(fns)) {
     const key = candidateIds.join(',');
     if (seen.has(key)) continue;
@@ -444,27 +494,91 @@ export function splitVariants(project: Project, blockId: string, includeNonPosit
     const recalc = recalcCosts(candidate.project);
     const saving = systemCost - recalc.systemCost;
     if (saving <= 0 && !includeNonPositive) continue;
-    variants.push({
-      kind: splitKind(parentClass, candidate.routing, recalc.trust.internal.get(candidate.newId)),
-      moved: candidate.moved,
-      saving,
-      params: { moved: candidate.moved.length },
+    const kind = splitKind(parentClass, candidate.routing, recalc.trust.internal.get(candidate.newId));
+    // Состав частей: исходная — оставшиеся ФБ, новая — переносимые.
+    const movedSet = new Set(candidate.moved);
+    const keptFunctions = fns
+      .filter((fn) => !movedSet.has(fn.id))
+      .map((fn) => fn.id);
+    const newClass: DomainTrustClass = recalc.trust.internal.get(candidate.newId) ?? 'ndb';
+    const parts: SplitPart[] = [
+      {
+        id: blockId,
+        trustClass: parentClass,
+        role: routing === 'gateway' ? 'executor' : 'validator',
+        functions: keptFunctions,
+      },
+      {
+        id: candidate.newId,
+        trustClass: newClass,
+        role:
+          routing === 'gateway'
+            ? 'gateway'
+            : newClass === 'ndb'
+              ? 'remainder'
+              : 'executor',
+        functions: candidate.moved,
+      },
+    ];
+    // Маршруты потоков: downstream — все стрелки у валидатора, добавляется
+    // связь валидатор → исполнитель; gateway — красные входы перенаправляются
+    // шлюзу (в порядке модели), шлюз отдаёт валидированный поток исходной части.
+    const flows: SplitFlow[] = [];
+    if (candidate.routing === 'downstream') {
+      flows.push({ from: blockId, to: candidate.newId, change: 'added' });
+    } else {
+      for (const edge of project.architecture.edges) {
+        if (edge.to === blockId && trust.edges.get(edge.id) === 'red') {
+          flows.push({ from: edge.from, to: candidate.newId, change: 'redirected' });
+        }
+      }
+      flows.push({ from: candidate.newId, to: blockId, change: 'added' });
+    }
+    details.push({
+      kind,
+      source: blockId,
+      parts,
+      movedFunctions: candidate.moved,
+      flows,
+      deltaC: saving,
+      constraints: [
+        routing === 'downstream'
+          ? 'валидатор сохраняет все стрелки исходного домена; между частями добавляется поток валидатор → исполнитель'
+          : 'красные входящие стрелки перенаправляются новому домену-шлюзу; шлюз отдаёт валидированный поток исходной части',
+        'новая часть не наследует forceTrusted исходного домена; переносимые ФБ вводят её в ДВБ сами по себе',
+        'C_блока делится между частями пропорционально стоимости переносимых ФБ; классы доверия частей пересчитываются правилами модели (computeTrust), не назначаются вручную',
+        'ФБ переносится целиком (неделимо); размещения и стрелки вне исходного домена не затрагиваются',
+        'разделение не является доказанным повышением безопасности: класс доверия — свойство модели, а не доказательство; deltaC — точный пересчёт кандидата «что-если», а не подтверждённая экономия при provisional-базе',
+      ],
     });
   }
-  variants.sort(
+  details.sort(
     (a, b) =>
-      b.saving - a.saving ||
-      a.moved.join(',').localeCompare(b.moved.join(',')) ||
+      (b.deltaC ?? 0) - (a.deltaC ?? 0) ||
+      a.movedFunctions.join(',').localeCompare(b.movedFunctions.join(',')) ||
       a.kind.localeCompare(b.kind),
   );
-  return variants.slice(0, MAX_VARIANTS_PER_DOMAIN).map((variant) => ({
-    kind: variant.kind,
-    blocks: [blockId],
-    goals: [],
-    functions: variant.moved,
-    deltaC: variant.saving,
-    params: variant.params,
-  }));
+  return details;
+}
+
+/**
+ * Вариантный перебор разбиений доверенного домена (советный формат): до
+ * MAX_VARIANTS_PER_DOMAIN лучших вариантов с положительной экономией,
+ * отсортированных по ней. Детализация — enumerateSplits.
+ */
+export function splitVariants(project: Project, blockId: string, includeNonPositive = false): Advice[] {
+  const block = internalBlock(project, blockId);
+  if (!block) return [];
+  return enumerateSplits(project, blockId, includeNonPositive)
+    .slice(0, MAX_VARIANTS_PER_DOMAIN)
+    .map((variant) => ({
+      kind: variant.kind,
+      blocks: [blockId],
+      goals: [],
+      functions: variant.movedFunctions,
+      deltaC: variant.deltaC,
+      params: { moved: variant.movedFunctions.length },
+    }));
 }
 
 /**

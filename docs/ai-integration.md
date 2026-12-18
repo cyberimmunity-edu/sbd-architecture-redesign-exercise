@@ -63,7 +63,7 @@
 | `validate <файл>` | структура и ссылки state.yaml | `errors[].{code,message,path,hint}`, `summary.systemCost` |
 | `check <файл>` | семантика «Проверить»: трассировка цель→функция→домен, кросс-проверка ДП↔ДАП, структура блоков ДП (v0.03.01e), W-013 и правила калибровки оценок V1–V6 (v0.03.02b, W-021…W-026; пороги — флаги `--calib-*`) | `errors` (E-501/E-502/E-601/E-605), `warnings` (W-006, W-008, W-013, W-021…W-026), `calibration.{thresholds, count, byRule, findings}` |
 | `metrics <файл>` | снимок метрик | `metrics.{systemCost, dvb, composition, goals, sequences, groups, advice, calibration}` |
-| `advice <файл>` | советы и структурные варианты; проверяет базовые оценки доверенных доменов | `baseline.{status,economicsReliable,diagnostics,correctionGuidance}`, `warnings[]`, `advice[].{kind,blocks,functions,deltaC,deltaCStatus,params}`, `securitySplits[].{kind,blocks,functions,deltaC,deltaCStatus,motivation,reason}` |
+| `advice <файл>` | советы и структурные варианты; проверяет базовые оценки доверенных доменов и закрывает гейт оптимизации (v0.03.02f) | `baseline.{status,economicsReliable,diagnostics[].domainDetails,correctionGuidance}`, `optimizationAllowed`, `problemDomains[]`, `warnings[]`, `advice[].{kind,blocks,functions,deltaC,deltaCStatus,params}`, `structuralSplits[].{kind,sourceDomain,parts[].{id,trustClass,role,functions},movedFunctions,flows[].{from,to,change},deltaC,deltaCStatus,motivation,constraints,reason}` |
 | `iteration export <файл> [--out путь]` | запись итерации (A3): версии, ревизия архитектуры, прогноз с разложением, поля под факт | `record.{kind, recordVersion, modelVersion, architectureRevision, estimate, actual}` |
 | `iteration record <record.json> --actual-cost N [--actual-scope S] [--volumes-initial N] [--volumes-recheck N] [--notes T] [--changes T]` | заполнить фактические данные сертификации в записи (после и1); прогноз и0 не перезаписывается | `record.actual`, `record.postImplementationChanges` |
 | `compare <baseline.yaml> <candidate.yaml> [--actual-baseline N] [--actual-candidate N] [--scope S]` | сравнение «до/после» (A5): снижение прогноза с числителем/знаменателем/единицами, изменения доменов, отклонение прогноза от факта | `forecast.{numerator, denominator, units, expectedReductionPercent}`, `domainChanges`, `actual.forecastVsActual`, `notes` |
@@ -71,7 +71,17 @@
 | `schema` | JSON-схема state.yaml v1 | `schema` |
 | `version` | версия движка | `version` |
 
-**Важно для `advice`:** при `baseline.status = "provisional"` не принимайте решение по `deltaC`: оценки доверенных доменов потенциально занижены. W-022 укажет домен; `suggestedBlockCostMinimum = 2` — ориентир ручной проверки, не автокоррекция. После ручного изменения повторите команду для пересчёта. Структурные кандидаты в `securitySplits` включают `deltaC ≤ 0`, помечены `motivation = "security"` и `deltaCStatus = "provisional"`. НДБ не затрагиваются.
+**Гейт оптимизации (`advice`, v0.03.02f):** CLI возвращает машиночитаемый гейт `optimizationAllowed`. При `baseline.status = "validated"` он открыт (`optimizationAllowed = true`, `problemDomains = []`) — штатная экономическая оптимизация разрешена. При `baseline.status = "provisional"` гейт закрыт (`optimizationAllowed = false`): оценки доверенных доменов потенциально занижены, `deltaC` — **не подтверждённая экономия**; в `problemDomains` перечислены проблемные домены, в `baseline.diagnostics` — находки W-022 с машиночитаемыми деталями (`domainDetails`: класс доверия, размещённые ФБ, C_блока). Валидатор не меняет модель или стоимость автоматически.
+
+**Обязательный алгоритм агента при provisional-базе (v0.03.02f):**
+
+1. `skib check` / `skib advice` — прочитать `baseline.status`, `problemDomains`, `baseline.diagnostics[].domainDetails`.
+2. Если `optimizationAllowed = false` — **остановить экономическую оптимизацию**: не принимать решений по `deltaC`, не считать его подтверждённой экономией.
+3. Диагностика и структурные варианты (`structuralSplits`) остаются доступны как справка; структурные кандидаты показываются независимо от знака экономии (`deltaC ≤ 0` не скрывается), помечены `motivation = "structural"` и `deltaCStatus = "provisional"`.
+4. Исправление — за человеком: ручная коррекция C_блока (ориентир после проверки — не ниже 2) **или** явное осознанное разрешение работать в provisional-режиме (тогда решения помечаются как предварительные).
+5. Повторить `skib advice`: при `validated` гейт открыт — экономический советчик работает штатно (`deltaCStatus = "calculated"`).
+
+**Структурные кандидаты (`structuralSplits`, v0.03.02f):** прежнее имя `securitySplits` заменено нейтральным — разделение домена не заявляется доказанным повышением безопасности: класс доверия — свойство модели, а не доказательство. Кандидат раскрывает исходный домен (`sourceDomain`), состав частей с классами доверия и ролями (`parts[].{id,trustClass,role,functions}` — валидатор/исполнитель/шлюз/остаток), перемещаемые ФБ (`movedFunctions`), маршруты потоков (`flows`: добавленная связь между частями и перенаправленные красные входы), точную `deltaC` и ограничения/допущения (`constraints`). НДБ не затрагиваются.
 
 Стандартный цикл агента («изменил → проверил → исправил»):
 

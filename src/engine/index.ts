@@ -62,12 +62,13 @@ export {
   filterCandidate,
   partitionCandidate,
   splitVariants,
+  enumerateSplits,
   adviceCandidate,
   uniqueId,
   MAX_VARIANTS_PER_DOMAIN,
   MAX_ENUM_FUNCTIONS,
 } from './advisor';
-export type { SplitRouting } from './advisor';
+export type { SplitRouting, SplitPartRole, SplitPart, SplitFlow, StructuralSplitVariant } from './advisor';
 /** Метрики системы для внешних инструментов (v0.03.01, CLI/MCP). */
 export { computeMetrics } from './metrics';
 export type {
@@ -95,6 +96,7 @@ export type {
   FindingSeverity,
   FindingCategory,
   FindingConfidence,
+  FindingDomainDetail,
 } from './calibrate';
 /** Режим «Диаграммы последовательности» и автонумерация доменов (v0.02.01). */
 export {

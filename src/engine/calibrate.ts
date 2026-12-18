@@ -96,6 +96,23 @@ const RULE_CODE: Record<string, string> = {
   [CALIBRATION_RULE_ID.v6]: WARN.W026,
 };
 
+/**
+ * Машиночитаемая деталь подозрительного домена в находке (v0.03.02f,
+ * задача #2 P1): ID/класс доверия, список размещённых ФБ с признаком
+ * критичности, текущие оценки и связи — без разбора текстовых полей.
+ */
+export interface FindingDomainDetail {
+  domainId: string;
+  trustClass: DomainTrustClass;
+  /** Уникальные размещённые ФБ: сначала критичные, затем некритичные, по возрастанию id внутри групп. */
+  functions: Array<{ id: string; critical: boolean }>;
+  /** Текущая ручная оценка C_блока (валидатор её не меняет). */
+  blockCost: number;
+  domainCost: number;
+  edgesIn: number;
+  edgesOut: number;
+}
+
 /** Одна находка валидатора оценок — формат раздела 5 внешнего задания. */
 export interface CalibrationFinding {
   /** Стабильный идентификатор правила (CALIBRATION_RULE_ID). */
@@ -105,6 +122,12 @@ export interface CalibrationFinding {
   category: FindingCategory;
   /** Домены-адресаты; для V4 — пара [a, b] по возрастанию id; для V6 — пусто. */
   domains: string[];
+  /**
+   * Машиночитаемые детали доменов-адресатов (v0.03.02f); для V6 не
+   * выдаётся (домены не адресованы). Дублирует факты текстовых полей
+   * evidence в структурной форме — для AI-агентов и скриптов.
+   */
+  domainDetails?: FindingDomainDetail[];
   /** Короткий человекочитаемый заголовок. */
   title: string;
   /** Почему правило сработало: законченное предложение с фактами модели. */
@@ -241,6 +264,20 @@ function fnList(fns: SecurityFunction[]): string {
   return fns.map((fn) => fn.id).join(', ');
 }
 
+/** Машиночитаемая деталь домена для находки: снимок фактов (без мутаций). */
+function domainDetail(fact: DomainFacts): FindingDomainDetail {
+  const all = [...fact.placement.critical, ...fact.placement.nonCritical];
+  return {
+    domainId: fact.id,
+    trustClass: fact.trustClass,
+    functions: all.map((fn) => ({ id: fn.id, critical: (fn.implements ?? []).length > 0 })),
+    blockCost: fact.blockCost,
+    domainCost: fact.domainCost,
+    edgesIn: fact.eIn,
+    edgesOut: fact.eOut,
+  };
+}
+
 /** Русское склонение для «содержит N …»: функция/функции/функций безопасности. */
 function fnNoun(n: number): string {
   const mod10 = n % 10;
@@ -298,6 +335,7 @@ export function validateEstimates(
         severity: 'warning',
         category: 'security',
         domains: [fact.id],
+        domainDetails: [domainDetail(fact)],
         title: 'Несколько функций безопасности в одном доверенном домене',
         explanation:
           `домен ${fact.id} («${fact.name}») содержит ${criticalCount} ${fnNoun(criticalCount)} ` +
@@ -328,6 +366,7 @@ export function validateEstimates(
         severity: 'warning',
         category: 'calibration',
         domains: [fact.id],
+        domainDetails: [domainDetail(fact)],
         title: 'Заниженная оценка C_блока доверенного домена с несколькими ФБ',
         explanation:
           `домен ${fact.id} («${fact.name}») содержит ${ids.length} уникальные размещённые ФБ ` +
@@ -354,6 +393,7 @@ export function validateEstimates(
         severity: 'warning',
         category: 'security',
         domains: [fact.id],
+        domainDetails: [domainDetail(fact)],
         title: 'Критичные и некритичные функции в одном доверенном домене',
         explanation:
           `домен ${fact.id} («${fact.name}») сочетает функции с разными требованиями ` +
@@ -407,6 +447,7 @@ export function validateEstimates(
         severity: 'info',
         category: 'calibration',
         domains: [a.id, b.id],
+        domainDetails: [domainDetail(a), domainDetail(b)],
         title: 'Существенное расхождение оценок у сходных доверенных доменов',
         explanation:
           `сходные доверенные домены ${a.id} и ${b.id} (класс ${a.trustClass}, функции ` +
@@ -441,6 +482,7 @@ export function validateEstimates(
         severity: 'warning',
         category: 'calibration',
         domains: [fact.id],
+        domainDetails: [domainDetail(fact)],
         title: 'Оценка домена не согласована со сложностью взаимодействий',
         explanation:
           `домен ${fact.id} («${fact.name}») имеет E = ${e} связей (≥ порога ` +
@@ -478,6 +520,7 @@ export function validateEstimates(
           severity: 'info',
           category: 'calibration',
           domains: [fact.id],
+          domainDetails: [domainDetail(fact)],
           title: 'Оценка домена существенно выше медианы при меньшей нагрузке',
           explanation:
             `домен ${fact.id} («${fact.name}») имеет C_домена = ${fact.domainCost} — ` +

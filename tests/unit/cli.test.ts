@@ -245,7 +245,7 @@ describe('CLI «skib» — команды и коды возврата (v0.03.01
   });
 
 
-  it('advice: советы vessel — JSON с kind и deltaC', () => {
+  it('advice: советы vessel — JSON с kind и deltaC; baseline validated, гейт открыт', () => {
     const result = runCli(['advice', 'samples/vessel/state.yaml']);
     expect(result.status).toBe(0);
     const parsed = parseJson(result);
@@ -256,9 +256,14 @@ describe('CLI «skib» — команды и коды возврата (v0.03.01
       expect(typeof advice.kind).toBe('string');
       if (advice.deltaC !== null) expect(advice.deltaC).toBeGreaterThan(0);
     }
+    // Гейт оптимизации (v0.03.02f): чистая база — экономика разрешена.
+    expect(parsed.baseline.status).toBe('validated');
+    expect(parsed.baseline.economicsReliable).toBe(true);
+    expect(parsed.optimizationAllowed).toBe(true);
+    expect(parsed.problemDomains).toEqual([]);
   });
 
-  it('advice: V2 baseline diagnostic and non-positive security split are exposed', () => {
+  it('advice: V2 baseline diagnostic and non-positive structural split are exposed', () => {
     const dir = mkdtempSync(join(tmpdir(), 'skib-cli-'));
     const file = join(dir, 'underestimated.yaml');
     writeFileSync(file, [
@@ -278,14 +283,46 @@ describe('CLI «skib» — команды и коды возврата (v0.03.01
       const parsed = parseJson(result);
       expect(parsed.baseline.status).toBe('provisional');
       expect(parsed.baseline.economicsReliable).toBe(false);
+      // Гейт оптимизации (v0.03.02f, задача #2 P2): provisional закрывает
+      // экономическую оптимизацию машиночитаемым полем и списком доменов.
+      expect(parsed.optimizationAllowed).toBe(false);
+      expect(parsed.problemDomains).toEqual(['d-pair']);
+      expect(parsed.baseline.correctionGuidance).toContain('optimizationAllowed = false');
+      expect(parsed.baseline.correctionGuidance).toContain('подтверждённой экономией');
       expect(parsed.warnings.some((w) => w.code === 'W-022')).toBe(true);
       expect(parsed.baseline.diagnostics[0].suggestedBlockCostMinimum).toBe(2);
-      expect(parsed.securitySplits.length).toBeGreaterThan(0);
-      expect(parsed.securitySplits.every((x) => x.deltaCStatus === 'provisional')).toBe(true);
+      // Машиночитаемые детали домена (v0.03.02f, P1): класс, ФБ, оценка.
+      expect(parsed.baseline.diagnostics[0].domainDetails).toEqual([
+        {
+          domainId: 'd-pair',
+          trustClass: 'ddb',
+          functions: [
+            { id: 'f-p1', critical: true },
+            { id: 'f-p2', critical: true },
+          ],
+          blockCost: 1,
+          domainCost: 10,
+          edgesIn: 0,
+          edgesOut: 0,
+        },
+      ]);
+      // Нейтральные структурные кандидаты (v0.03.02f, P3): securitySplits
+      // переименованы в structuralSplits с полным составом кандидата.
+      expect(parsed.structuralSplits.length).toBeGreaterThan(0);
+      expect(parsed.structuralSplits.every((x) => x.deltaCStatus === 'provisional')).toBe(true);
+      expect(parsed.structuralSplits.every((x) => x.motivation === 'structural')).toBe(true);
+      for (const split of parsed.structuralSplits) {
+        expect(split.sourceDomain).toBe('d-pair');
+        expect(split.parts).toHaveLength(2);
+        expect(split.movedFunctions.length).toBeGreaterThan(0);
+        expect(split.flows.length).toBeGreaterThan(0);
+        expect(split.constraints.length).toBeGreaterThan(0);
+        expect(split.constraints.some((c) => c.includes('не является доказанным повышением безопасности'))).toBe(true);
+      }
       /* Билинейная модель стоимости даёт разбиениям строго положительную
-         экономию: security-кандидаты показываются независимо от знака ΔC,
+         экономию: структурные кандидаты показываются независимо от знака ΔC,
          но фактически все они положительны. */
-      expect(parsed.securitySplits.every((x) => x.deltaC !== null && x.deltaC > 0)).toBe(true);
+      expect(parsed.structuralSplits.every((x) => x.deltaC !== null && x.deltaC > 0)).toBe(true);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 

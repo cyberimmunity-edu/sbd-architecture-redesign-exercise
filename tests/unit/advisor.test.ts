@@ -24,6 +24,7 @@ import { readFileSync } from 'node:fs';
 import {
   adviceCandidate,
   computeAdvice,
+  enumerateSplits,
   partitionCandidate,
   splitCandidate,
   splitVariants,
@@ -655,12 +656,76 @@ describe('Варианты разбиения при ненадёжной баз
        C_домена = C_блока × S × M × K делает экономию разбиения строго
        положительной, поэтому фильтр `saving <= 0` в default-режиме ничего
        не отсеивает, а includeNonPositive=true возвращает тот же набор —
-       параметр сохранён для CLI-маршрута securitySplits (opt-in). */
+       параметр сохранён для CLI-маршрута structuralSplits (opt-in). */
     const def = splitVariants(project, 'd-pair');
     expect(def.length).toBeGreaterThan(0);
     expect(def.every((x) => x.deltaC !== null && x.deltaC > 0)).toBe(true);
     const structural = splitVariants(project, 'd-pair', true);
     expect(structural.length).toBeGreaterThanOrEqual(def.length);
     expect(structural.every((x) => x.deltaC !== null && x.deltaC > 0)).toBe(true);
+  });
+});
+
+describe('Детализация структурных кандидатов enumerateSplits (v0.03.02f, задача #2 P3)', () => {
+  const pairProject = (): Project => ({
+    architecture: { blocks: [{ id: 'd-pair', name: 'Парный домен', cost: 1 }], edges: [] },
+    security: { goals: [{ id: 't-main', name: 'Цель' }], functions: [
+      { id: 'f-p1', name: 'Критичная 1', cost: 1, implements: [{ goal: 't-main', weight: 'mandatory' as const }] },
+      { id: 'f-p2', name: 'Критичная 2', cost: 1, implements: [{ goal: 't-main', weight: 'mandatory' as const }] },
+    ] },
+    assignments: [{ function: 'f-p1', block: 'd-pair' }, { function: 'f-p2', block: 'd-pair' }], meta: {},
+  });
+
+  it('кандидат раскрывает исходный домен, части с классами и ролями, перемещаемые ФБ и потоки', () => {
+    const details = enumerateSplits(pairProject(), 'd-pair');
+    expect(details.length).toBeGreaterThan(0);
+    for (const variant of details) {
+      expect(variant.source).toBe('d-pair');
+      expect(variant.parts).toHaveLength(2);
+      // Исходная часть — валидатор (downstream: критичная функция остаётся).
+      const source = variant.parts[0];
+      expect(source.id).toBe('d-pair');
+      expect(source.trustClass).toBe('ddb');
+      expect(source.role).toBe('validator');
+      expect(source.functions.length).toBeGreaterThan(0);
+      // Новая часть — переносимые функции; класс доверия пересчитан.
+      const extra = variant.parts[1];
+      expect(extra.id).not.toBe('d-pair');
+      expect(variant.movedFunctions).toEqual(extra.functions);
+      expect(variant.movedFunctions.length).toBeGreaterThan(0);
+      // Маршрут downstream: добавленная связь валидатор → исполнитель.
+      expect(variant.flows).toEqual([{ from: 'd-pair', to: extra.id, change: 'added' }]);
+      // Ограничения: нет заявления о доказанном повышении безопасности.
+      expect(variant.constraints.length).toBeGreaterThanOrEqual(5);
+      expect(variant.constraints.some((c) => c.includes('не является доказанным повышением безопасности'))).toBe(true);
+      expect(variant.deltaC).not.toBeNull();
+    }
+  });
+
+  it('детализация согласована с советным форматом splitVariants и детерминирована', () => {
+    const project = pairProject();
+    const details = enumerateSplits(project, 'd-pair');
+    const advice = splitVariants(project, 'd-pair');
+    expect(advice).toHaveLength(Math.min(details.length, MAX_VARIANTS_PER_DOMAIN));
+    for (let i = 0; i < advice.length; i++) {
+      expect(advice[i].kind).toBe(details[i].kind);
+      expect(advice[i].functions).toEqual(details[i].movedFunctions);
+      expect(advice[i].deltaC).toBe(details[i].deltaC);
+      expect(advice[i].params).toEqual({ moved: details[i].movedFunctions.length });
+    }
+    // Одинаковый проект — одинаковый список (чистая функция).
+    expect(enumerateSplits(project, 'd-pair')).toEqual(details);
+  });
+
+  it('недопустимые адресаты дают пустой список без деталей', () => {
+    const single = {
+      architecture: { blocks: [{ id: 'd-main', name: 'Один', cost: 2 }], edges: [] },
+      security: { goals: [{ id: 't-main', name: 'Цель' }], functions: [
+        { id: 'f-1', name: 'Ф1', cost: 1, implements: [{ goal: 't-main', weight: 'mandatory' as const }] },
+      ] },
+      assignments: [{ function: 'f-1', block: 'd-main' }], meta: {},
+    } satisfies Project;
+    expect(enumerateSplits(single, 'd-main')).toEqual([]);
+    expect(enumerateSplits(pairProject(), 'd-missing')).toEqual([]);
   });
 });

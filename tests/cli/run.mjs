@@ -237,6 +237,54 @@ check('advice vessel-user: посредник перед dom-4 (бонус от�
   assertEquals(filter.params.mediatorForceTrusted, 1, 'forceTrusted посредника раскрыт');
 });
 
+check('advice vessel-optimized: baseline validated, гейт открыт (v0.03.02f, задача #2)', () => {
+  const result = runCli(['advice', 'tests/fixtures/vessel-optimized/state.yaml']);
+  assertEquals(result.status, 0, 'код возврата');
+  const parsed = parseJson(result);
+  assertEquals(parsed.baseline.status, 'validated', 'baseline validated');
+  assertEquals(parsed.baseline.economicsReliable, true, 'экономика надёжна');
+  assertEquals(parsed.optimizationAllowed, true, 'гейт открыт');
+  assertEquals(parsed.problemDomains.length, 0, 'проблемных доменов нет');
+  assertEquals(parsed.structuralSplits.length, 0, 'structuralSplits пуст (разбиения применены)');
+});
+
+check('advice provisional → гейт закрыт → ручная коррекция → validated (сквозной сценарий)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'skib-gate-'));
+  const file = join(dir, 'radio.yaml');
+  const model = (blockCost) => [
+    'version: 1', 'architecture:', '  blocks:',
+    `    - { id: blk-radio, name: "Радиосвязь", cost: ${blockCost} }`, '  edges: []',
+    'security:', '  goals:', '    - { id: t-main, name: "Достоверные команды" }', '  functions:',
+    '    - id: fn-ais-auth', '      name: "Аутентификация АИС"', '      cost: 1',
+    '      implements: [{ goal: t-main, weight: mandatory }]',
+    '    - id: fn-cmd-auth', '      name: "Контроль подлинности команд"', '      cost: 1',
+    '      implements: [{ goal: t-main, weight: mandatory }]',
+    'assignments:', '  - { function: fn-ais-auth, block: blk-radio }',
+    '  - { function: fn-cmd-auth, block: blk-radio }',
+    'meta: {}', '',
+  ].join('\n');
+  try {
+    writeFileSync(file, model(1), 'utf8');
+    const parsed = parseJson(runCli(['advice', file]));
+    assertEquals(parsed.baseline.status, 'provisional', 'baseline provisional при C_блока = 1');
+    assertEquals(parsed.optimizationAllowed, false, 'гейт закрыт');
+    assertTrue(parsed.problemDomains.includes('blk-radio'), 'problemDomains указывает домен');
+    assertTrue(parsed.baseline.diagnostics[0].domainDetails.length > 0, 'машиночитаемые детали домена');
+    assertTrue(parsed.structuralSplits.length > 0, 'структурные варианты доступны как справка');
+    assertTrue(parsed.structuralSplits.every((x) => x.motivation === 'structural'), 'motivation structural');
+    assertTrue(parsed.structuralSplits.every((x) => x.deltaCStatus === 'provisional'), 'deltaCStatus provisional');
+    assertTrue(parsed.structuralSplits.every((x) => x.parts.length === 2 && x.flows.length > 0), 'части и потоки раскрыты');
+    // Ручная коррекция C_блока 1 → 2 (автокоррекции нет) и повторный advice.
+    writeFileSync(file, model(2), 'utf8');
+    const after = parseJson(runCli(['advice', file]));
+    assertEquals(after.baseline.status, 'validated', 'после коррекции validated');
+    assertEquals(after.optimizationAllowed, true, 'после коррекции гейт открыт');
+    assertEquals(after.problemDomains.length, 0, 'проблемных доменов нет');
+    assertEquals(after.structuralSplits.length, 0, 'structuralSplits пуст');
+    assertTrue(after.advice.every((x) => x.deltaCStatus !== 'provisional'), 'экономика помечена рассчитанной');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 check('export --format state: round-trip robot без потерь (validate = 486)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'skib-cli-'));
   const out = join(dir, 'roundtrip.yaml');
