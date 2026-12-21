@@ -58,6 +58,16 @@ import {
   DEMO_SEQUENCES_YAML as VESSEL_SEQUENCES,
 } from '../samples/vessel/content';
 import {
+  DEMO_ARCHITECTURE_YAML as REFINERY_ARCH,
+  DEMO_SECURITY_YAML as REFINERY_SECURITY,
+  DEMO_SEQUENCES_YAML as REFINERY_SEQUENCES,
+} from '../samples/refinery/content';
+import {
+  DEMO_ARCHITECTURE_YAML as REFINERY_OPT_ARCH,
+  DEMO_ASSIGNMENTS as REFINERY_OPT_ASSIGNMENTS,
+  DEMO_SEQUENCES_YAML as REFINERY_OPT_SEQUENCES,
+} from '../samples/refinery-optimized/content';
+import {
   DEMO_ARCHITECTURE_YAML as VESSEL_OPT_ARCH,
   DEMO_ASSIGNMENTS as VESSEL_OPT_ASSIGNMENTS,
   DEMO_SECURITY_YAML as VESSEL_OPT_SECURITY,
@@ -83,7 +93,7 @@ import { useAppearanceStore } from '../store/appearanceStore';
 import { AutoHidePanel } from './AutoHidePanel';
 import { ru } from '../i18n/ru';
 
-type DemoKind = 'robot' | 'vessel' | 'vessel-optimized';
+type DemoKind = 'robot' | 'vessel' | 'vessel-optimized' | 'refinery' | 'refinery-optimized';
 
 type PendingAction =
   | { kind: 'architecture'; model: Architecture; warnings: import('../engine/types').ImportMessage[]; file: string }
@@ -112,6 +122,13 @@ const DEMOS: Record<
     security: VESSEL_OPT_SECURITY,
     assignments: VESSEL_OPT_ASSIGNMENTS,
     sequences: VESSEL_OPT_SEQUENCES,
+  },
+  refinery: { architecture: REFINERY_ARCH, security: REFINERY_SECURITY, sequences: REFINERY_SEQUENCES },
+  'refinery-optimized': {
+    architecture: REFINERY_OPT_ARCH,
+    security: REFINERY_SECURITY,
+    assignments: REFINERY_OPT_ASSIGNMENTS,
+    sequences: REFINERY_OPT_SEQUENCES,
   },
 };
 
@@ -345,6 +362,8 @@ export function ToolApp() {
         robot: ru.topBar.demoRobot,
         vessel: ru.topBar.demoVessel,
         'vessel-optimized': ru.topBar.demoVesselOptimized,
+        refinery: ru.topBar.demoRefinery,
+        'refinery-optimized': ru.topBar.demoRefineryOptimized,
       };
       loadState({
         architecture: arch.model!,
