@@ -411,15 +411,6 @@ export function TopBar(props: TopBarProps) {
               <ChevronUp className="mr-1.5 h-3.5 w-3.5" aria-hidden />
               {ru.topBar.lgExpandAll}
             </DropdownMenuItem>
-            <DropdownMenuItem data-testid="demo-refinery" onClick={() => props.onDemo('refinery')}>
-              {ru.topBar.demoRefinery}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              data-testid="demo-refinery-optimized"
-              onClick={() => props.onDemo('refinery-optimized')}
-            >
-              {ru.topBar.demoRefineryOptimized}
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </>
@@ -517,6 +508,15 @@ export function TopBar(props: TopBarProps) {
               onClick={() => props.onDemo('vessel-optimized')}
             >
               {ru.topBar.demoVesselOptimized}
+            </DropdownMenuItem>
+            <DropdownMenuItem data-testid="demo-refinery" onClick={() => props.onDemo('refinery')}>
+              {ru.topBar.demoRefinery}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              data-testid="demo-refinery-optimized"
+              onClick={() => props.onDemo('refinery-optimized')}
+            >
+              {ru.topBar.demoRefineryOptimized}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
