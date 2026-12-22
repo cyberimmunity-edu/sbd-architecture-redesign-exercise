@@ -1,108 +1,60 @@
 #!/usr/bin/env node
 /**
- * Публикация SDD-ссылок в Issues #5–#11 (remediation D: прямые ссылки на
- * артефакты и текущую стадию; тело Issues не переписывается — К-09).
- * Запуск: node scripts/post_sdd_issue_comments.mjs
- * Строки — только конкатенация (без template-литералов): markdown-бэктики
- * и пути вида 010- не конфликтуют с синтаксисом JS.
+ * Публикация прямых ссылок на SDD-спецификации и текущих стадий в Issues #5–#10.
+ *
+ * Безопасность: токен передаётся только через GITHUB_TOKEN; не читать .git/config
+ * и не сохранять секрет в репозитории. Нужны права Issues: read/write.
+ * Повторный запуск идемпотентен: существующий комментарий с MARKER пропускается.
  */
-import { readFileSync } from 'node:fs';
-
 const REPO = 'cyberimmunity-edu/sbd-architecture-redesign-exercise';
-const TOKEN = readFileSync('.git/config', 'utf8').match(/github_pat_[A-Za-z0-9_]+/)?.[0];
+const TOKEN = process.env.GITHUB_TOKEN;
+const MARKER = '**SDD-трассировка (Issue #11, remediation-план — блок D)**';
+const PLAN = 'https://github.com/' + REPO + '/blob/docs/sdd-remediation-acceptance-sync/docs/architecture/sdd-agent-remediation-plan.md';
+
 if (!TOKEN) {
-  console.error('Токен не найден в .git/config');
+  console.error('Задайте GITHUB_TOKEN с правами Issues: read/write.');
   process.exit(1);
 }
 
-const BRANCH = 'zai';
-const BLOB = (path) => 'https://github.com/' + REPO + '/blob/' + BRANCH + '/' + path;
-const L = (lines) => lines.join('\n');
-const SPEC_LINK = (dir) => '- Спецификация: [`.specify/specs/' + dir + '/spec.md`](' + BLOB('.specify/specs/' + dir + '/spec.md') + ')';
-const MATRIX = 'Матрица соответствия — в [remediation-плане](' + BLOB('docs/architecture/sdd-agent-remediation-plan.md') + ').';
-
-const comments = {
-  5: L([
-    '**SDD-трассировка задачи (Issue #11, план доработок — блок D)**',
-    '',
-    SPEC_LINK('001-dp-scenario-preservation') + ' — пилотная, полный формат (AC-1…AC-6 Given/When/Then, ФТ-1…ФТ-6, матрица трассировки AC→ФТ→тест, 3 открытых вопроса).',
-    '- **Стадия SDD: черновик (Draft).** Утверждение спецификации — владелец проекта; реализация (plan/readiness/test-plan/тесты/код) — Этап 2 (Gate 2) после утверждения.',
-    '- Недостающие артефакты до закрытия задачи: утверждённая спецификация → план → readiness → тесты из приёмки (T-U-01…06) → реализация → независимое review → evidence.',
-    '- Требования задачи остаются в этой Issue; спецификация ссылается на неё, не дублируя (К-09).',
-    '',
-    MATRIX,
-  ]),
-  6: L([
-    '**SDD-трассировка задачи (Issue #11, план доработок — блок D)**',
-    '',
-    SPEC_LINK('006-methodology-integration') + ' — облегчённая (процессный уровень): декомпозиция #7–#10, зависимости, AC-обвязка.',
-    '- **Стадия SDD: черновик (Draft).** Эпик закрывается под-задачами #7–#10 по их собственным DoD и evidence; собственной функциональной реализации у эпика нет.',
-    '- Недостающие артефакты до закрытия: утверждение обвязки владельцем + закрытие всех под-задач с их evidence.',
-    '',
-    MATRIX,
-  ]),
-  7: L([
-    '**SDD-трассировка задачи (Issue #11, план доработок — блок D)**',
-    '',
-    SPEC_LINK('007-methodology-inventory') + ' — скелет по Issue #11 §10: цель/scope/AC-1…AC-3/ФТ-1…ФТ-2/граничные случаи, трассировка AC→тест, 3 открытых вопроса (глубина инвентаризации, формат метаданных, цитирование).',
-    '- **Стадия SDD: черновик (Draft).** Реализация инвентаризации — в рамках этой задачи после утверждения спецификации; выдуманные материалы запрещены (цель спринта, Этап 3).',
-    '- Недостающие артефакты: утверждение → plan → readiness → инвентаризация → матрица соответствий → тесты → review → evidence.',
-    '',
-    MATRIX,
-  ]),
-  8: L([
-    '**SDD-трассировка задачи (Issue #11, план доработок — блок D)**',
-    '',
-    SPEC_LINK('008-methodology-catalog-resolver') + ' — скелет: схема каталога/валидация/resolver, AC-1…AC-4 (включая негативный и повреждённый каталог), ФТ-1…ФТ-2, офлайн-требования, 3 открытых вопроса (слой resolver, версионирование, охват ДП).',
-    '- **Стадия SDD: черновик (Draft).** Зависимость: #7 (проверенная матрица соответствий) — раньше не начинать.',
-    '- Недостающие артефакты: утверждение #7 → plan → readiness → каталог+resolver+офлайн-тесты → review → evidence.',
-    '',
-    MATRIX,
-  ]),
-  9: L([
-    '**SDD-трассировка задачи (Issue #11, план доработок — блок D)**',
-    '',
-    SPEC_LINK('009-analysis-methodology-ui') + ' — скелет: раздел «Анализ и методика» на существующих результатах Validator/Advisor/metrics и каталоге #8; немутативность (К-07) — AC-2; пустые состояния; 3 открытых вопроса (навигация, дублирование метрик, поиск).',
-    '- **Стадия SDD: черновик (Draft).** Зависимость: #8. Параллельные аналитические реализации запрещены (К-06, переиспользование).',
-    '- Недостающие артефакты: утверждение #8 → plan → readiness → E2E-тесты → реализация → review → evidence.',
-    '',
-    MATRIX,
-  ]),
-  10: L([
-    '**SDD-трассировка задачи (Issue #11, план доработок — блок D)**',
-    '',
-    SPEC_LINK('010-methodology-docs-e2e') + ' — облегчённая (документационно-тестовая): документация трёх ролей в SSOT-источниках, сквозные офлайн-проверки каталога/рекомендаций/немутативности; 3 открытых вопроса (сверка документации, объём сквозных тестов, страница ограничений).',
-    '- **Стадия SDD: черновик (Draft).** Зависимости: #8, #9.',
-    '- Недостающие артефакты: утверждение предшественников → plan → readiness → документация + E2E → review → evidence.',
-    '',
-    MATRIX,
-  ]),
-  11: L([
-    '**Выполнение плана доработок SDD (remediation-план, ветка `zai`)**',
-    '',
-    'По результатам выполнения [плана доработок](' + BLOB('docs/architecture/sdd-agent-remediation-plan.md') + ') — состояние ветки `zai`:',
-    '',
-    '**P0 — все блоки выполнены:**',
-    '- **A:** таблица соответствия «задача → спецификация → стадия → недостающие артефакты → ответственный» для #11 и #5–#10 (в remediation-плане); границы процесса и функциональной реализации разведены; жизненный цикл статусов спецификаций задан.',
-    '- **B:** гейт `scripts/check_sdd.mjs` усилен: обязательные разделы, уникальность ФТ/AC, двусторонняя трассировка ФТ↔AC (существование ФТ проверяется), связь AC→тест (заполнители не принимаются, PASS требует файл), readiness-gate («пробел = запрет перехода» enforced), review/evidence по стадиям, дата утверждения для «закрыта», конфликт заявок на файл; самопроверка `--selftest`: 18 негативных фикстур + позитивная — все ловятся/проходят.',
-    '- **C:** добавлены шаблоны `test-plan-template.md`, `implementation-template.md`, каталог `.agents/templates/README.md` (назначение/обязательные поля/ответственный/критерий заполнения всех 10 шаблонов, пошаговый workflow, исключения hotfix/spike/docs/отказ от требования).',
-    '- **D:** спецификации для #5 (пилот, дополнен) и #6–#10 (эпик-обвязка + скелеты) со стадиями и трассировкой; ссылки добавлены комментариями в #5–#10; ни одна задача не объявлена принятой в Draft.',
-    '- **E:** SSOT-реестр расширен и сверен; ссылки проверяются автоматически; правила file-claims дополнены (обязательность claim, восстановление после прерывания, конфликт ловит гейт); навыки синхронизированы с шаблонами.',
-    '',
-    '**P1:** полный `make check` — exit 0 (lint, смоук CLI, CLI-тесты, unit 638, E2E 90, perf); `make check-sdd` — 9 групп, 0 ошибок; независимое review субагентом (навык 09): 8 замечаний, 6 устранены (коммит «fix(sdd): устранить замечания независимого review»), 2 — вынесены владельцу; evidence-отчёт: [`.specify/state/evidence-remediation.md`](' + BLOB('.specify/state/evidence-remediation.md') + ').',
-    '',
-    '**P2 (полномочия владельца):** явная приёмка процесса и закрытие этой Issue; закрытие #5–#10 — по их собственным DoD. Runtime-код приложения не изменялся (проверено по diff). Версия продукта не менялась.',
-    '',
-    'Просьба к владельцу: рассмотреть evidence и принять решение о приёмке (P2).',
-  ]),
+const entries = {
+  5: ['001-dp-scenario-preservation', 'Пилотная спецификация полного формата: AC/ФТ и матрица трассировки; остаются 3 открытых вопроса.', 'Утверждение владельцем, затем plan/readiness/test-plan, тесты T-U-01…06, реализация, review и evidence.'],
+  6: ['006-methodology-integration', 'Облегчённая спецификация эпика: декомпозиция #7–#10, зависимости и AC-обвязка.', 'Утверждение владельцем; завершение #7–#10 по их собственным DoD и evidence.'],
+  7: ['007-methodology-inventory', 'Скелет спецификации: цель, scope, AC/ФТ, граничные случаи и 3 открытых вопроса.', 'Утверждение; фактическая инвентаризация, матрица соответствий, тесты, review и evidence.'],
+  8: ['008-methodology-catalog-resolver', 'Скелет спецификации: схема каталога, валидация, resolver, AC/ФТ и офлайн-требования; 3 открытых вопроса.', 'Утверждение; зависимость от #7, затем каталог/resolver, офлайн-тесты, review и evidence.'],
+  9: ['009-analysis-methodology-ui', 'Скелет спецификации UI «Анализ и методика» на существующих результатах; немутативность и 3 открытых вопроса.', 'Утверждение; зависимость от #8, затем plan/readiness, E2E-тесты, реализация, review и evidence.'],
+  10: ['010-methodology-docs-e2e', 'Облегчённая документационно-тестовая спецификация: документация трёх ролей, сквозные офлайн-проверки и 3 открытых вопроса.', 'Утверждение; зависимости от #8 и #9, затем документация, E2E, review и evidence.'],
 };
 
-for (const [num, body] of Object.entries(comments)) {
-  const res = await fetch('https://api.github.com/repos/' + REPO + '/issues/' + num + '/comments', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + TOKEN, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ body }),
+async function github(path, options = {}) {
+  const response = await fetch('https://api.github.com/repos/' + REPO + path, {
+    ...options,
+    headers: {
+      Authorization: 'Bearer ' + TOKEN,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
   });
-  console.log('Issue #' + num + ': HTTP ' + res.status);
-  if (res.status !== 201) console.error((await res.text()).slice(0, 300));
+  if (!response.ok) throw new Error('GitHub API HTTP ' + response.status + ' for ' + path + ': ' + (await response.text()).slice(0, 300));
+  return response.status === 204 ? null : response.json();
+}
+
+for (const [number, [directory, description, missing]] of Object.entries(entries)) {
+  const comments = await github('/issues/' + number + '/comments?per_page=100');
+  if (comments.some(comment => comment.body?.includes(MARKER))) {
+    console.log('Issue #' + number + ': комментарий уже есть, пропуск.');
+    continue;
+  }
+  const specPath = '.specify/specs/' + directory + '/spec.md';
+  const body = [
+    MARKER,
+    '',
+    '- Спецификация: [`' + specPath + '`](https://github.com/' + REPO + '/blob/main/' + specPath + ') — ' + description,
+    '- **Текущая стадия SDD: Draft (черновик).** Спецификация ожидает утверждения владельцем; Issue остаётся открытой.',
+    '- **Не хватает до завершения:** ' + missing,
+    '- Матрица соответствия и ответственные: [remediation-план](' + PLAN + ').',
+  ].join('\n');
+  await github('/issues/' + number + '/comments', { method: 'POST', body: JSON.stringify({ body }) });
+  console.log('Issue #' + number + ': комментарий опубликован.');
 }
