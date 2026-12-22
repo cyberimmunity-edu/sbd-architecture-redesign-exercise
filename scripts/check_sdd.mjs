@@ -1,17 +1,40 @@
 #!/usr/bin/env node
 /**
- * SDD-проверки проекта «Моделирование СКИБ» (Issue #11 §8, v0.03.02h).
+ * SDD-проверки проекта «Моделирование СКИБ» (Issue #11 §8; усиление — план
+ * доработок docs/architecture/sdd-agent-remediation-plan.md, блоки B и E).
  * Детерминированные офлайн-проверки артефактов SDD: конституция, SSOT-реестр,
- * навыки, шаблоны, заявки на файлы, спецификации фич (уникальность AC-ID,
- * лимит открытых вопросов, трассировка), корректность ссылок, отсутствие
- * ссылок на удалённые исторические спецификации.
- * Запуск: node scripts/check_sdd.mjs (в составе make check-sdd).
+ * навыки, шаблоны, заявки на файлы, спецификации фич, корректность ссылок,
+ * отсутствие ссылок на удалённые исторические спецификации.
+ *
+ * Спецификации проверяются глубже наличия файлов (remediation B):
+ *  - обязательные разделы и статус жизненного цикла (черновик → закрыта);
+ *  - уникальность ID требований (ФТ-N) и AC-ID в пределах спецификации;
+ *  - двусторонняя трассировка ФТ ↔ AC (AC связан с ФТ либо помечен НФТ);
+ *  - связь AC → тест: «план» допустим до реализации, «тесты будут добавлены»
+ *    не принимаются за реализованный тест; готов/PASS требуют существующий файл;
+ *  - readiness-gate: стадии «в работе» и далее требуют readiness.md без
+ *    незакрытых проверок и test-plan.md; открытые вопросы — 0 с утверждения;
+ *  - стадии «на проверке»/«закрыта» требуют review.md (заключение «принято»)
+ *    и evidence.md без незаполненных мест;
+ *  - закрытая спецификация содержит запись об утверждении/приёмке;
+ *  - статус спецификации соответствует фактическому состоянию тестов.
+ *
+ * Самопроверка checker: `node scripts/check_sdd.mjs --selftest` копирует
+ * позитивную фикстуру tests/fixtures/sdd-positive, накладывает нарушения из
+ * tests/fixtures/sdd-negative/<case>/ и требует ненулевой exit code с
+ * ожидаемым сообщением (expect.txt). Диагностика содержит путь, ID и способ
+ * исправления. Запуск: node scripts/check_sdd.mjs (в составе make check-sdd).
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SELF = fileURLToPath(import.meta.url);
+const argv = process.argv.slice(2);
+const rootIdx = argv.indexOf('--root');
+const ROOT = rootIdx >= 0 ? resolve(argv[rootIdx + 1]) : resolve(dirname(SELF), '..');
 const errors = [];
 let passed = 0;
 
@@ -41,7 +64,6 @@ check('конституция: структура и уникальность К
   const ids = sections.map((m) => m[1]);
   const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
   if (dup.length) fail(`конституция: дублирующиеся К-ID: ${[...new Set(dup)].join(', ')}`);
-  const bounds = sections.map((m) => [m.index ?? 0, m.index ?? 0]);
   sections.forEach((m, i) => {
     const end = i + 1 < sections.length ? sections[i + 1].index : text.length;
     const body = text.slice(m.index, end);
@@ -49,7 +71,6 @@ check('конституция: структура и уникальность К
       if (!body.includes(field)) fail(`конституция ${m[1]}: нет поля ${field}`);
     }
   });
-  void bounds;
 });
 
 /* 2. SSOT-реестр: автопроверяемые источники существуют. */
@@ -97,26 +118,190 @@ check('навыки: каталог и 12 карточек по 8 раздело
   }
 });
 
-/* 5. Шаблоны артефактов. */
+/* 5. Шаблоны артефактов и каталог с назначением каждого (remediation C). */
 const TEMPLATES = [
   'spec-template.md', 'clarify-template.md', 'plan-template.md', 'readiness-template.md',
-  'tasks-template.md', 'review-template.md', 'evidence-template.md', 'claim-file-template.md',
+  'test-plan-template.md', 'tasks-template.md', 'implementation-template.md',
+  'review-template.md', 'evidence-template.md', 'claim-file-template.md',
 ];
-check('шаблоны: 8 обязательных шаблонов', () => {
+check('шаблоны: 10 обязательных шаблонов и каталог назначения', () => {
   for (const file of TEMPLATES) {
     if (!existsSync(join(ROOT, '.agents/templates', file))) fail(`шаблон отсутствует: .agents/templates/${file}`);
   }
+  const catalog = read('.agents/templates/README.md');
+  if (catalog === null) return fail('каталог шаблонов отсутствует: .agents/templates/README.md');
+  for (const file of TEMPLATES) {
+    if (!catalog.includes(file)) fail(`каталог шаблонов не упоминает ${file}`);
+  }
 });
 
-/* 6. Заявки на файлы: журнал существует и имеет табличный формат. */
-check('координация: журнал заявок на файлы', () => {
+/* 6. Заявки на файлы: формат журнала и отсутствие двух активных заявок на
+   один файл (remediation E: конфликт, устаревшее владение). */
+check('координация: журнал заявок на файлы без конфликтов активных заявок', () => {
   const text = read('.specify/state/file-claims.md');
   if (text === null) return fail('журнал заявок отсутствует: .specify/state/file-claims.md');
   if (!text.includes('| Файл |') || !text.includes('| Статус |')) fail('журнал заявок: нет табличного формата заявок');
+  const rows = [...text.matchAll(/^\|\s*`?([^\s|][^|]*)`?\s*\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|([^|]*)\|/gm)]
+    .map((m) => [m[1].trim(), m[2].trim()])
+    .filter(([file, status]) => file && !file.startsWith('(') && status && !status.includes('освобожд'));
+  const active = rows.filter(([, status]) => status.includes('активн'));
+  const byFile = new Map();
+  for (const [file] of active) byFile.set(file, (byFile.get(file) ?? 0) + 1);
+  for (const [file, n] of byFile) {
+    if (n > 1) fail(`журнал заявок: ${n} активных заявки на файл ${file} — конфликт; порядок разрешения: оркестратор/владелец, вторая очередь ждёт`);
+  }
 });
 
-/* 7. Спецификации фич: AC уникальны, открытых вопросов ≤3, трассировка полна. */
-check('спецификации: AC-ID, открытые вопросы, трассировка', () => {
+/* 7. Спецификации фич: жизненный цикл, ID, трассировка, гейты (remediation B). */
+const SPEC_REQUIRED_SECTIONS = [
+  '## Проблема, цель, scope', '## Пользовательские истории', '## Критерии приёмки',
+  '## Функциональные требования', '## Нефункциональные требования',
+  '## Граничные случаи и отказы', '## Трассировка', '## Открытые вопросы', '## Уточнения',
+];
+const SPEC_LIFECYCLE = { 'черновик': 0, 'на уточнении': 0, 'утверждена': 1, 'в работе': 2, 'на проверке': 3, 'закрыта': 4 };
+const PLACEHOLDER_TEST_WORDS = ['тесты будут добавлены', 'тесты добавим', 'тест будет добавлен', 'тесты напишем'];
+
+function parseSpec(text, rel) {
+  const info = { rel, text, problems: [] };
+  const statusMatch = text.match(/Статус:\s*\*{0,2}([^*\n·]+)/);
+  info.statusRaw = statusMatch ? statusMatch[1].trim() : null;
+  info.stage = null;
+  if (info.statusRaw) {
+    for (const [name, level] of Object.entries(SPEC_LIFECYCLE)) {
+      if (info.statusRaw.startsWith(name)) { info.stage = name; info.stageLevel = level; break; }
+    }
+  }
+  for (const heading of SPEC_REQUIRED_SECTIONS) {
+    if (!text.includes(heading)) info.problems.push(`${rel}: нет обязательного раздела ${heading}`);
+  }
+  const criteriaStart = text.indexOf('## Критерии приёмки');
+  info.acs = [];
+  if (criteriaStart >= 0) {
+    const nextHead = text.indexOf('\n## ', criteriaStart + 1);
+    const body = text.slice(criteriaStart, nextHead < 0 ? text.length : nextHead);
+    info.acs = [...body.matchAll(/\bAC-(\d+)\b/g)].map((m) => `AC-${m[1]}`);
+  }
+  const ftStart = text.indexOf('## Функциональные требования');
+  info.fts = [];
+  if (ftStart >= 0) {
+    const nextHead = text.indexOf('\n## ', ftStart + 1);
+    const body = text.slice(ftStart, nextHead < 0 ? text.length : nextHead);
+    // \b не работает с кириллицей — граница после цифры задаётся явно
+    info.fts = [...body.matchAll(/ФТ-(\d+)(?![\d-])/g)].map((m) => `ФТ-${m[1]}`);
+  }
+  const openStart = text.indexOf('## Открытые вопросы');
+  info.openQuestions = 0;
+  if (openStart >= 0) {
+    const next = text.indexOf('## ', openStart + 3);
+    const section = text.slice(openStart, next < 0 ? text.length : next);
+    // пункты «1. …»; маркер-«нет» не считается открытым вопросом
+    info.openQuestions = [...section.matchAll(/^\d+\.\s+(?!Нет\.$)/gm)].length;
+  }
+  const traceStart = text.indexOf('## Трассировка');
+  info.traceRows = [];
+  if (traceStart >= 0) {
+    const next = text.indexOf('\n## ', traceStart + 1);
+    const section = text.slice(traceStart, next < 0 ? text.length : next);
+    for (const m of section.matchAll(/^\|\s*(AC-\d+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|/gm)) {
+      info.traceRows.push({ ac: m[1], req: m[2].trim(), test: m[3].trim(), status: m[4].trim() });
+    }
+  }
+  return info;
+}
+
+function validateSpec(info) {
+  const { rel, text } = info;
+  const problems = [...info.problems];
+  const dup = (ids) => ids.filter((id, i) => ids.indexOf(id) !== i);
+  const acDup = dup(info.acs);
+  if (acDup.length) problems.push(`${rel}: дублирующиеся AC-ID в критериях: ${[...new Set(acDup)].join(', ')} — ID должен быть уникален в пределах спецификации`);
+  const ftDup = dup(info.fts);
+  if (ftDup.length) problems.push(`${rel}: дублирующиеся ID требований (ФТ): ${[...new Set(ftDup)].join(', ')} — ID должен быть уникален в пределах спецификации`);
+  if (info.openQuestions > 3) problems.push(`${rel}: открытых вопросов ${info.openQuestions}, лимит 3 — лишние перенести в фазу 02 (уточнения)`);
+  if (info.statusRaw === null) {
+    problems.push(`${rel}: не определён статус спецификации (строка «Статус: …» в шапке)`);
+  } else if (info.stage === null) {
+    problems.push(`${rel}: неизвестный статус «${info.statusRaw}» — допустимы: ${Object.keys(SPEC_LIFECYCLE).join(', ')}`);
+  }
+  const stageLevel = info.stageLevel ?? 0;
+  if (stageLevel >= 1 && info.openQuestions > 0) {
+    problems.push(`${rel}: спецификация в стадии «${info.stage}» с открытыми вопросами (${info.openQuestions}) — вопросы должны быть разрешены (фаза 02) до утверждения`);
+  }
+  const acSet = new Set(info.acs);
+  if (info.traceRows.length === 0) {
+    problems.push(`${rel}: таблица трассировки пуста или не распознана — формат | AC | Требование (ФТ) | Тест | Статус |`);
+  }
+  const tracedACs = new Set(info.traceRows.map((r) => r.ac));
+  for (const ac of acSet) {
+    if (!tracedACs.has(ac)) problems.push(`${rel}: ${ac} отсутствует в трассировке — добавьте строку | ${ac} | ФТ-N | тест | статус |`);
+  }
+  for (const row of info.traceRows) {
+    if (!acSet.has(row.ac)) problems.push(`${rel}: в трассировке ${row.ac}, отсутствующий в критериях приёмки`);
+    if (!row.req) problems.push(`${rel}: ${row.ac} не связан с требованием — укажите ФТ-N или пометку НФТ`);
+    else if (row.req !== 'НФТ' && !row.req.startsWith('ФТ-')) {
+      problems.push(`${rel}: ${row.ac} связан с «${row.req}» — ожидается ФТ-N или НФТ`);
+    }
+    if (!row.test) problems.push(`${rel}: у ${row.ac} не указан тест (файл) — «план» допустим, пустая ячейка нет`);
+    else if (PLACEHOLDER_TEST_WORDS.some((w) => row.test.toLowerCase().includes(w))) {
+      problems.push(`${rel}: у ${row.ac} тест-заполнитель «${row.test}» — текст не заменяет реализованный тест`);
+    } else if (/^(готов|PASS)/.test(row.status)) {
+      const path = row.test.split(/[\s—]+/)[0];
+      if (path && !existsSync(join(ROOT, path))) {
+        problems.push(`${rel}: у ${row.ac} статус «${row.status}» требует существующий тест-файл — не найден: ${path}`);
+      }
+    }
+    if (!row.status) problems.push(`${rel}: у ${row.ac} не указан статус теста (план | готов | PASS <дата>)`);
+    if (stageLevel >= 3 && row.status.startsWith('план')) {
+      problems.push(`${rel}: спецификация в стадии «${info.stage}», но тест ${row.ac} всё ещё «план» — реализуйте тест или верните стадию`);
+    }
+  }
+  const coveredFTs = new Set(
+    info.traceRows.filter((r) => r.req.startsWith('ФТ-')).flatMap((r) => r.req.split(/[,;\s]+/).filter((x) => x.startsWith('ФТ-'))),
+  );
+  for (const ft of new Set(info.fts)) {
+    if (!coveredFTs.has(ft)) problems.push(`${rel}: требование ${ft} не покрыто ни одним AC — свяжите в трассировке или пометьте AC как НФТ`);
+  }
+  const dir = rel.replace(/spec\.md$/, '');
+  if (stageLevel >= 2) {
+    if (!existsSync(join(ROOT, dir, 'readiness.md'))) {
+      problems.push(`${rel}: стадия «${info.stage}» требует readiness.md в каталоге фичи (gate готовности, навык 04)`);
+    } else {
+      const readiness = read(join(dir, 'readiness.md'));
+      const gaps = (readiness.match(/\|\s*нет\s*\|/gi) ?? []).length + (readiness.match(/не готово/g) ?? []).length;
+      if (gaps > 0) problems.push(`${rel}: readiness.md содержит незакрытые проверки (${gaps}) — переход к тестам/реализации запрещён`);
+      if (!/\|[^|]*\|[^|]*\|\s*(да|нет)\s*\|/.test(readiness)) problems.push(`${rel}: readiness.md без отметок проверок — таблица шаблона не заполнена`);
+    }
+    if (!existsSync(join(ROOT, dir, 'test-plan.md'))) {
+      problems.push(`${rel}: стадия «${info.stage}» требует test-plan.md в каталоге фичи (матрица тестов, навык 05)`);
+    }
+  }
+  if (stageLevel >= 3) {
+    for (const artifact of ['review.md', 'evidence.md']) {
+      const p = join(ROOT, dir, artifact);
+      if (!existsSync(p)) { problems.push(`${rel}: стадия «${info.stage}» требует ${artifact} в каталоге фичи`); continue; }
+      const body = read(join(dir, artifact));
+      if (/TODO|будет добавлено|<[^>]+>/.test(body)) problems.push(`${rel}: ${artifact} содержит незаполненные места — заполните по шаблону`);
+    }
+    const review = existsSync(join(ROOT, dir, 'review.md')) ? read(join(dir, 'review.md')) : '';
+    if (review && !review.includes('принято')) problems.push(`${rel}: review.md без заключения «принято» для завершаемой спецификации`);
+  }
+  if (info.stage === 'закрыта') {
+    // Заголовок раздела «Приёмка» из шаблона («Утверждена/принята: —») не считается:
+    // нужна заполненная запись — дата и кем утверждено, без прочерка.
+    const acceptance = text.slice(text.indexOf('## Приёмка'));
+    const dashOnly = /утвержд\S*\s*\/\s*принят\S*:\s*—/i.test(acceptance) || /утвержд\S*:\s*—/i.test(acceptance) || /принят\S*:\s*—/i.test(acceptance);
+    const filled = !dashOnly && /(утвержд|принят)/i.test(acceptance) && !/:?\s*—\s*·/.test(acceptance.replace(/Заключение review: — · Evidence: —/g, ''));
+    if (!filled) {
+      problems.push(`${rel}: закрытая спецификация без записи об утверждении/приёмке — добавьте дату и кем в раздел «Приёмка»`);
+    }
+  }
+  if (stageLevel === 0 && info.traceRows.length > 0 && info.traceRows.every((r) => /^(готов|PASS)/.test(r.status))) {
+    problems.push(`${rel}: спецификация в стадии «${info.stage}» со всеми PASS-тестами — статус не отражает фактическое состояние; пройдите утверждение (фаза 01/02)`);
+  }
+  return problems;
+}
+
+check('спецификации: статусы, уникальность ID, двусторонняя трассировка, гейты', () => {
   const specsDir = join(ROOT, '.specify/specs');
   if (!existsSync(specsDir)) return fail('каталог .specify/specs отсутствует');
   for (const entry of readdirSync(specsDir)) {
@@ -126,33 +311,7 @@ check('спецификации: AC-ID, открытые вопросы, тра�
       fail(`спецификация отсутствует: ${specPath}`);
       continue;
     }
-    const criteriaStart = text.indexOf('## Критерии приёмки');
-    if (criteriaStart < 0) fail(`${specPath}: нет раздела «Критерии приёмки»`);
-    let acs = [];
-    if (criteriaStart >= 0) {
-      const nextHead = text.indexOf('\n## ', criteriaStart + 1);
-      const criteriaBody = text.slice(criteriaStart, nextHead < 0 ? text.length : nextHead);
-      acs = [...criteriaBody.matchAll(/\bAC-(\d+)\b/g)].map((m) => `AC-${m[1]}`);
-    }
-    const dup = acs.filter((id, i) => acs.indexOf(id) !== i);
-    if (dup.length) fail(`${specPath}: дублирующиеся AC-ID в критериях: ${[...new Set(dup)].join(', ')}`);
-    const openStart = text.indexOf('## Открытые вопросы');
-    if (openStart < 0) fail(`${specPath}: нет раздела «Открытые вопросы»`);
-    else {
-      const next = text.indexOf('## ', openStart + 3);
-      const section = text.slice(openStart, next < 0 ? text.length : next);
-      const items = [...section.matchAll(/^\d+\.\s/gm)].length;
-      if (items > 3) fail(`${specPath}: открытых вопросов ${items}, лимит 3`);
-    }
-    const traceStart = text.indexOf('## Трассировка');
-    if (traceStart < 0) fail(`${specPath}: нет раздела «Трассировка»`);
-    else {
-      const unique = [...new Set(acs)];
-      const traceSection = text.slice(traceStart);
-      for (const ac of unique) {
-        if (!traceSection.includes(ac)) fail(`${specPath}: ${ac} отсутствует в трассировке`);
-      }
-    }
+    for (const problem of validateSpec(parseSpec(text, specPath))) fail(problem);
   }
 });
 
@@ -210,9 +369,63 @@ check('ссылки: относительные md-ссылки артефакт
   }
 });
 
-/* Итог. */
+/* Итог основных проверок. */
 console.log(`\nSDD-проверки: ${passed} групп пройдено, ошибок: ${errors.length}`);
 if (errors.length) {
   for (const e of errors) console.error(`  ошибка: ${e}`);
+}
+
+/* 10. Самопроверка checker: отрицательные фикстуры дают ненулевой exit code
+   с ожидаемой диагностикой; позитивная фикстура проходит целиком (remediation B).
+       node scripts/check_sdd.mjs --selftest   — прогон фикстур поверх реального ROOT
+       node scripts/check_sdd.mjs --root PATH  — прогон основных проверок в чужом корне */
+if (argv.includes('--selftest')) {
+  const repoRoot = resolve(dirname(SELF), '..');
+  const positiveDir = join(repoRoot, 'tests/fixtures/sdd-positive');
+  const negativeDir = join(repoRoot, 'tests/fixtures/sdd-negative');
+  let selfErrors = 0;
+  console.log('\nSelftest: отрицательные фикстуры checker (remediation B)');
+  if (!existsSync(positiveDir) || !existsSync(negativeDir)) {
+    selfErrors += 1;
+    console.error(`  ошибка: фикстуры самопроверки не найдены (${positiveDir} / ${negativeDir})`);
+  } else {
+    const tmpBase = mkdtempSync(join(tmpdir(), 'sdd-selftest-'));
+    const cases = readdirSync(negativeDir).filter((d) => statSync(join(negativeDir, d)).isDirectory()).sort();
+    for (const caseName of cases) {
+      const caseDir = join(negativeDir, caseName);
+      const root = join(tmpBase, caseName);
+      cpSync(positiveDir, root, { recursive: true });
+      const overlay = join(caseDir, 'files');
+      if (existsSync(overlay)) cpSync(overlay, root, { recursive: true });
+      const deleteList = join(caseDir, 'delete.txt');
+      if (existsSync(deleteList)) {
+        for (const line of readFileSync(deleteList, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean)) {
+          rmSync(join(root, line), { force: true, recursive: true });
+        }
+      }
+      const expected = readFileSync(join(caseDir, 'expect.txt'), 'utf8').trim();
+      const run = spawnSync(process.execPath, [SELF, '--root', root], { encoding: 'utf8' });
+      const out = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
+      if (run.status !== 0 && out.includes(expected)) console.log(`  ok: ${caseName} — нарушение поймано`);
+      else {
+        selfErrors += 1;
+        console.error(`  ошибка: ${caseName} — exit ${run.status}, ожидается ненулевой с диагностикой «${expected}»`);
+      }
+    }
+    const positiveRun = spawnSync(process.execPath, [SELF, '--root', positiveDir], { encoding: 'utf8' });
+    if (positiveRun.status === 0) console.log('  ok: sdd-positive — корректные артефакты проходят целиком');
+    else {
+      selfErrors += 1;
+      console.error(`  ошибка: sdd-positive — ложное срабатывание (exit ${positiveRun.status}):\n${positiveRun.stdout ?? ''}${positiveRun.stderr ?? ''}`);
+    }
+    rmSync(tmpBase, { recursive: true, force: true });
+    if (cases.length === 0) {
+      selfErrors += 1;
+      console.error('  ошибка: каталог tests/fixtures/sdd-negative пуст');
+    }
+  }
+  console.log(`\nSelftest: ошибок ${selfErrors}`);
+  process.exit(selfErrors + errors.length > 0 ? 1 : 0);
+} else if (errors.length) {
   process.exit(1);
 }
