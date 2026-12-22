@@ -9,18 +9,19 @@ import { parseSecurityYaml } from '@/io/securityYaml';
 import { parseSequencesYaml, serializeSequencesYaml } from '@/io/sequencesYaml';
 import { validateSequencesRows } from '@/engine/sequence';
 import { SEQ_TEXT_LIMIT } from '@/engine/types';
+import { computeTrust } from '@/engine/trust';
 import { DEMO_ARCHITECTURE_YAML as ROBOT_ARCH, DEMO_SECURITY_YAML as ROBOT_SECURITY } from '@/samples/robot/content';
 import { DEMO_ARCHITECTURE_YAML as VESSEL_ARCH, DEMO_SECURITY_YAML as VESSEL_SECURITY, DEMO_SEQUENCES_YAML as VESSEL_SEQUENCES } from '@/samples/vessel/content';
 import { DEMO_ARCHITECTURE_YAML as VESSEL_OPT_ARCH, DEMO_SECURITY_YAML as VESSEL_OPT_SECURITY, DEMO_SEQUENCES_YAML as VESSEL_OPT_SEQUENCES } from '@/samples/vessel-optimized/content';
 import { DEMO_ARCHITECTURE_YAML as REFINERY_ARCH, DEMO_SECURITY_YAML as REFINERY_SECURITY, DEMO_SEQUENCES_YAML as REFINERY_SEQUENCES } from '@/samples/refinery/content';
-import { DEMO_ARCHITECTURE_YAML as REFINERY_OPT_ARCH, DEMO_SECURITY_YAML as REFINERY_OPT_SECURITY, DEMO_SEQUENCES_YAML as REFINERY_OPT_SEQUENCES } from '@/samples/refinery-optimized/content';
+import { DEMO_ARCHITECTURE_YAML as REFINERY_OPT_ARCH, DEMO_SECURITY_YAML as REFINERY_OPT_SECURITY, DEMO_SEQUENCES_YAML as REFINERY_OPT_SEQUENCES, DEMO_ASSIGNMENTS as REFINERY_OPT_ASSIGNMENTS } from '@/samples/refinery-optimized/content';
 
 const demos = [
   { id: 'robot', architecture: ROBOT_ARCH, security: ROBOT_SECURITY },
   { id: 'vessel', architecture: VESSEL_ARCH, security: VESSEL_SECURITY, sequences: VESSEL_SEQUENCES },
   { id: 'vessel-optimized', architecture: VESSEL_OPT_ARCH, security: VESSEL_OPT_SECURITY, sequences: VESSEL_OPT_SEQUENCES },
   { id: 'refinery', architecture: REFINERY_ARCH, security: REFINERY_SECURITY, sequences: REFINERY_SEQUENCES },
-  { id: 'refinery-optimized', architecture: REFINERY_OPT_ARCH, security: REFINERY_OPT_SECURITY, sequences: REFINERY_OPT_SEQUENCES },
+  { id: 'refinery-optimized', architecture: REFINERY_OPT_ARCH, security: REFINERY_OPT_SECURITY, sequences: REFINERY_OPT_SEQUENCES, assignments: REFINERY_OPT_ASSIGNMENTS },
 ] as const;
 
 type SequenceDemo = (typeof demos)[number] & { sequences: string };
@@ -91,6 +92,42 @@ describe('Импорт всех встроенных демо-примеров',
     const reparsed = parseSequencesYaml(exported, architecture.model!.blocks);
     expect(reparsed.errors, `${demo.id}: повторный импорт`).toEqual([]);
     expect(reparsed.model).toEqual(parsed.model);
+  });
+
+  it('refinery-optimized: архитектура детализирована, большинство внутренних доменов остаются НДБ', () => {
+    const demo = demos.find((item) => item.id === 'refinery-optimized')!;
+    const architecture = parseArchitectureYaml(demo.architecture);
+    const security = parseSecurityYaml(demo.security);
+    expect(architecture.errors).toEqual([]);
+    expect(security.errors).toEqual([]);
+    const blocks = architecture.model!.blocks.filter((block) => !block.external);
+    expect(blocks.length).toBeGreaterThanOrEqual(25);
+    const trust = computeTrust({
+      architecture: architecture.model!,
+      security: security.model!,
+      assignments: REFINERY_OPT_ASSIGNMENTS,
+      meta: {},
+      sequences: [],
+    });
+    const ndbCount = [...trust.internal.values()].filter((value) => value === 'ndb').length;
+    expect(ndbCount / blocks.length).toBeGreaterThanOrEqual(0.6);
+    const groups = architecture.model!.groups ?? [];
+    expect(groups.some((group) => Boolean(group.parentId))).toBe(true);
+  });
+
+  it.each(['refinery', 'refinery-optimized'])('%s: устройства выделены в самостоятельные домены и имеют политики-потоки', (id) => {
+    const demo = demos.find((item) => item.id === id)!;
+    const architecture = parseArchitectureYaml(demo.architecture);
+    expect(architecture.errors, id).toEqual([]);
+    const model = architecture.model!;
+    expect(model.blocks.filter((block) => !block.external).length).toBeGreaterThanOrEqual(id === 'refinery' ? 24 : 26);
+    expect(model.edges.length).toBeGreaterThan(20);
+    expect(model.groups?.some((group) => Boolean(group.parentId))).toBe(true);
+    const ids = new Set(model.blocks.map((block) => block.id));
+    for (const edge of model.edges) {
+      expect(ids.has(edge.from), id + '/' + edge.id + ': источник потока').toBe(true);
+      expect(ids.has(edge.to), id + '/' + edge.id + ': приёмник потока').toBe(true);
+    }
   });
 
   it('robot: отсутствие ДП — ожидаемая особенность примера', () => {
