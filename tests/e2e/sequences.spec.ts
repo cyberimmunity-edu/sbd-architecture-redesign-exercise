@@ -332,7 +332,7 @@ test('T-U-07: импорт/экспорт sequences.yaml и PlantUML — кру�
   await expect(page.getByTestId('seq-item-seq-3')).toContainText('13 стрел.');
 });
 
-test('T-U-07b: экспорт всех ДП одним файлом PlantUML → обратный импорт обеих (v0.03.01e)', async ({ page }) => {
+test('T-U-07b: экспорт всех ДП одним файлом PlantUML → обратный импорт обеих', async ({ page }) => {
   await loadDap22(page);
   await page.getByTestId('file-sequences').setInputFiles(resolve(FIXTURES, 'vessel/sequences.yaml'));
   await page.waitForTimeout(600);
@@ -498,7 +498,7 @@ test('T-U-13: набрасывание ЦБ — ДП по имени ЦБ, за�
   await expect(page.getByTestId('seq-lifeline-header-dom-7')).toHaveCount(0);
 });
 
-test('T-U-14: вставка линии жизни в зазор между другими — индикатор и порядок (v0.02.02)', async ({ page }) => {
+test('T-U-14: вставка линии жизни в зазор между другими — индикатор и порядок', async ({ page }) => {
   await loadDap22(page);
   await page.getByTestId('seq-create').click();
   await page.waitForTimeout(300);
@@ -542,7 +542,7 @@ test('T-U-14: вставка линии жизни в зазор между др
   await expect(page.getByTestId('seq-insert-marker')).toHaveCount(0);
 });
 
-test('T-U-15: удаление связи ДАП, нужной стрелке ДП, ловится кнопкой «Проверить» (E-601, v0.03.01c)', async ({ page }) => {
+test('T-U-15: удаление связи ДАП, нужной стрелке ДП, ловится кнопкой «Проверить» (E-601)', async ({ page }) => {
   // Регрессия пользовательского сценария: общий чек «Проверить» обязан
   // включать кросс-проверку ДП↔ДАП — расхождение стрелки ДП со связями
   // ДАП (E-601) должно обнаруживаться без перехода в режим ДП.
@@ -589,7 +589,7 @@ test('T-U-15: удаление связи ДАП, нужной стрелке Д
   await expect(page.getByTestId('validation-panel')).not.toContainText('E-601');
 });
 
-test('T-U-16: вставка новой стрелки «по месту опускания» между существующими (v0.03.01d)', async ({ page }) => {
+test('T-U-16: вставка новой стрелки «по месту опускания» между существующими', async ({ page }) => {
   await loadDap22(page);
   await page.getByTestId('seq-create').click();
   await dragDomain(page, 'blk-radio', 0.35);
@@ -629,7 +629,7 @@ test('T-U-16: вставка новой стрелки «по месту опу�
   await expect(page.getByTestId('seq-arrow-a-2')).toHaveAttribute('data-arrow-number', '2');
 });
 
-test('T-U-17: правка направления стрелки — инспектор «Откуда»/«Куда» и Alt-жест конца (v0.03.01d)', async ({ page }) => {
+test('T-U-17: правка направления стрелки — инспектор «Откуда»/«Куда» и Alt-жест конца', async ({ page }) => {
   await loadDap22(page);
   await page.getByTestId('seq-create').click();
   await dragDomain(page, 'blk-radio', 0.35);
@@ -676,7 +676,7 @@ test('T-U-17: правка направления стрелки — инспе�
   await expect(page.getByTestId('seq-arrow-a-1')).toHaveAttribute('data-arrow-to', 'blk-ota');
 });
 
-test('v0.03.01g: мини-навигатор ДП следует теме оформления — как навигатор ДАП', async ({ page }) => {
+test('мини-навигатор ДП следует теме оформления — как навигатор ДАП', async ({ page }) => {
   // До 0.03.01g навигатор ДП не задавал фон и маску и оставался со светлым
   // дефолтом React Flow rgb(240, 240, 240) при тёмной теме — не совпадал
   // с навигатором ДАП. Теперь оба используют общую палитру из theme.ts.

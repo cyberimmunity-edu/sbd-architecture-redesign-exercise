@@ -33,7 +33,7 @@ async function dropCard(page: import('@playwright/test').Page, cardId: string, b
   await card.dispatchEvent('dragend', { dataTransfer });
 }
 
-test('v0.01.04: заголовок страницы показывает актуальную версию', async ({ page }) => {
+test('заголовок страницы показывает актуальную версию', async ({ page }) => {
   // Версия проверяется по единому источнику APP_VERSION (см. src/engine/types.ts):
   // регэксп строится из константы — при выпуске новой версии тест править не нужно.
   await expect(page).toHaveTitle(new RegExp(`Моделирование СКИБ — v${escapeRegExp(APP_VERSION)}`));
@@ -41,7 +41,7 @@ test('v0.01.04: заголовок страницы показывает акт�
   await expect(page.locator('.react-flow')).toBeVisible();
 });
 
-test('v0.01.04: стрелки отображаются как пути с обходом доменов', async ({ page }) => {
+test('стрелки отображаются как пути с обходом доменов', async ({ page }) => {
   // Все девять стрелок примера отрисованы кастомным ребром с расчётной формой.
   const paths = page.locator('.react-flow__edge-path');
   await expect(paths).toHaveCount(9);
@@ -52,7 +52,7 @@ test('v0.01.04: стрелки отображаются как пути с об�
   await expect(page.getByTestId('summary-bar')).toContainText('C_системы: 4');
 });
 
-test('v0.01.04: наведение на строку ДВБ подсвечивает домен на диаграмме и в мини-навигаторе', async ({ page }) => {
+test('наведение на строку ДВБ подсвечивает домен на диаграмме и в мини-навигаторе', async ({ page }) => {
   await dropCard(page, 'fn-auth', 'blk-link');
   const row = page.getByTestId('dvb-row-blk-link');
   const node = page.locator('[data-block-id="blk-link"]');
@@ -74,7 +74,7 @@ test('v0.01.04: наведение на строку ДВБ подсвечива
   await expect(minimapHighlight).toHaveCount(0);
 });
 
-test('v0.01.04: клик по строке ДВБ фокусирует канву на домене и выбирает его', async ({ page }) => {
+test('клик по строке ДВБ фокусирует канву на домене и выбирает его', async ({ page }) => {
   await dropCard(page, 'fn-sanitize', 'blk-plan');
   const row = page.getByTestId('dvb-row-blk-plan');
 

@@ -83,7 +83,7 @@ test('режим рамки выделения: перетаскивание п�
   await expect(page.getByTestId('toggle-box-select')).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('правый клик при мультивыборе рамкой — меню приложения с пакетными командами, выделение сохраняется (v0.03.02a)', async ({
+test('правый клик при мультивыборе рамкой — меню приложения с пакетными командами, выделение сохраняется', async ({
   page,
 }) => {
   await page.getByTestId('toggle-box-select').click();
@@ -168,7 +168,7 @@ test('вырезание нескольких ДБ и вставка в ЛГ —
   expect(await groupOf(page, 'blk-link')).toBeUndefined();
 });
 
-test('вырезание ЛГ и вставка в другую ЛГ — вложенная ЛГ (v0.03.02a)', async ({ page }) => {
+test('вырезание ЛГ и вставка в другую ЛГ — вложенная ЛГ', async ({ page }) => {
   // ЛГ-2 из блока восприятия.
   await page.locator('.react-flow__node[data-id="blk-perc"]').click();
   await page.getByTestId('lg-menu').click();

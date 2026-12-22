@@ -36,7 +36,7 @@ async function placeCard(page: import('@playwright/test').Page, fnId: string, bl
   await card.dispatchEvent('dragend', { dataTransfer });
 }
 
-test('v0.01.09: цель без размещённых функций — карточка ЦБ без критичных доменов', async ({ page }) => {
+test('цель без размещённых функций — карточка ЦБ без критичных доменов', async ({ page }) => {
   const inspector = page.getByTestId('inspector-panel');
   // Пример загружается без размещений: g-cmd красная, fn-auth в пуле.
   await page.getByTestId('goal-card-g-cmd').click();
@@ -55,7 +55,7 @@ test('v0.01.09: цель без размещённых функций — кар
   await expect(plan).not.toHaveAttribute('style', /opacity: 0.4/);
 });
 
-test('v0.01.09: размещение обязательной функции — карточка ЦБ показывает критичный домен', async ({ page }) => {
+test('размещение обязательной функции — карточка ЦБ показывает критичный домен', async ({ page }) => {
   const inspector = page.getByTestId('inspector-panel');
   // fn-auth (обязательная для g-cmd) → «Модуль связи» (blk-link).
   await placeCard(page, 'fn-auth', 'blk-link');
@@ -77,7 +77,7 @@ test('v0.01.09: размещение обязательной функции —
   await expect(link).toHaveAttribute('data-flash', 'false', { timeout: 4000 });
 });
 
-test('v0.01.09: клик по домену в карточке ЦБ — фокус, выбор и гашение подсветки', async ({ page }) => {
+test('клик по домену в карточке ЦБ — фокус, выбор и гашение подсветки', async ({ page }) => {
   await placeCard(page, 'fn-auth', 'blk-link');
   await page.getByTestId('goal-card-g-cmd').click();
   await expect(page.locator('[data-block-id="blk-link"]')).toHaveAttribute('data-flash', 'true');
@@ -91,7 +91,7 @@ test('v0.01.09: клик по домену в карточке ЦБ — фоку
   await expect(page.locator('[data-block-id="blk-link"]')).toHaveAttribute('data-flash', 'false');
 });
 
-test('v0.01.09: клик по функции в карточке ЦБ открывает её карточку', async ({ page }) => {
+test('клик по функции в карточке ЦБ открывает её карточку', async ({ page }) => {
   const inspector = page.getByTestId('inspector-panel');
   await page.getByTestId('goal-card-g-cmd').click();
   await page.getByTestId('goal-fn-fn-auth').click();
@@ -100,7 +100,7 @@ test('v0.01.09: клик по функции в карточке ЦБ откры
   await expect(inspector).toContainText('Аутентификация команд диспетчера');
 });
 
-test('v0.01.10: клик по цели подгоняет масштаб — критичный домен виден целиком', async ({ page }) => {
+test('клик по цели подгоняет масштаб — критичный домен виден целиком', async ({ page }) => {
   // fn-auth (обязательная для g-cmd) → «Модуль связи» (blk-link).
   await placeCard(page, 'fn-auth', 'blk-link');
 
@@ -129,7 +129,7 @@ test('v0.01.10: клик по цели подгоняет масштаб — к�
   await expect(page.locator('[data-block-id="blk-link"]')).toHaveAttribute('data-flash', 'false');
 });
 
-test('v0.01.10: клик по функции в карточке ЦБ — фокус на домене размещения', async ({ page }) => {
+test('клик по функции в карточке ЦБ — фокус на домене размещения', async ({ page }) => {
   await placeCard(page, 'fn-auth', 'blk-link');
   await page.getByTestId('goal-card-g-cmd').click();
   // Ждём завершения вмещения — иначе «до» поймает промежуточный кадр анимации.
@@ -161,7 +161,7 @@ test('v0.01.10: клик по функции в карточке ЦБ — фок
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveAttribute('data-flash', 'false');
 });
 
-test('v0.01.10: клик по размещённой карточке в пуле — фокус на домене размещения', async ({ page }) => {
+test('клик по размещённой карточке в пуле — фокус на домене размещения', async ({ page }) => {
   await placeCard(page, 'fn-auth', 'blk-link');
 
   const viewport = page.locator('.react-flow__viewport');
