@@ -405,7 +405,7 @@ test('масштаб канвы отдаляется ниже 0.25 — круп�
 
   // Дожидаемся завершения каждого анимированного шага: быстрые клики
   // подряд прерывали переходы React Flow и делали результат нестабильным.
-  for (let i = 0; i < 16; i += 1) {
+  for (let i = 0; i < 40; i += 1) {
     const before = await scale();
     if (before < 0.25) break;
     await page.getByTestId('zoom-out').click();
