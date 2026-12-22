@@ -5,7 +5,7 @@
 
 DOCKER ?= docker
 IMAGE  ?= skib-lab
-TAG    ?= 0.03.02g
+TAG    ?= 0.03.02h
 PORT   ?= 8080
 BASE_PATH ?= /
 # Базовый образ этапа сборки Dockerfile (запасной вариант — node:22-slim).
@@ -14,7 +14,7 @@ NODE_IMAGE ?= node:22-alpine
 SKIB_ZIP ?= skib-lab-$(TAG)-src.zip
 
 .PHONY: help install dev build preview lint test-unit test-unit-coverage \
-        test-e2e test-perf test-cli test check check-makefile cli zip docker-build docker-run docker-start docker-stop \
+        test-e2e test-perf test-cli test check check-makefile check-sdd cli zip docker-build docker-run docker-start docker-stop \
         docker-logs docker-shell clean distclean
 
 help: ## список целей (по умолчанию)
@@ -55,8 +55,9 @@ test-cli: ## интеграционные CLI-тесты «skib» без vitest 
 test: ## test-unit затем test-e2e
 	npm test
 
-check: ## проверка Makefile, затем lint, CLI-смоук, CLI-тесты, test и test-perf — полная проверка перед сдачей
+check: ## проверка Makefile, SDD-артефактов, затем lint, CLI-смоук, CLI-тесты, test и test-perf — полная проверка перед сдачей
 	$(MAKE) check-makefile
+	$(MAKE) check-sdd
 	$(MAKE) lint
 	$(MAKE) cli
 	$(MAKE) test-cli
@@ -64,8 +65,11 @@ check: ## проверка Makefile, затем lint, CLI-смоук, CLI-тес
 	$(MAKE) test-perf
 
 check-makefile: ## синтаксическая проверка Makefile — сухой прогон всех целей (правило проекта)
-	$(MAKE) --no-print-directory -n help install dev build preview lint test-unit test-unit-coverage test-e2e test-cli test cli zip docker-build docker-run docker-start docker-stop docker-logs docker-shell clean distclean > /dev/null
+	$(MAKE) --no-print-directory -n help install dev build preview lint test-unit test-unit-coverage test-e2e test-cli test check-sdd cli zip docker-build docker-run docker-start docker-stop docker-logs docker-shell clean distclean > /dev/null
 	@echo "Makefile: синтаксис и табуляция в порядке (сухой прогон целей прошёл)."
+
+check-sdd: ## SDD-артефакты: конституция, SSOT-реестр, навыки, шаблоны, заявки, спецификации, ссылки (offline, детерминированно)
+	node scripts/check_sdd.mjs
 
 cli: ## смоук CLI «skib» — движок без браузера (Node ≥ 24, v0.03.01)
 	NODE_OPTIONS=--no-warnings node cli/skib.mjs version
@@ -77,7 +81,7 @@ cli: ## смоук CLI «skib» — движок без браузера (Node �
 zip: ## упаковать исходники, документацию и отчёты (docs/) в $(SKIB_ZIP)
 	@command -v zip >/dev/null 2>&1 || { echo "Утилита zip не найдена (пакет zip)."; exit 1; }
 	rm -f $(SKIB_ZIP)
-	zip -q -r $(SKIB_ZIP) src cli samples tests docs public nginx scripts .github \
+	zip -q -r $(SKIB_ZIP) src cli samples tests docs public nginx scripts .agents .specify .github \
                 .dockerignore .gitignore .nvmrc AGENTS.md CHANGELOG.md Caddyfile Dockerfile LICENSE \
                 Makefile README.md components.json docker-compose.yml eslint.config.mjs \
                 next.config.ts package.json package-lock.json playwright.config.ts \
