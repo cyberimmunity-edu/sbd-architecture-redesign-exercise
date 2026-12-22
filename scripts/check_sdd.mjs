@@ -194,15 +194,22 @@ function parseSpec(text, rel) {
   if (criteriaStart >= 0) {
     const nextHead = text.indexOf('\n## ', criteriaStart + 1);
     const body = text.slice(criteriaStart, nextHead < 0 ? text.length : nextHead);
-    info.acs = [...body.matchAll(/\bAC-(\d+)\b/g)].map((m) => `AC-${m[1]}`);
+    // Объявление AC — ID в начале пункта списка («- AC-1. …» / «* AC-1. …» /
+    // «1. AC-1. …»). Упоминания в тексте («по правилам AC-1/AC-2», «FAIL по
+    // AC-2») — ссылки, а не объявления: уникальность на них не проверяется,
+    // но для трассировки они не учитываются и не маскируют пропуск объявления.
+    info.acs = [...body.matchAll(/^\s{0,3}(?:[-*]|\d+\.)\s+AC-(\d+)\b/gm)].map((m) => `AC-${m[1]}`);
   }
   const ftStart = text.indexOf('## Функциональные требования');
   info.fts = [];
   if (ftStart >= 0) {
     const nextHead = text.indexOf('\n## ', ftStart + 1);
     const body = text.slice(ftStart, nextHead < 0 ? text.length : nextHead);
-    // \b не работает с кириллицей — границы задаются явно: слева не буква/цифра, справа не цифра/дефис
-    info.fts = [...body.matchAll(/(?<![\p{L}\p{N}])ФТ-(\d+)(?![\d-])/gu)].map((m) => `ФТ-${m[1]}`);
+    // Объявление ФТ — ID в начале пункта списка («- ФТ-1. …»). Упоминания в
+    // тексте пункта («расширение реестра E-/W- — по И-05», «согласно ФТ-3»)
+    // ссылками считаются и не участвуют в проверке уникальности объявлений.
+    // Границы для кириллицы заданы явно: слева не буква/цифра, справа не цифра/дефис.
+    info.fts = [...body.matchAll(/^\s{0,3}(?:[-*]|\d+\.)\s+ФТ-(\d+)(?![\d-])/gm)].map((m) => `ФТ-${m[1]}`);
   }
   const openStart = text.indexOf('## Открытые вопросы');
   info.openQuestions = 0;
@@ -448,9 +455,21 @@ if (argv.includes('--selftest')) {
           rmSync(join(root, line), { force: true, recursive: true });
         }
       }
-      const expected = readFileSync(join(caseDir, 'expect.txt'), 'utf8').trim();
+      // Позитивный кейс (expect-ok.txt): артефакты с допустимыми ссылками/формой
+      // обязаны проходить — фиксирует контракт «объявление ≠ ссылка» и защищает
+      // от ужесточения регэкспов до ложных срабатываний.
+      const expectOkPath = join(caseDir, 'expect-ok.txt');
       const run = spawnSync(process.execPath, [SELF, '--root', root], { encoding: 'utf8' });
       const out = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
+      if (existsSync(expectOkPath)) {
+        if (run.status === 0) console.log(`  ok: ${caseName} — корректные артефакты проходят (контракт ссылок)`);
+        else {
+          selfErrors += 1;
+          console.error(`  ошибка: ${caseName} — ложное срабатывание на допустимых ссылках (exit ${run.status}):\n${out}`);
+        }
+        continue;
+      }
+      const expected = readFileSync(join(caseDir, 'expect.txt'), 'utf8').trim();
       if (run.status !== 0 && out.includes(expected)) console.log(`  ok: ${caseName} — нарушение поймано`);
       else {
         selfErrors += 1;
