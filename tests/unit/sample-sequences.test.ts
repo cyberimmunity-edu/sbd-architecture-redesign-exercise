@@ -43,7 +43,7 @@ const demos = [
   { id: 'refinery-optimized', architecture: REFINERY_OPT_ARCH, security: REFINERY_OPT_SECURITY, sequences: REFINERY_OPT_SEQUENCES },
 ] as const;
 
-describe('Встроенные демо-примеры: регрессия ДАП ↔ ДП', () => {
+const sequenceDemos = demos.filter((demo) => 'sequences' in demo) as Array<\n  (typeof demos)[number] & { sequences: string }\n>;\n\ndescribe('Встроенные демо-примеры: регрессия ДАП ↔ ДП', () => {
   it.each(demos)('$id: ДАП и спецификация безопасности разбираются', (demo) => {
     const architecture = parseArchitectureYaml(demo.architecture);
     const security = parseSecurityYaml(demo.security);
@@ -53,14 +53,14 @@ describe('Встроенные демо-примеры: регрессия ДА�
     expect(architecture.model?.blocks.length, demo.id).toBeGreaterThan(0);
   });
 
-  it.each(demos.filter((demo) => 'sequences' in demo))(
+  it.each(sequenceDemos)(
     '$id: все ДП разбираются, ссылки существуют, стрелки соответствуют ДАП',
     (demo) => {
       const architecture = parseArchitectureYaml(demo.architecture);
       expect(architecture.errors, `${demo.id}: ДАП`).toEqual([]);
       expect(demo.sequences, `${demo.id}: YAML ДП должен быть задан`).toBeTruthy();
 
-      const parsed = parseSequencesYaml(demo.sequences!, architecture.model!.blocks);
+      const parsed = parseSequencesYaml(demo.sequences, architecture.model!.blocks);
       expect(parsed.errors, `${demo.id}: sequences.yaml`).toEqual([]);
       expect(parsed.model?.length, `${demo.id}: число загруженных ДП`).toBeGreaterThan(0);
 
