@@ -99,12 +99,49 @@ const SPEC_PLACEHOLDER_TEST = SPEC_DUP_AC
   .replace('- ФТ-1. AC уникальны в пределах спецификации.\n', '- ФТ-1. AC уникальны в пределах спецификации.\n')
   .replace('| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |', '| AC-1 | ФТ-1 | тесты будут добавлены | план |\n| AC-2 | ФТ-1 | tests/unit/demo.test.ts — T-U-02 | план |');
 
-/** Спецификация «в работе» без readiness.md/test-plan.md + 4 открытых вопроса. */
+/** Спецификация «в работе» без readiness.md/test-plan.md (открытые вопросы закрыты). */
 const SPEC_IN_PROGRESS = SPEC_DUP_AC
   .replace('> Каталог фичи: `.specify/specs/001-positive-demo/` · Статус: черновик\n', '> Каталог фичи: `.specify/specs/001-positive-demo/` · Статус: в работе\n')
   .replace('- AC-1. (дубль) Given повтор AC-1, when checker запускается, then ошибка уникальности.\n', '- AC-2. Given негативный случай, when checker запускается, then ошибка есть.\n')
   .replace('- ФТ-1. AC уникальны в пределах спецификации.\n', '- ФТ-1. AC уникальны в пределах спецификации.\n')
+  .replace('| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |', '| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |\n| AC-2 | ФТ-1 | tests/unit/demo.test.ts — T-U-02 | план |');
+
+/** Черновик с 4 открытыми вопросами (превышение лимита 3). */
+const SPEC_OPEN_QUESTIONS_OVER = SPEC_DUP_AC
+  .replace('- AC-1. (дубль) Given повтор AC-1, when checker запускается, then ошибка уникальности.\n', '- AC-2. Given негативный случай, when checker запускается, then ошибка есть.\n')
+  .replace('- ФТ-1. AC уникальны в пределах спецификации.\n', '- ФТ-1. AC уникальны в пределах спецификации.\n')
   .replace('## Открытые вопросы (не более трёх, далее — фаза уточнений)\n\n1. Нет.\n', '## Открытые вопросы (не более трёх, далее — фаза уточнений)\n\n1. Первый.\n2. Второй.\n3. Третий.\n4. Четвёртый — превышение лимита.\n')
+  .replace('| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |', '| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |\n| AC-2 | ФТ-1 | tests/unit/demo.test.ts — T-U-02 | план |');
+
+/** Трассировка ссылается на несуществующее ФТ-9. */
+const SPEC_TRACE_TO_MISSING_FT = SPEC_DUP_AC
+  .replace('- AC-1. (дубль) Given повтор AC-1, when checker запускается, then ошибка уникальности.\n', '- AC-2. Given негативный случай, when checker запускается, then ошибка есть.\n')
+  .replace('- ФТ-1. AC уникальны в пределах спецификации.\n', '- ФТ-1. AC уникальны в пределах спецификации.\n')
+  .replace('| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |', '| AC-1 | ФТ-1, ФТ-9 | tests/unit/demo.test.ts — T-U-01 | план |\n| AC-2 | ФТ-1 | tests/unit/demo.test.ts — T-U-02 | план |');
+
+/** Дублирующаяся строка трассировки для AC-1. */
+const SPEC_DUP_TRACE_ROW = SPEC_DUP_AC
+  .replace('- AC-1. (дубль) Given повтор AC-1, when checker запускается, then ошибка уникальности.\n', '- AC-2. Given негативный случай, when checker запускается, then ошибка есть.\n')
+  .replace('- ФТ-1. AC уникальны в пределах спецификации.\n', '- ФТ-1. AC уникальны в пределах спецификации.\n')
+  .replace('| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |', '| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |\n| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |\n| AC-2 | ФТ-1 | tests/unit/demo.test.ts — T-U-02 | план |');
+
+/** Readiness с пустой отметкой и отложенной проверкой (пробел = запрет перехода). */
+const READINESS_WITH_GAP = `# Готовность: демонстрационная фикстура
+
+| # | Область проверки | Вопрос | Отметка | Пробел/комментарий |
+|---|---|---|---|---|
+| 1 | Полнота спецификации | истории, AC, отказы, границы? | да | |
+| 2 | Отсутствие технологий | решения не просочились в AC? |  | не проверено, вернёмся позже |
+| 3 | Сверка с конституцией | нарушения К-01…К-09? | да | |
+
+Итог: готово к тестам.
+`;
+
+/** Статус «утверждена» без даты. */
+const SPEC_APPROVED_NO_DATE = SPEC_DUP_AC
+  .replace('> Каталог фичи: `.specify/specs/001-positive-demo/` · Статус: черновик\n', '> Каталог фичи: `.specify/specs/001-positive-demo/` · Статус: утверждена\n')
+  .replace('- AC-1. (дубль) Given повтор AC-1, when checker запускается, then ошибка уникальности.\n', '- AC-2. Given негативный случай, when checker запускается, then ошибка есть.\n')
+  .replace('- ФТ-1. AC уникальны в пределах спецификации.\n', '- ФТ-1. AC уникальны в пределах спецификации.\n')
   .replace('| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |', '| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |\n| AC-2 | ФТ-1 | tests/unit/demo.test.ts — T-U-02 | план |');
 
 /** Спецификация «закрыта» без записи об утверждении. */
@@ -154,7 +191,11 @@ const CASES = [
   { name: 'req-uncovered-by-ac', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_FT_UNCOVERED }, expect: 'не покрыто ни одним AC' },
   { name: 'placeholder-test', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_PLACEHOLDER_TEST }, expect: 'тест-заполнитель' },
   { name: 'in-progress-no-readiness', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_IN_PROGRESS }, expect: 'требует readiness.md' },
-  { name: 'open-questions-over-limit', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_IN_PROGRESS }, expect: 'лимит 3' },
+  { name: 'open-questions-over-limit', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_OPEN_QUESTIONS_OVER }, expect: 'лимит 3' },
+  { name: 'trace-to-missing-req', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_TRACE_TO_MISSING_FT }, expect: 'отсутствующий в разделе функциональных требований' },
+  { name: 'dup-trace-row', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_DUP_TRACE_ROW }, expect: 'дублирующаяся строка трассировки' },
+  { name: 'readiness-gap-not-blocked', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_IN_PROGRESS, '.specify/specs/001-positive-demo/readiness.md': READINESS_WITH_GAP, '.specify/specs/001-positive-demo/test-plan.md': '# Тест-план\n\n| AC | Слой | Файл | Кейс | Фикстуры | Статус |\n|---|---|---|---|---|---|\n| AC-1 | unit | tests/unit/demo.test.ts | T-U-01 | — | план |\n| AC-2 | unit | tests/unit/demo.test.ts | T-U-02 | — | план |\n' }, expect: 'пробел запрещает переход' },
+  { name: 'approved-without-date', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_APPROVED_NO_DATE }, expect: 'без даты утверждения' },
   { name: 'closed-no-approval', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_CLOSED_NO_APPROVAL, '.specify/specs/001-positive-demo/review.md': '# Заключение\n\n- принято — демонстрационная фикстура, прогоны приложены ниже.\n', '.specify/specs/001-positive-demo/evidence.md': '# Evidence\n\n- make check пройден 22.12.2026.\n', '.specify/specs/001-positive-demo/readiness.md': '# Готовность\n\n| # | Область | Вопрос | Отметка | Комментарий |\n|---|---|---|---|---|\n| 1 | Полнота | всё? | да | |\n\nИтог: готово к тестам.\n', '.specify/specs/001-positive-demo/test-plan.md': '# Тест-план\n\n| AC | Слой | Файл | Кейс | Фикстуры | Статус |\n|---|---|---|---|---|---|\n| AC-1 | unit | tests/unit/other.test.ts | T-U-01 | — | PASS |\n| AC-2 | unit | tests/unit/other.test.ts | T-U-02 | — | PASS |\n', 'tests/unit/other.test.ts': '// фикстура\n' }, expect: 'без записи об утверждении/приёмке' },
   { name: 'pass-status-missing-test-file', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_PASS_MISSING_FILE }, expect: 'требует существующий тест-файл' },
   { name: 'review-stage-no-artifacts', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_REVIEW_STAGE, '.specify/specs/001-positive-demo/readiness.md': '# Готовность\n\n| # | Область | Вопрос | Отметка | Комментарий |\n|---|---|---|---|---|\n| 1 | Полнота | всё? | да | |\n\nИтог: готово к тестам.\n', '.specify/specs/001-positive-demo/test-plan.md': '# Тест-план\n\n| AC | Слой | Файл | Кейс | Фикстуры | Статус |\n|---|---|---|---|---|---|\n| AC-1 | unit | tests/unit/other.test.ts | T-U-01 | — | PASS |\n| AC-2 | unit | tests/unit/other.test.ts | T-U-02 | — | PASS |\n', 'tests/unit/other.test.ts': '// фикстура\n' }, expect: 'требует review.md' },

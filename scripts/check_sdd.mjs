@@ -161,15 +161,30 @@ const SPEC_REQUIRED_SECTIONS = [
 const SPEC_LIFECYCLE = { 'черновик': 0, 'на уточнении': 0, 'утверждена': 1, 'в работе': 2, 'на проверке': 3, 'закрыта': 4 };
 const PLACEHOLDER_TEST_WORDS = ['тесты будут добавлены', 'тесты добавим', 'тест будет добавлен', 'тесты напишем'];
 
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function parseSpec(text, rel) {
   const info = { rel, text, problems: [] };
-  const statusMatch = text.match(/Статус:\s*\*{0,2}([^*\n·]+)/);
+  // Статус — только в шапке (блок «> …» перед первым разделом «## »)
+  const header = text.slice(0, text.indexOf('\n## ') < 0 ? text.length : text.indexOf('\n## '));
+  const statusMatch = header.match(/Статус:\s*\*{0,2}([^*\n·]+)/);
   info.statusRaw = statusMatch ? statusMatch[1].trim() : null;
   info.stage = null;
   if (info.statusRaw) {
     for (const [name, level] of Object.entries(SPEC_LIFECYCLE)) {
       if (info.statusRaw.startsWith(name)) { info.stage = name; info.stageLevel = level; break; }
     }
+    // Утверждение/закрытие — с датой и кем (шаблон: «утверждена <дата, кем>»)
+    if ((info.stage === 'утверждена' || info.stage === 'закрыта') && !/\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2}/.test(info.statusRaw)) {
+      info.problems.push(`${rel}: статус «${info.stage}» без даты утверждения — формат: «${info.stage} <дата, кем>»`);
+    }
+  }
+  // Дубликаты обязательных разделов — нарушение структуры
+  for (const heading of SPEC_REQUIRED_SECTIONS) {
+    const count = [...text.matchAll(new RegExp(`^${escapeRe(heading)}\\s*$`, 'gm'))].length;
+    if (count > 1) info.problems.push(`${rel}: раздел ${heading} встречается ${count} раза — объедините, дублирование недопустимо`);
   }
   for (const heading of SPEC_REQUIRED_SECTIONS) {
     if (!text.includes(heading)) info.problems.push(`${rel}: нет обязательного раздела ${heading}`);
@@ -186,16 +201,16 @@ function parseSpec(text, rel) {
   if (ftStart >= 0) {
     const nextHead = text.indexOf('\n## ', ftStart + 1);
     const body = text.slice(ftStart, nextHead < 0 ? text.length : nextHead);
-    // \b не работает с кириллицей — граница после цифры задаётся явно
-    info.fts = [...body.matchAll(/ФТ-(\d+)(?![\d-])/g)].map((m) => `ФТ-${m[1]}`);
+    // \b не работает с кириллицей — границы задаются явно: слева не буква/цифра, справа не цифра/дефис
+    info.fts = [...body.matchAll(/(?<![\p{L}\p{N}])ФТ-(\d+)(?![\d-])/gu)].map((m) => `ФТ-${m[1]}`);
   }
   const openStart = text.indexOf('## Открытые вопросы');
   info.openQuestions = 0;
   if (openStart >= 0) {
     const next = text.indexOf('## ', openStart + 3);
     const section = text.slice(openStart, next < 0 ? text.length : next);
-    // пункты «1. …»; маркер-«нет» не считается открытым вопросом
-    info.openQuestions = [...section.matchAll(/^\d+\.\s+(?!Нет\.$)/gm)].length;
+    // пункты «1. …» и маркированные «- …»; маркер-«нет» не считается открытым вопросом
+    info.openQuestions = [...section.matchAll(/^\s*(?:\d+\.|-)\s+(?!Нет\.$).+/gm)].length;
   }
   const traceStart = text.indexOf('## Трассировка');
   info.traceRows = [];
@@ -235,22 +250,40 @@ function validateSpec(info) {
   for (const ac of acSet) {
     if (!tracedACs.has(ac)) problems.push(`${rel}: ${ac} отсутствует в трассировке — добавьте строку | ${ac} | ФТ-N | тест | статус |`);
   }
+  const ftSet = new Set(info.fts);
+  const rowKeys = info.traceRows.map((r) => `${r.ac}|${r.req}|${r.test}|${r.status}`);
+  const dupRows = rowKeys.filter((k, i) => rowKeys.indexOf(k) !== i);
+  const seenACRows = new Set();
   for (const row of info.traceRows) {
     if (!acSet.has(row.ac)) problems.push(`${rel}: в трассировке ${row.ac}, отсутствующий в критериях приёмки`);
     if (!row.req) problems.push(`${rel}: ${row.ac} не связан с требованием — укажите ФТ-N или пометку НФТ`);
     else if (row.req !== 'НФТ' && !row.req.startsWith('ФТ-')) {
       problems.push(`${rel}: ${row.ac} связан с «${row.req}» — ожидается ФТ-N или НФТ`);
+    } else if (row.req.startsWith('ФТ-')) {
+      // Двусторонняя трассировка: ФТ в ячейке должен существовать в разделе требований
+      for (const token of row.req.split(/[,;\s]+/).filter((x) => x.startsWith('ФТ-'))) {
+        if (!ftSet.has(token)) problems.push(`${rel}: ${row.ac} ссылается на ${token}, отсутствующий в разделе функциональных требований`);
+      }
     }
+    // Дубль строки трассировки (два одинаковых AC+ФТ+тест) и повтор AC с разными тестами
+    // без указания «сквозной»/мульти-теста — считать дефектом повторной строки
+    if (dupRows.includes(`${row.ac}|${row.req}|${row.test}|${row.status}`)) {
+      problems.push(`${rel}: дублирующаяся строка трассировки для ${row.ac} — удалите повтор`);
+    }
+    if (seenACRows.has(row.ac) && row.ac.startsWith('AC-')) {
+      problems.push(`${rel}: ${row.ac} встречается в трассировке более одного раза — один AC, одна строка (мульти-тесты указываются в одной ячейке)`);
+    }
+    seenACRows.add(row.ac);
     if (!row.test) problems.push(`${rel}: у ${row.ac} не указан тест (файл) — «план» допустим, пустая ячейка нет`);
     else if (PLACEHOLDER_TEST_WORDS.some((w) => row.test.toLowerCase().includes(w))) {
       problems.push(`${rel}: у ${row.ac} тест-заполнитель «${row.test}» — текст не заменяет реализованный тест`);
-    } else if (/^(готов|PASS)/.test(row.status)) {
+    } else if (/^(готов|PASS|падает)/.test(row.status)) {
       const path = row.test.split(/[\s—]+/)[0];
       if (path && !existsSync(join(ROOT, path))) {
         problems.push(`${rel}: у ${row.ac} статус «${row.status}» требует существующий тест-файл — не найден: ${path}`);
       }
     }
-    if (!row.status) problems.push(`${rel}: у ${row.ac} не указан статус теста (план | готов | PASS <дата>)`);
+    if (!row.status) problems.push(`${rel}: у ${row.ac} не указан статус теста (план | падает (ожидаемо) | готов | PASS <дата>)`);
     if (stageLevel >= 3 && row.status.startsWith('план')) {
       problems.push(`${rel}: спецификация в стадии «${info.stage}», но тест ${row.ac} всё ещё «план» — реализуйте тест или верните стадию`);
     }
@@ -269,6 +302,17 @@ function validateSpec(info) {
       const readiness = read(join(dir, 'readiness.md'));
       const gaps = (readiness.match(/\|\s*нет\s*\|/gi) ?? []).length + (readiness.match(/не готово/g) ?? []).length;
       if (gaps > 0) problems.push(`${rel}: readiness.md содержит незакрытые проверки (${gaps}) — переход к тестам/реализации запрещён`);
+      // «Пробел = запрет перехода»: каждая строка таблицы проверок должна иметь
+      // отметку «да» или «нет» (пустая ячейка/«не проверено» — незакрытая проверка)
+      const tableRows = [...readiness.matchAll(/^\|\s*\d+\s*\|[^|]*\|[^|]*\|([^|]*)\|/gm)];
+      for (const m of tableRows) {
+        const mark = m[1].trim();
+        if (mark !== 'да' && mark !== 'да/н/п' && mark !== 'н/п') {
+          problems.push(`${rel}: readiness.md — проверка без отметки «да» («${mark || 'пусто'}») — пробел запрещает переход к тестам/реализации`);
+          break;
+        }
+      }
+      if (/не проверено|вернёмся позже|позже\./i.test(readiness)) problems.push(`${rel}: readiness.md содержит отложенные проверки — переход запрещён`);
       if (!/\|[^|]*\|[^|]*\|\s*(да|нет)\s*\|/.test(readiness)) problems.push(`${rel}: readiness.md без отметок проверок — таблица шаблона не заполнена`);
     }
     if (!existsSync(join(ROOT, dir, 'test-plan.md'))) {
@@ -287,12 +331,13 @@ function validateSpec(info) {
   }
   if (info.stage === 'закрыта') {
     // Заголовок раздела «Приёмка» из шаблона («Утверждена/принята: —») не считается:
-    // нужна заполненная запись — дата и кем утверждено, без прочерка.
-    const acceptance = text.slice(text.indexOf('## Приёмка'));
+    // нужна заполненная запись — дата и кем утверждено, без прочерка и без «устных» формулировок.
+    const acceptance = text.indexOf('## Приёмка') >= 0 ? text.slice(text.indexOf('## Приёмка')) : '';
     const dashOnly = /утвержд\S*\s*\/\s*принят\S*:\s*—/i.test(acceptance) || /утвержд\S*:\s*—/i.test(acceptance) || /принят\S*:\s*—/i.test(acceptance);
-    const filled = !dashOnly && /(утвержд|принят)/i.test(acceptance) && !/:?\s*—\s*·/.test(acceptance.replace(/Заключение review: — · Evidence: —/g, ''));
+    const hasDate = /\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2}/.test(acceptance);
+    const filled = !dashOnly && /(утвержд|принят)/i.test(acceptance) && hasDate && !/устно/i.test(acceptance);
     if (!filled) {
-      problems.push(`${rel}: закрытая спецификация без записи об утверждении/приёмке — добавьте дату и кем в раздел «Приёмка»`);
+      problems.push(`${rel}: закрытая спецификация без записи об утверждении/приёмке — добавьте дату и кем в раздел «Приёмка» (не «устно», не прочерк)`);
     }
   }
   if (stageLevel === 0 && info.traceRows.length > 0 && info.traceRows.every((r) => /^(готов|PASS)/.test(r.status))) {

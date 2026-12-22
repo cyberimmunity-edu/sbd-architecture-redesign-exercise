@@ -1,6 +1,6 @@
 # Спецификация: дубли AC (отрицательная фикстура)
 
-> Каталог фичи: `.specify/specs/001-positive-demo/` · Статус: в работе
+> Каталог фичи: `.specify/specs/001-positive-demo/` · Статус: черновик
 > Связанный Issue: https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/issues/99
 
 ## Проблема, цель, scope
