@@ -3,7 +3,7 @@
 **Initiative:** [Issue #13](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/issues/13)  
 **Agent goal:** [ai-dev-process-agent-goal.md](../architecture/ai-dev-process-agent-goal.md)  
 **Source analysis:** [ai-dev-process-improvements-hints.md](../ai-dev-process-improvements-hints.md)  
-**Status:** proposed sequencing; sprint dates/commitments require owner scheduling. No implementation status implied.
+**Status:** revalidated against main on 22.12.2026. CI-1 is delivered by merged PR #19 (`69aa341`); remaining items retain proposed status until verified individually. Sprint dates/commitments require owner scheduling.
 
 ## Sprint A — fast feedback and diagnosability (P0)
 
@@ -20,9 +20,11 @@
 
 ## Sprint B — CI baseline and test report usability (P0/P1)
 
+**CI-1 baseline completed:** PR #19 merged to `main`; remaining Sprint B items are still pending.
+
 **Goal:** independent, repeatable PR/push validation and actionable test artifacts.
 
-- CI-1: fail-fast PR/push workflow for fast gates, CLI/unit and E2E; perf nightly/conditional after owner decision.
+- [x] CI-1: PR/push workflow runs `make check` on pull requests and main; merged as [PR #19](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/pull/19), CI run `make check (Node 24)` succeeded before merge. Perf remains part of the full `make check` gate; nightly/conditional policy is not introduced.
 - Upload logs, junit/report artifacts on failures.
 - P-3/P-4/P-5: dev logging, Playwright reporters and artifact index.
 - CI-2: CI-run URL in evidence template.
