@@ -68,6 +68,63 @@ const SPEC_DUP_AC = `# Спецификация: дубли AC (отрицате
 - Утверждена/принята: — · Заключение review: — · Evidence: —
 `;
 
+/** Позитивная спека с перекрёстными ссылками AC в тексте критериев (не дубли). */
+const SPEC_WITH_REFS = `# Спецификация: перекрёстные ссылки AC (позитивная фикстура ссылок)
+
+> Каталог фичи: \`.specify/specs/001-positive-demo/\` · Статус: черновик
+> Связанный Issue: https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/issues/99
+
+## Проблема, цель, scope
+
+- Проблема: ссылки на существующие AC внутри текста критериев ошибочно считались дубликатами объявлений.
+- Цель: фикстура контракта «объявление ≠ ссылка».
+- Scope: тест / Non-goals: код.
+
+## Пользовательские истории
+
+1. Как автор спецификации, я хочу ссылаться на AC-1 и AC-2 внутри текста других критериев, чтобы не дублировать условия.
+
+## Критерии приёмки
+
+- AC-1. Given корректная спецификация, when checker запускается, then ошибок нет.
+- AC-2. Given сценарий содержит составную конструкцию, when проверка выполняется, then стрелки проверяются по правилам AC-1, а отказ взаимодействия трактуется как в AC-2.
+- AC-3. (негативный) Given шаг ссылается на отсутствующее взаимодействие, when обе стороны разрешены, then применяется FAIL по AC-2; поведение не меняется от упоминания AC-1.
+
+## Функциональные требования
+
+- ФТ-1. Ссылки на AC в тексте критериев не являются объявлениями; уникальность проверяется только для объявлений (согласно ФТ-1, повторное объявление — дефект).
+- ФТ-2. Каждое упоминание должно ссылаться на существующее объявление.
+
+## Нефункциональные требования
+
+- Офлайн (К-05).
+
+## Граничные случаи и отказы
+
+- Упоминание AC-3 внутри AC-1 допустимо.
+
+## Трассировка
+
+| AC | Требование (ФТ) | Тест (файл, имя) | Статус |
+|---|---|---|---|
+| AC-1 | ФТ-1 | tests/unit/demo.test.ts — T-U-01 | план |
+| AC-2 | ФТ-1, ФТ-2 | tests/unit/demo.test.ts — T-U-02 | план |
+| AC-3 | ФТ-2 | tests/unit/demo.test.ts — T-U-03 | план |
+
+## Открытые вопросы (не более трёх, далее — фаза уточнений)
+
+1. Нет.
+
+## Уточнения (вопрос, ответ, дата ответа)
+
+| Вопрос | Ответ | Дата |
+|---|---|---|
+
+## Приёмка (заполняется при закрытии)
+
+- Утверждена/принята: — · Заключение review: — · Evidence: —
+`;
+
 /** Спецификация с дублирующимся ФТ-1. */
 const SPEC_DUP_FT = SPEC_DUP_AC
   .replace('- AC-1. (дубль) Given повтор AC-1, when checker запускается, then ошибка уникальности.\n', '- AC-2. Given негативный случай, when checker запускается, then ошибка есть.\n')
@@ -202,19 +259,27 @@ const CASES = [
   { name: 'broken-md-link', overlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_BROKEN_LINK }, expect: 'битая ссылка' },
   { name: 'file-claims-conflict', overlay: { '.specify/state/file-claims.md': CLAIMS_CONFLICT }, expect: 'конфликт' },
   { name: 'missing-spec', delete: ['.specify/specs/001-positive-demo/spec.md'], expect: 'спецификация отсутствует' },
+  // Позитивный контракт «объявление ≠ ссылка»: перекрёстные ссылки AC-N/ФТ-N
+  // в тексте критериев и требований — НЕ дубликаты и НЕ должны ронять гейт.
+  // Selftest прогоняет эту спеку как обычную негативную директорию, но с
+  // ожиданием УСПЕХА (expect-ok.txt), чтобы контракт был зафиксирован рядом
+  // с негативными и не зависел от смены базовой позитивной фикстуры.
+  { name: 'ac-references-in-text-ok', positiveOverlay: { '.specify/specs/001-positive-demo/spec.md': SPEC_WITH_REFS }, expectOk: true },
 ];
 
 rmSync(NEG, { recursive: true, force: true });
 for (const c of CASES) {
   const dir = join(NEG, c.name);
   mkdirSync(join(dir, 'files'), { recursive: true });
-  for (const [rel, content] of Object.entries(c.overlay ?? {})) {
+  const overlay = c.overlay ?? c.positiveOverlay;
+  for (const [rel, content] of Object.entries(overlay ?? {})) {
     const p = join(dir, 'files', rel);
     mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, content);
   }
   if (c.delete) writeFileSync(join(dir, 'delete.txt'), `${c.delete.join('\n')}\n`);
-  writeFileSync(join(dir, 'expect.txt'), `${c.expect}\n`);
+  if (c.expectOk) writeFileSync(join(dir, 'expect-ok.txt'), 'ok\n');
+  else writeFileSync(join(dir, 'expect.txt'), `${c.expect}\n`);
 }
-console.log(`Создано ${CASES.length} отрицательных фикстур: ${CASES.map((c) => c.name).join(', ')}`);
+console.log(`Создано ${CASES.length} фикстур (негативные + позитивная ссылок): ${CASES.map((c) => c.name).join(', ')}`);
 void POS;
