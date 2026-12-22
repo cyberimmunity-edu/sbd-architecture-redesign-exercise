@@ -74,7 +74,7 @@ check: ## полный quality gate: quick-проверки, E2E и performance 
 	$(MAKE) test-perf
 
 check-makefile: ## синтаксическая проверка Makefile — сухой прогон всех целей (правило проекта)
-	$(MAKE) --no-print-directory -n help install dev build preview lint test-unit test-unit-target test-unit-coverage test-e2e test-cli test quick check-sdd cli zip docker-build docker-run docker-start docker-stop docker-logs docker-shell clean distclean > /dev/null
+	$(MAKE) --no-print-directory -n help install dev build preview lint test-unit test-unit-target test-unit-coverage test-e2e test-cli test check-sdd cli zip docker-build docker-run docker-start docker-stop docker-logs docker-shell clean distclean > /dev/null
 	@echo "Makefile: синтаксис и табуляция в порядке (сухой прогон целей прошёл)."
 
 check-sdd: ## SDD-артефакты: конституция, SSOT-реестр, навыки, шаблоны, заявки, спецификации, ссылки (offline, детерминированно)
