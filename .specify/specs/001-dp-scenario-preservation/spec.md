@@ -1,6 +1,6 @@
 # Спецификация: проверка сохранения сценариев ДП при редизайне ДАП (пилот SDD)
 
-> Каталог фичи: `.specify/specs/001-dp-scenario-preservation/` · Статус: **Ready** (спецификация утверждена владельцем; plan/readiness/test-plan/tasks подготовлены отдельно, implementation gate остаётся закрытым до их review)
+> Каталог фичи: `.specify/specs/001-dp-scenario-preservation/` · Статус: **утверждена 22.12.2026, владельцем по итогам решений PR #22/#23** (plan/readiness/test-plan/tasks подготовлены отдельно, implementation gate остаётся закрытым до их review)
 > Связанный Issue: https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/issues/5
 > Пилотная спецификация по стандарту SDD (Issue #11 §9). Функциональная реализация в рамках Issue #11 НЕ ведётся — только спецификация и тест-план.
 > Требования Issue #5 остаются источником фичи; этот документ формализует их по шаблону и не добавляет скрытых требований.
@@ -94,4 +94,4 @@
 
 ## Открытые вопросы
 
-Открытых продуктовых вопросов нет. Техническая семантика v1 формализована в PR #23; plan.md, readiness.md, test-plan.md и tasks.md подготовлены в отдельном PR для review. Спецификация Ready не означает разрешение implementation: implementation gate открывается после owner approval plan/test plan/readiness и независимой readiness-проверки.
+Открытых продуктовых вопросов нет. Техническая семантика v1 формализована в PR #23; plan.md, readiness.md, test-plan.md и tasks.md подготовлены в отдельном PR для review. Утверждение спецификации не означает разрешение implementation: implementation gate открывается после owner approval plan/test plan/readiness и независимой readiness-проверки.
