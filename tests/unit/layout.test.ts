@@ -16,10 +16,18 @@ import { resolve } from 'node:path';
 import {
   computeAutoLayout,
   compactAfterCollapse,
+  compactPerimeter,
+  perimeterDensity,
   resolveGroupOverlaps,
   ROW_GAP,
   type LayoutPosition,
 } from '../../src/engine/layout';
+import { parseArchitectureYaml } from '../../src/io/archYaml';
+import { DEMO_ARCHITECTURE_YAML as REFINERY_YAML } from '../../src/samples/refinery/content';
+import { DEMO_ARCHITECTURE_YAML as REFINERY_OPTIMIZED_YAML } from '../../src/samples/refinery-optimized/content';
+import { DEMO_ARCHITECTURE_YAML as ROBOT_YAML } from '../../src/samples/robot/content';
+import { DEMO_ARCHITECTURE_YAML as VESSEL_YAML } from '../../src/samples/vessel/content';
+import { DEMO_ARCHITECTURE_YAML as VESSEL_OPTIMIZED_YAML } from '../../src/samples/vessel-optimized/content';
 import { NODE_ESTIMATED_HEIGHT, NODE_ESTIMATED_WIDTH } from '../../src/engine/trust';
 import {
   computeGroupGeometry,
@@ -981,5 +989,319 @@ describe('Уплотнение периметра при свёртывании 
       groups: [{ id: 'lg-1', name: 'ЛГ', color: '#607D8B' }],
     };
     expect(compactAfterCollapse(arch2, null)).toBeNull();
+  });
+});
+
+/* -------------------------------------------------------------------- */
+/* Компактность периметра (v0.03.02i, спецификация 011)                   */
+/* -------------------------------------------------------------------- */
+
+describe('Обобщённое уплотнение периметра (v0.03.02i)', () => {
+  /** Прямоугольник ДБ по позиции (оценочные габариты 300×170). */
+  const rectAt = (positions: Map<string, LayoutPosition>, id: string, height = 170): LgRect => {
+    const p = positions.get(id)!;
+    return { x: p.x, y: p.y, width: NODE_ESTIMATED_WIDTH, height };
+  };
+
+  it('T-U-01: уплотняет развёрнутую диаграмму без свёрнутых ЛГ (AC-1)', () => {
+    // Развёрнутая семья lg-1 (рамка над a), ниже — разреженные ДБ u1, u2;
+    // справа w1; внешняя система — препятствие слева.
+    const arch2: Architecture = {
+      blocks: [
+        { ...block('a'), groupId: 'lg-1', position: { x: 100, y: 80 } },
+        { ...block('u1'), position: { x: 100, y: 500 } },
+        { ...block('u2'), position: { x: 100, y: 920 } },
+        { ...block('w1'), position: { x: 600, y: 80 } },
+        { ...block('ext', true), position: { x: -400, y: 80 } },
+      ],
+      edges: [],
+      groups: [{ id: 'lg-1', name: 'Семья', color: '#607D8B' }],
+    };
+    const compacted = compactPerimeter(arch2, null)!;
+    // u1 подтянут под рамку семьи (низ 56+218=274 + LG_LAYOUT_GAP 24),
+    // u2 — под u1 (ROW_GAP); w1 — влево к зазору COLUMN_GAP.
+    expect(compacted.u1).toEqual({ x: 100, y: 298 });
+    expect(compacted.u2).toEqual({ x: 100, y: 532 });
+    expect(compacted.w1).toEqual({ x: 544, y: 80 });
+    // Юниты у якоря и препятствия (внешняя система, член семьи) не двигаются.
+    expect(compacted['a']).toBeUndefined();
+    expect(compacted['ext']).toBeUndefined();
+    // Каждый сдвиг — только вверх/влево.
+    for (const [id, position] of Object.entries(compacted)) {
+      const start = arch2.blocks.find((b) => b.id === id)!.position!;
+      expect(position.y).toBeLessThanOrEqual(start.y);
+      expect(position.x).toBeLessThanOrEqual(start.x);
+    }
+    // Чистота: повторный прогон на той же модели — идентичный результат.
+    expect(compactPerimeter(arch2, null)).toEqual(compacted);
+    // Неподвижная точка: применённый результат больше не стягивается (AC-4).
+    const settled: Architecture = {
+      ...arch2,
+      blocks: arch2.blocks.map((b) =>
+        compacted[b.id] ? { ...b, position: compacted[b.id] } : b,
+      ),
+    };
+    expect(compactPerimeter(settled, null)).toBeNull();
+    // Развёрнутые рамки ЛГ не накрывают чужие ДБ после уплотнения (AC-5).
+    const positions = new Map<string, LayoutPosition>();
+    for (const b of settled.blocks) positions.set(b.id, b.position!);
+    const visibility = computeGroupVisibility(settled);
+    const geometry = computeGroupGeometry(settled, null, visibility);
+    for (const [groupId, item] of geometry) {
+      if (item.collapsed) continue;
+      for (const b of settled.blocks) {
+        if (b.external) continue;
+        if (groupSubtree(settled.groups ?? [], groupId).includes(b.groupId ?? '')) continue;
+        const frame = item.rect;
+        const rect = rectAt(positions, b.id);
+        const separated =
+          frame.x + frame.width <= rect.x ||
+          rect.x + rect.width <= frame.x ||
+          frame.y + frame.height <= rect.y ||
+          rect.y + rect.height <= frame.y;
+        expect(separated).toBe(true);
+      }
+    }
+  });
+
+  it('T-U-02: плотный периметр — null, стягивать нечего (AC-2)', () => {
+    // Без ЛГ: колонка упакована с ROW_GAP, соседняя колонка — с COLUMN_GAP.
+    const arch2: Architecture = {
+      blocks: [
+        { ...block('u1'), position: { x: 100, y: 80 } },
+        { ...block('u2'), position: { x: 100, y: 80 + NODE_ESTIMATED_HEIGHT + ROW_GAP } },
+        {
+          ...block('w1'),
+          position: {
+            x: 100 + NODE_ESTIMATED_WIDTH + 120,
+            y: 80,
+          },
+        },
+      ],
+      edges: [],
+    };
+    expect(compactPerimeter(arch2, null)).toBeNull();
+    // Пустая архитектура и «только внешние системы» — безопасны.
+    expect(compactPerimeter({ blocks: [], edges: [] }, null)).toBeNull();
+    expect(
+      compactPerimeter({ blocks: [block('ext', true)], edges: [] }, null),
+    ).toBeNull();
+  });
+
+  it('T-U-03: усадка полос собирает вертикальные щели; внешние системы не перекрыты (AC-3)', () => {
+    // Архитектура с медианными щелями и внешней системой-приёмником.
+    const arch2: Architecture = {
+      blocks: [
+        block('u1'),
+        { ...block('u2'), position: { x: 100, y: 900 } },
+        { ...block('v1'), position: { x: 520, y: 80 } },
+        { ...block('v2'), position: { x: 520, y: 900 } },
+        { ...block('ext1', true), position: { x: 1000, y: 900 } },
+      ],
+      edges: [
+        { id: 'e1', from: 'u1', to: 'v1' },
+        { id: 'e2', from: 'u2', to: 'v2' },
+        { id: 'e3', from: 'u2', to: 'ext1' },
+      ],
+    };
+    const positions = computeAutoLayout(arch2);
+    expect(positions.size).toBeGreaterThan(0);
+    // Инвариант плотной упаковки: для подряд идущих ДБ одной колонки
+    // вертикальный зазор — ROW_GAP (ДБ-ДБ) или LG_LAYOUT_GAP (через рамку ЛГ);
+    // зазор ≥ BAND_GAP (120) допустим только на стыке полос.
+    const columns = new Map<number, Array<{ id: string; top: number; bottom: number }>>();
+    for (const b of arch2.blocks) {
+      if (b.external) continue;
+      const p = positions.get(b.id)!;
+      const list = columns.get(p.x) ?? [];
+      list.push({ id: b.id, top: p.y, bottom: p.y + NODE_ESTIMATED_HEIGHT });
+      columns.set(p.x, list);
+    }
+    for (const items of columns.values()) {
+      items.sort((a, b) => a.top - b.top);
+      for (let i = 1; i < items.length; i += 1) {
+        const gap = items[i].top - items[i - 1].bottom;
+        expect(gap === ROW_GAP || gap === 24 || gap >= 120).toBe(true);
+      }
+    }
+    // Внешняя система-приёмник — справа за рамкой периметра: не перекрывает
+    // ни один внутренний ДБ.
+    const ext = positions.get('ext1')!;
+    const extRect = { x: ext.x, y: ext.y, width: NODE_ESTIMATED_WIDTH, height: NODE_ESTIMATED_HEIGHT };
+    for (const b of arch2.blocks) {
+      if (b.external) continue;
+      const rect = rectAt(positions, b.id);
+      const separated =
+        extRect.x + extRect.width <= rect.x ||
+        rect.x + rect.width <= extRect.x ||
+        extRect.y + extRect.height <= rect.y ||
+        rect.y + rect.height <= extRect.y;
+      expect(separated).toBe(true);
+    }
+    // Детерминизм автораскладки (AC-4): повторный прогон — идентичные позиции.
+    const again = computeAutoLayout(arch2);
+    expect(JSON.stringify([...again.entries()].sort())).toEqual(
+      JSON.stringify([...positions.entries()].sort()),
+    );
+  });
+
+  it('T-U-04: диагональный карман закрывается; результат — неподвижная точка; детерминизм (AC-4)', () => {
+    // Две колонки: левая упакована плотно, правая разрежена по вертикали.
+    // Стягивание по Y собирает колонки, по X — колонки к якорю; повторные
+    // раунды Y/X доводят до неподвижной точки.
+    const arch2: Architecture = {
+      blocks: [
+        block('q1'),
+        { ...block('q2'), position: { x: 100, y: 900 } },
+        { ...block('r1'), position: { x: 640, y: 80 } },
+        { ...block('r2'), position: { x: 640, y: 500 } },
+        { ...block('r3'), position: { x: 640, y: 920 } },
+      ],
+      edges: [{ id: 'e1', from: 'q1', to: 'r2' }],
+    };
+    const compacted = compactPerimeter(arch2, null)!;
+    // Все сдвиги — только вверх/влево.
+    for (const [id, position] of Object.entries(compacted)) {
+      const start = arch2.blocks.find((b) => b.id === id)!.position!;
+      expect(position.y).toBeLessThanOrEqual(start.y);
+      expect(position.x).toBeLessThanOrEqual(start.x);
+    }
+    // Неподвижная точка: повторное уплотнение применённого результата — null.
+    const settled: Architecture = {
+      ...arch2,
+      blocks: arch2.blocks.map((b) =>
+        compacted[b.id] ? { ...b, position: compacted[b.id] } : b,
+      ),
+    };
+    expect(compactPerimeter(settled, null)).toBeNull();
+    // Детерминизм: повторный прогон — идентичный результат.
+    expect(compactPerimeter(arch2, null)).toEqual(compacted);
+  });
+
+  it('T-U-05: гарантии на трёх сценариях уплотнения (AC-5)', () => {
+    // Сценарий 1 — свёрнутая семья: скрытые члены следуют за семьёй,
+    // взаимные смещения сохранены (Ф-78).
+    const collapsed: Architecture = {
+      blocks: [
+        { ...block('f-a'), groupId: 'lg-1', position: { x: 100, y: 900 } },
+        { ...block('f-b'), groupId: 'lg-1', position: { x: 130, y: 1100 } },
+        { ...block('top'), position: { x: 100, y: 80 } },
+      ],
+      edges: [],
+      groups: [{ id: 'lg-1', name: 'Семья', color: '#607D8B', collapsed: true }],
+    };
+    const movedFamily = compactPerimeter(collapsed, null)!;
+    const dyA = 900 - movedFamily['f-a'].y;
+    const dyB = 1100 - movedFamily['f-b'].y;
+    expect(dyA).toBeGreaterThan(0);
+    expect(dyA).toBe(dyB);
+    expect(movedFamily['f-b'].y - movedFamily['f-a'].y).toBe(200);
+    expect(movedFamily['f-b'].x - movedFamily['f-a'].x).toBe(30);
+
+    // Сценарий 2 — автораскладка с семьями: рамки ЛГ не накрывают чужие ДБ,
+    // внешние системы не перекрываются.
+    const withFamilies: Architecture = {
+      blocks: [
+        { ...block('a1'), groupId: 'lg-1', position: undefined },
+        { ...block('a2'), groupId: 'lg-1', position: undefined },
+        { ...block('b1'), groupId: 'lg-2', position: undefined },
+        { ...block('c1'), position: undefined },
+        { ...block('ext2', true), position: undefined },
+      ],
+      edges: [
+        { id: 'e1', from: 'a1', to: 'b1' },
+        { id: 'e2', from: 'a2', to: 'c1' },
+        { id: 'e3', from: 'c1', to: 'ext2' },
+      ],
+      groups: [
+        { id: 'lg-1', name: 'Семья 1', color: '#607D8B' },
+        { id: 'lg-2', name: 'Семья 2', color: '#8E24AA' },
+      ],
+    };
+    const laidOut = computeAutoLayout(withFamilies);
+    expect(laidOut.size).toBe(5);
+    const visibility = computeGroupVisibility(withFamilies);
+    // Живые прямоугольники из фактической раскладки — геометрия рамок ЛГ
+    // строится по позициям канвы, а не по модельным значениям по умолчанию.
+    const liveRects = new Map<string, LgRect>();
+    for (const [id, p] of laidOut) {
+      liveRects.set(id, { x: p.x, y: p.y, width: NODE_ESTIMATED_WIDTH, height: NODE_ESTIMATED_HEIGHT });
+    }
+    const geometry = computeGroupGeometry(withFamilies, liveRects, visibility);
+    for (const [groupId, item] of geometry) {
+      if (item.collapsed) continue;
+      for (const b of withFamilies.blocks) {
+        if (b.external) continue;
+        if (groupSubtree(withFamilies.groups ?? [], groupId).includes(b.groupId ?? '')) continue;
+        const frame = item.rect;
+        const rect = rectAt(laidOut, b.id);
+        const separated =
+          frame.x + frame.width <= rect.x ||
+          rect.x + rect.width <= frame.x ||
+          frame.y + frame.height <= rect.y ||
+          rect.y + rect.height <= frame.y;
+        expect(separated).toBe(true);
+      }
+    }
+    const ext = laidOut.get('ext2')!;
+    const extRect = { x: ext.x, y: ext.y, width: NODE_ESTIMATED_WIDTH, height: NODE_ESTIMATED_HEIGHT };
+    for (const b of withFamilies.blocks) {
+      if (b.external) continue;
+      const rect = rectAt(laidOut, b.id);
+      const separated =
+        extRect.x + extRect.width <= rect.x ||
+        rect.x + rect.width <= extRect.x ||
+        extRect.y + extRect.height <= rect.y ||
+        rect.y + rect.height <= extRect.y;
+      expect(separated).toBe(true);
+    }
+
+    // Сценарий 3 — зазоры не увеличиваются и наложений нет при свёртывании
+    // с уплотнением (контракт v0.03.02a через обобщённую функцию).
+    const base: Architecture = {
+      blocks: [
+        { ...block('m1'), groupId: 'lg-1', position: { x: 100, y: 80 } },
+        { ...block('m2'), groupId: 'lg-1', position: { x: 100, y: 280 } },
+        { ...block('u1'), position: { x: 100, y: 900 } },
+        { ...block('u2'), position: { x: 640, y: 900 } },
+        { ...block('u3'), position: { x: 640, y: 80 } },
+        { ...block('ext3', true), position: { x: -500, y: 80 } },
+      ],
+      edges: [],
+      groups: [{ id: 'lg-1', name: 'Семья', color: '#607D8B', collapsed: true }],
+    };
+    const compacted = compactPerimeter(base, null)!;
+    for (const [id, position] of Object.entries(compacted)) {
+      const start = base.blocks.find((b) => b.id === id)!.position!;
+      expect(position.y).toBeLessThanOrEqual(start.y);
+      expect(position.x).toBeLessThanOrEqual(start.x);
+    }
+  });
+
+  it('T-U-06: плотность сэмплов не ниже порогов; метрика детерминирована (AC-6)', () => {
+    // Пороги зафиксированы по факту реализации (22.12.2026) — плотность
+    // автораскладки на сэмплах не должна опускаться ниже при доработках.
+    // Пороги — фактически достигнутая плотность на 22.12.2026 (округление
+    // вниз до третьего знака): снижение плотности доработками запрещено.
+    const samples: Array<[string, string, number]> = [
+      ['refinery', REFINERY_YAML, 0.218],
+      ['refinery-optimized', REFINERY_OPTIMIZED_YAML, 0.219],
+      ['robot', ROBOT_YAML, 0.463],
+      ['vessel', VESSEL_YAML, 0.266],
+      ['vessel-optimized', VESSEL_OPTIMIZED_YAML, 0.219],
+    ];
+    for (const [name, yaml, threshold] of samples) {
+      const arch = parseArchitectureYaml(yaml).model!;
+      const positions = computeAutoLayout(arch);
+      const density = perimeterDensity(arch, positions);
+      expect(density, `плотность ${name}`).toBeGreaterThan(0);
+      expect(density, `плотность ${name}`).toBeGreaterThanOrEqual(threshold);
+      // Детерминизм: двойной прогон — идентичные позиции и метрика.
+      const positions2 = computeAutoLayout(arch);
+      expect(perimeterDensity(arch, positions2)).toBe(density);
+      expect(JSON.stringify([...positions2.entries()].sort())).toEqual(
+        JSON.stringify([...positions.entries()].sort()),
+      );
+    }
   });
 });

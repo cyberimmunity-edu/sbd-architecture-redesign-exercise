@@ -1,0 +1,60 @@
+version: 1
+architecture:
+  blocks:
+    - id: blk-a1
+      name: Семья А, первый домен
+      cost: 2
+      group: lg-a
+      position:
+        x: 100
+        'y': 80
+    - id: blk-a2
+      name: Семья А, второй домен
+      cost: 2
+      group: lg-a
+      position:
+        x: 100
+        'y': 314
+    - id: blk-u1
+      name: Свободный домен далеко внизу
+      cost: 3
+      position:
+        x: 100
+        'y': 1500
+    - id: blk-w1
+      name: Свободный домен далеко справа
+      cost: 3
+      position:
+        x: 1400
+        'y': 80
+    - id: ext-1
+      name: Внешняя система (препятствие слева)
+      cost: 0
+      external: true
+      position:
+        x: -700
+        'y': 80
+  edges:
+    - id: e-a2-u1
+      from: blk-a2
+      to: blk-u1
+      label: поток данных
+  groups:
+    - id: lg-a
+      name: Семья А
+      color: '#607D8B'
+security:
+  goals:
+    - id: g-keep
+      name: Сохранение потока данных
+      description: Поток данных между доменами семьи А и свободным доменом сохраняется
+      unconditional: true
+  functions:
+    - id: fn-flow
+      name: Передача потока данных
+      cost: 1
+      goals:
+        - g-keep
+assignments:
+  - function: fn-flow
+    block: blk-a2

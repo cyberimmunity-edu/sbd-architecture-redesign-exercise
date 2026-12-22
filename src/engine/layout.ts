@@ -62,6 +62,20 @@
  *    (setGroupCollapsed, setAllGroupsCollapsed) — одна операция истории
  *    со свёртыванием; Ctrl+Z возвращает прежний вид.
  *
+ * 9. Компактность периметра (v0.03.02i, спецификация 011):
+ *    а) усадка полос (shrinkBands) — заключительная стадия автораскладки
+ *    после разрешения наложений: юниты (корневые семьи ЛГ целиком,
+ *    несгруппированные ДБ) стягиваются вверх к верху полосы, собирая щели
+ *    от сдвигов вниз и медианного разрежения; предыдущие полосы —
+ *    препятствия, порядок и зазоры сохраняются;
+ *    б) обобщённое уплотнение (compactPerimeter) — то же стягивание
+ *    вверх/влево на любой диаграмме, без требования свёрнутых ЛГ,
+ *    многопроходное (чередование Y/X до неподвижной точки, лимит
+ *    COMPACT_ROUNDS); compactAfterCollapse сохраняет контракт v0.03.02a
+ *    и делегирует обобщённой функции;
+ *    в) метрика плотности периметра (perimeterDensity) — порог регрессии
+ *    в тестах сэмплов.
+ *
  * Функция чистая: архитектура не изменяется, возвращается новый словарь
  * позиций. Ручная раскладка не теряется — применение раскладки оформлено
  * как операция с историей (applyAutoLayout в projectStore), Ctrl+Z возвращает
@@ -111,6 +125,10 @@ const READABLE_RATIO_MAX = 2.4;
 /** Допуск равенства площадей (v0.03.02a): площади в пределах 5% от минимума
  *  считаются равными — между ними выбирается пропорция ближе к целевой. */
 const AREA_TOLERANCE = 1.05;
+/** Лимит чередующихся раундов Y/X при уплотнении (v0.03.02i): диагональные
+ *  «карманы» закрываются повторными проходами; движение только вверх/влево
+ *  ограничено якорем, поэтому цикл сходится — лимит лишь страхует. */
+const COMPACT_ROUNDS = 4;
 
 /** Позиция узла канвы. */
 export interface LayoutPosition {
@@ -622,6 +640,9 @@ export function computeAutoLayout(
     }
   }
   const bandCount = Math.ceil(layers.length / bandSize);
+  // Полоса каждого слоя (v0.03.02i): для усадки полос — якорь и препятствия.
+  const bandIndexOfLayer = new Map<number, number>();
+  layers.forEach((layer, index) => bandIndexOfLayer.set(layer, Math.floor(index / bandSize)));
   // Смещения полос по поперечной оси, высоты и ширины полос.
   const bandOffset: number[] = [];
   const bandHeight: number[] = [];
@@ -666,6 +687,21 @@ export function computeAutoLayout(
   //     охватывает члены в нескольких колонках). Рамки разных ЛГ и чужие
   //     ДБ разводятся сдвигом поддерева вниз; полная вложенность разрешена.
   resolveGroupOverlaps(architecture, positions, sizeOf);
+
+  // 3г. Усадка полос (v0.03.02i): сдвиги вниз из 3в и медианное разрежение
+  //     оставляют в полосах вертикальные щели и «подвалы». Юниты каждой
+  //     полосы (корневые семьи ЛГ целиком и несгруппированные ДБ) стягиваются
+  //     вверх к верху полосы; юниты предыдущих полос и статичные якоря
+  //     (пустые ЛГ) — препятствия. Порядок доменов, зазоры (не увеличиваются)
+  //     и непересечение рамок сохраняются; внешние системы размещаются после.
+  shrinkBands(
+    architecture,
+    positions,
+    sizeOf,
+    (id) => bandIndexOfLayer.get(layerOf.get(id) ?? 0) ?? 0,
+    (band) => ORIGIN + (bandOffset[band] ?? 0),
+    bandCount,
+  );
 
   // 4. Внешние системы по сторонам рамки: источники стрелок — слева,
   //    приёмники — справа; при равенстве доверенная — слева.
@@ -976,6 +1012,147 @@ export function resolveGroupOverlaps(
 }
 
 /* -------------------------------------------------------------------- */
+/* Усадка полос при автоматической раскладке (v0.03.02i)                    */
+/* -------------------------------------------------------------------- */
+
+/** Юнит усадки полос: корневая семья ЛГ (рамка) или несгруппированный ДБ. */
+interface ShrinkUnit {
+  /** Стабильный ключ (детерминизм сортировки): «fam:<id>» или «blk:<id>». */
+  key: string;
+  /** Охват юнита: рамка развёрнутой семьи или прямоугольник ДБ. */
+  rect: LgRect;
+  /** Номер полосы; -1 — статичный якорь (пустая ЛГ), препятствие для всех. */
+  band: number;
+  /** Юнит сдвигается (у пустой семьи двигать нечего). */
+  movable: boolean;
+  /** id ДБ, чьи позиции сдвигаются вместе с юнитом (у семьи — всё поддерево). */
+  shiftIds: string[];
+}
+
+/**
+ * Усадка полос после слоёной раскладки (v0.03.02i, спецификация 011, Ц-3).
+ *
+ * Разрешение наложений рамок ЛГ (3в) сдвигает семьи только вниз, а медианное
+ * выравнивание оставляет вертикальные разрежения — в полосах остаются щели
+ * и «подвалы», периметр раздувается. Функция стягивает юниты каждой полосы
+ * вверх: корневые семьи ЛГ целиком (со всем поддеревом) и несгруппированные
+ * ДБ ставятся максимально близко к верху полосы (якорь) и уже размещённым
+ * юнитам с перекрытием по горизонтали. Юниты предыдущих полос и пустые ЛГ
+ * (статичные якоря) — препятствия; движение только вверх; зазоры — ROW_GAP
+ * между ДБ и LG_LAYOUT_GAP с участием рамок, зазоры не увеличиваются.
+ * Порядок доменов в колонках сохраняется: юниты не меняются местами по
+ * вертикали (ход вверх не переводит юнит через размещённый выше).
+ *
+ * Позиции изменяются на месте (positions — внутренний словарь
+ * computeAutoLayout). Вызывается до размещения внешних систем — они ставятся
+ * по границам уже усаженного содержимого.
+ */
+function shrinkBands(
+  architecture: Pick<Architecture, 'blocks' | 'groups'>,
+  positions: Map<string, LayoutPosition>,
+  sizeOf: (id: string) => LayoutSize,
+  bandOf: (id: string) => number,
+  bandTop: (band: number) => number,
+  bandCount: number,
+): void {
+  const groups = architecture.groups ?? [];
+  // Геометрия — для развёрнутого состояния всех ЛГ (раскладка считается
+  // развёрнутой; скрытых ДБ на этой стадии нет).
+  const expandedArch: Pick<Architecture, 'blocks' | 'groups'> =
+    groups.length > 0
+      ? { ...architecture, groups: groups.map((g) => ({ ...g, collapsed: false })) }
+      : architecture;
+  const visibility = computeGroupVisibility(expandedArch);
+  const liveRects = new Map<string, LgRect>();
+  for (const [id, position] of positions) {
+    const size = sizeOf(id);
+    liveRects.set(id, { x: position.x, y: position.y, width: size.width, height: size.height });
+  }
+  const geometry =
+    groups.length > 0 ? computeGroupGeometry(expandedArch, liveRects, visibility) : null;
+
+  const knownGroups = new Map(groups.map((g) => [g.id, g]));
+  const units: ShrinkUnit[] = [];
+  const unitOfBlock = new Map<string, ShrinkUnit>();
+  for (const group of groups) {
+    const isRoot = !group.parentId || !knownGroups.has(group.parentId);
+    if (!isRoot) continue;
+    const members = subtreeBlockIds(expandedArch, group.id).filter((id) => positions.has(id));
+    const rect = geometry?.get(group.id)?.rect;
+    if (!rect) continue;
+    const unit: ShrinkUnit = {
+      key: `fam:${group.id}`,
+      rect: { ...rect },
+      band: members.length > 0 ? bandOf(members[0]) : -1,
+      movable: members.length > 0,
+      shiftIds: members,
+    };
+    units.push(unit);
+    for (const id of members) unitOfBlock.set(id, unit);
+  }
+  for (const block of architecture.blocks) {
+    if (block.external) continue;
+    if (unitOfBlock.has(block.id)) continue;
+    if (!positions.has(block.id)) continue;
+    const rect = liveRects.get(block.id)!;
+    const unit: ShrinkUnit = {
+      key: `blk:${block.id}`,
+      rect: { ...rect },
+      band: bandOf(block.id),
+      movable: true,
+      shiftIds: [block.id],
+    };
+    units.push(unit);
+    unitOfBlock.set(block.id, unit);
+  }
+  if (units.length === 0) return;
+
+  const shiftUp = (unit: ShrinkUnit, dy: number): void => {
+    unit.rect = { ...unit.rect, y: unit.rect.y - dy };
+    for (const id of unit.shiftIds) {
+      const position = positions.get(id);
+      if (position) positions.set(id, { x: position.x, y: position.y - dy });
+      const live = liveRects.get(id);
+      if (live) liveRects.set(id, { ...live, y: live.y - dy });
+    }
+  };
+
+  for (let band = 0; band < bandCount; band += 1) {
+    const anchor = bandTop(band);
+    const inBand = units.filter((u) => u.band === band);
+    const above = units.filter((u) => u.band !== -1 && u.band < band);
+    const ordered = [...inBand].sort(
+      (a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x || a.key.localeCompare(b.key),
+    );
+    for (const unit of ordered) {
+      if (!unit.movable) continue;
+      let required = anchor;
+      const consider = (other: ShrinkUnit): void => {
+        // Перекрытие по горизонтали — соперничество по вертикали.
+        if (
+          !(
+            unit.rect.x < other.rect.x + other.rect.width &&
+            unit.rect.x + unit.rect.width > other.rect.x
+          )
+        ) {
+          return;
+        }
+        const frames = other.key.startsWith('fam:') || unit.key.startsWith('fam:');
+        const gap = frames ? LG_LAYOUT_GAP : ROW_GAP;
+        required = Math.max(required, other.rect.y + other.rect.height + gap);
+      };
+      for (const other of above) consider(other);
+      for (const other of ordered) {
+        if (other === unit) continue;
+        if (other.rect.y <= unit.rect.y) consider(other);
+      }
+      const target = Math.max(anchor, required);
+      if (target < unit.rect.y) shiftUp(unit, unit.rect.y - target);
+    }
+  }
+}
+
+/* -------------------------------------------------------------------- */
 /* Уплотнение периметра при свёртывании ЛГ (v0.03.02a)                    */
 /* -------------------------------------------------------------------- */
 
@@ -998,45 +1175,43 @@ interface CompactUnit {
 }
 
 /**
- * Уплотнение периметра после свёртывания ЛГ (v0.03.02a).
+ * Обобщённое уплотнение периметра (v0.03.02i).
  *
- * Свёртывание ЛГ скрывает её ДБ, но остальные домены остаются на местах —
- * в периметре остаются пустоты, площадь рамки целевой системы почти не
- * уменьшается (просьба: «минимизация площади периметра целевой системы
- * в том числе при схлопывании логических групп»). Функция стягивает
- * видимые юниты ВВЕРХ и ВЛЕВО, закрывая пустоты:
+ * Развитие compactAfterCollapse (v0.03.02a): работает на ЛЮБОЙ диаграмме —
+ * не требует свёрнутых ЛГ и скрытых ДБ, поэтому закрывает пустоты, созданные
+ * самой раскладкой или ручными операциями, а не только свёртыванием.
+ * Семантика юнитов и зазоров прежняя:
  *
- * 1. юнит — корневая ЛГ целиком (рамка развёрнутой семьи, свёрнутая
- *    плашка; скрытые члены следуют за юнитом — при развёртывании семья
- *    восстанавливается со своими взаимными смещениями, как при переносе
- *    ЛГ целиком, Ф-78) или несгруппированный ДБ; вложенные рамки входят
- *    в охват своего корня и отдельно не двигаются;
- * 2. стягивание по каждой оси отдельно (сначала вверх, затем влево):
- *    юниты в порядке возрастания координаты ставятся максимально близко
- *    к уже размещённым, с которыми пересекаются по перпендикулярной оси;
- *    зазор — ROW_GAP между ДБ и LG_LAYOUT_GAP с участием рамок по вертикали,
- *    COLUMN_GAP по горизонтали; существующие зазоры НЕ увеличиваются
- *    (юнит не двигается, если требуемая позиция дальше текущей);
- * 3. верхняя/левая граница исходного периметра — якорь: выше/левее
- *    исходного охвата внутренних ДБ юниты не поднимаются, площадь
- *    периметра только уменьшается;
+ * 1. юнит — корневая ЛГ целиком (рамка развёрнутой семьи, свёрнутая плашка;
+ *    скрытые члены следуют за юнитом — семья восстанавливается со своими
+ *    взаимными смещениями, как при переносе ЛГ целиком, Ф-78) или
+ *    несгруппированный видимый ДБ; вложенные рамки входят в охват своего
+ *    корня и отдельно не двигаются;
+ * 2. стягивание многопроходное (v0.03.02i): чередование осей Y и X до
+ *    неподвижной точки, лимит COMPACT_ROUNDS раундов — диагональные
+ *    «карманы», не закрываемые одним проходом Y→X, закрываются повторными;
+ *    по каждой оси юниты в порядке возрастания координаты ставятся максимально
+ *    близко к якорю и уже размещённым, с которыми пересекаются по
+ *    перпендикулярной оси; зазоры — ROW_GAP между ДБ, LG_LAYOUT_GAP с
+ *    участием рамок, COLUMN_GAP по горизонтали; существующие зазоры
+ *    НЕ увеличиваются (юнит не двигается, если требуемая позиция дальше
+ *    текущей); движение только вверх/влево;
+ * 3. верхняя/левая граница исходного периметра контента — якорь: выше/левее
+ *    исходного охвата внутренних ДБ юниты не поднимаются, площадь периметра
+ *    только уменьшается;
  * 4. внешние системы — статичные препятствия: стянутые юниты не
  *    накладываются на них; пустые ЛГ (двигать нечего) — статичные якоря.
  *
  * Чистая функция: архитектура не изменяется. Возвращает новые позиции
  * только для сдвинутых ДБ (id → позиция) или null, если сдвигать было
- * нечего. Вызывается из projectStore в той же операции истории, что и
- * свёртывание (setGroupCollapsed / setAllGroupsCollapsed).
+ * нечего. Вызывается из projectStore (команда «Уплотнить», свёртывание ЛГ).
  */
-export function compactAfterCollapse(
+export function compactPerimeter(
   architecture: Pick<Architecture, 'blocks' | 'edges' | 'groups'>,
   liveRects?: Map<string, LgRect> | null,
 ): Record<string, { x: number; y: number }> | null {
   const groups = architecture.groups ?? [];
-  if (groups.length === 0) return null;
   const visibility = computeGroupVisibility(architecture);
-  // Периметр может уменьшиться, только если свёртывание что-то скрыло.
-  if (visibility.hiddenBlocks.size === 0) return null;
 
   const rectOfBlock = (id: string): LgRect => {
     const live = liveRects?.get(id);
@@ -1048,10 +1223,12 @@ export function compactAfterCollapse(
   const knownGroups = new Map(groups.map((g) => [g.id, g]));
   // Юниты: корневые ЛГ (развёрнутые и свёрнутые — плашка тоже двигается,
   // иначе «свернуть все ЛГ» оставило бы плашки раскиданными по старой
-  // раскладке) и несгруппированные видимые ДБ.
+  // раскладке) и несгруппированные видимые ДБ. Скрытые семьи и скрытые
+  // ДБ отдельно не двигаются: скрытые члены следуют за своей корневой ЛГ.
   const units: CompactUnit[] = [];
   const unitOfBlock = new Map<string, CompactUnit>();
-  const geometry = computeGroupGeometry(architecture, liveRects ?? null, visibility);
+  const geometry =
+    groups.length > 0 ? computeGroupGeometry(architecture, liveRects ?? null, visibility) : null;
   for (const group of groups) {
     const isRoot = !group.parentId || !knownGroups.has(group.parentId);
     if (!isRoot) continue;
@@ -1059,7 +1236,7 @@ export function compactAfterCollapse(
       visibility.visibleExpanded.has(group.id) || visibility.visibleCollapsed.has(group.id);
     if (!visible) continue;
     const members = subtreeBlockIds(architecture, group.id);
-    const rect = geometry.get(group.id)?.rect;
+    const rect = geometry?.get(group.id)?.rect;
     if (!rect) continue;
     // Охват содержимого: у свёрнутой семьи — плашка, у развёрнутой — охват
     // членов без отступа рамки (рамка выступает за контент на LG_FRAME_PADDING
@@ -1164,7 +1341,6 @@ export function compactAfterCollapse(
     for (const unit of ordered) {
       if (!unit.movable) continue;
       const start = axisStart(unit.rect, axis);
-      const unitSize = axis === 'y' ? unit.rect.height : unit.rect.width;
       let required = anchor;
       for (const other of ordered) {
         if (other === unit) continue;
@@ -1191,9 +1367,84 @@ export function compactAfterCollapse(
     }
   };
 
-  compactAxis('y');
-  compactAxis('x');
+  // Многопроходное стягивание (v0.03.02i): Y и X чередуются до неподвижной
+  // точки (движения больше нет) или до лимита раундов. Движение только
+  // вверх/влево ограничено якорем — цикл сходится; лимит страхует.
+  for (let round = 0; round < COMPACT_ROUNDS; round += 1) {
+    const before = moved.size;
+    compactAxis('y');
+    compactAxis('x');
+    if (moved.size === before) break;
+  }
 
   if (moved.size === 0) return null;
   return Object.fromEntries(moved);
+}
+
+/**
+ * Уплотнение периметра после свёртывания ЛГ (v0.03.02a, контракт сохранён).
+ *
+ * Свёртывание ЛГ скрывает её ДБ, но остальные домены остаются на местах —
+ * в периметре остаются пустоты, площадь рамки целевой системы почти не
+ * уменьшается (просьба: «минимизация площади периметра целевой системы
+ * в том числе при схлопывании логических групп»). Функция стягивает
+ * видимые юниты ВВЕРХ и ВЛЕВО, закрывая пустоты (детали — compactPerimeter,
+ * v0.03.02i: многопроходное стягивание, обобщение на развёрнутые диаграммы).
+ * Возвращает null, если свёртывание ничего не скрыло (площадь не может
+ * уменьшиться) — вызов из projectStore при свёртывании ЛГ
+ * (setGroupCollapsed, setAllGroupsCollapsed) в одной операции истории.
+ */
+export function compactAfterCollapse(
+  architecture: Pick<Architecture, 'blocks' | 'edges' | 'groups'>,
+  liveRects?: Map<string, LgRect> | null,
+): Record<string, { x: number; y: number }> | null {
+  const groups = architecture.groups ?? [];
+  if (groups.length === 0) return null;
+  const visibility = computeGroupVisibility(architecture);
+  // Периметр может уменьшиться, только если свёртывание что-то скрыло.
+  if (visibility.hiddenBlocks.size === 0) return null;
+  return compactPerimeter(architecture, liveRects);
+}
+
+/* -------------------------------------------------------------------- */
+/* Метрика плотности периметра (v0.03.02i)                                 */
+/* -------------------------------------------------------------------- */
+
+/**
+ * Плотность периметра целевой системы (v0.03.02i, спецификация 011, Ц-4):
+ * сумма площадей видимых внутренних ДБ, делённая на площадь рамки периметра
+ * (охват видимых внутренних ДБ плюс FRAME_PADDING с каждой стороны).
+ * Рамки ЛГ в числителе не суммируются — они перекрываются с членами.
+ * Чистая функция, детерминирована; 0 для пустой архитектуры. Используется
+ * тестами сэмплов как порог регрессии компактности.
+ */
+export function perimeterDensity(
+  architecture: Pick<Architecture, 'blocks' | 'groups'>,
+  positions: Map<string, LayoutPosition>,
+  sizeOf?: (id: string) => LayoutSize,
+): number {
+  const size = (id: string): LayoutSize =>
+    sizeOf?.(id) ?? { width: NODE_ESTIMATED_WIDTH, height: NODE_ESTIMATED_HEIGHT };
+  const visibility = computeGroupVisibility(architecture);
+  let contentArea = 0;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const block of architecture.blocks) {
+    if (block.external) continue;
+    if (visibility.hiddenBlocks.has(block.id)) continue;
+    const position = positions.get(block.id);
+    if (!position) continue;
+    const { width, height } = size(block.id);
+    contentArea += width * height;
+    minX = Math.min(minX, position.x);
+    minY = Math.min(minY, position.y);
+    maxX = Math.max(maxX, position.x + width);
+    maxY = Math.max(maxY, position.y + height);
+  }
+  if (contentArea === 0) return 0;
+  const frameArea =
+    (maxX - minX + FRAME_PADDING * 2) * (maxY - minY + FRAME_PADDING * 2);
+  return contentArea / frameArea;
 }
