@@ -352,8 +352,12 @@ export function ToolApp() {
         return;
       }
       let sequences: SequenceDiagram[] = [];
+      let sequenceErrors: import('../engine/types').ImportMessage[] = [];
+      let sequenceWarnings: import('../engine/types').ImportMessage[] = [];
       if (demo.sequences) {
         const seq = parseSequencesYaml(demo.sequences, arch.model!.blocks);
+        sequenceErrors = seq.errors;
+        sequenceWarnings = seq.warnings;
         if (seq.errors.length === 0 && seq.model) {
           sequences = seq.model;
         }
@@ -374,9 +378,17 @@ export function ToolApp() {
         meta: { source: demoSource[kind] },
         sequences,
       });
-      setValidation({ errors: [], warnings: [...arch.warnings, ...security.warnings] });
+      // При загрузке примера заранее выбираем первую ДП: после переключения
+      // в режим ДП пользователь сразу видит её, а не пустую канву.
+      setActiveSequence(sequences[0]?.id ?? null);
+      // Ошибки разбора ДП нельзя молча терять: показываем их в общей панели.
+      setValidation({
+        errors: sequenceErrors,
+        warnings: [...arch.warnings, ...security.warnings, ...sequenceWarnings],
+        file: kind,
+      });
     },
-    [loadState, setValidation],
+    [loadState, setActiveSequence, setValidation],
   );
 
   const handleDemo = useCallback(
