@@ -47,10 +47,25 @@ make docker-run   # порт 8080, проверка: curl http://localhost:8080/
 через make, контрольные числа, семантика forceTrusted, чек-лист релиза) —
 [AGENTS.md](AGENTS.md).
 
+Процесс разработки — Specification-Driven Development (SDD, v0.03.02h, ADR-0001):
+конституция [`.specify/memory/constitution.md`](.specify/memory/constitution.md),
+SSOT-реестр источников [docs/architecture/ssot-registry.md](docs/architecture/ssot-registry.md),
+навыки и фазы агентов [`.agents/skills/skills.md`](.agents/skills/skills.md),
+шаблоны [`.agents/templates/`](.agents/templates/), спецификации фич
+[`.specify/specs/`](.specify/specs/). Проверка артефактов — `make check-sdd`
+(в составе `make check`); продуктовая спецификация —
+[docs/product-spec.md](docs/product-spec.md), глоссарий —
+[docs/glossary.md](docs/glossary.md), архитектура и инварианты —
+[docs/architecture/](docs/architecture/).
+
 План развития (приоритеты и триггеры серверных компонентов v2) — [docs/dev-roadmap.md](docs/dev-roadmap.md).
 
-Спецификация модели и форматов данных — источник истины: ТЗ «Конструктор СКИБ»
-v0.01.01 (разделы 3, 5–7). Краткая сводка: стоимость внутреннего домена
+Спецификация модели и форматов данных: продуктовая спецификация
+[docs/product-spec.md](docs/product-spec.md) и инварианты
+[docs/architecture/invariants.md](docs/architecture/invariants.md);
+исторический контекст — ТЗ «Конструктор СКИБ» v0.01.01 (разделы 3, 5–7,
+документ не нормативен при расхождении с текущими источниками — SSOT-реестр).
+Краткая сводка: стоимость внутреннего домена
 `C_домена = C_блока × S_eff × M × K`, где `S` — сумма стоимостей размещённых
 функций (без функций — `C_блока × K`), `M = (E_вх + E_исх)/2` при
 `E_вх + E_исх ≥ 2`, иначе `M = 1`, `K` — коэффициент доверия (НДБ 0.1, ДДБ 5,
@@ -179,8 +194,7 @@ state.yaml, v0.03.02d). Файлы продублированы в `samples/robo
   «Конструктор СКИБ» → «Моделирование СКИБ»
   (367 unit + 57 E2E; проверки запускаются через make —
   make check начинается с проверки Makefile), v0.02.03 — логические
-  группы (ЛГ) на ДАП по аналогии с Flying Logic (спецификация
-  `docs/spec_v0.02.03.md`): рамки вокруг ДБ с именем и цветом (палитра
+  группы (ЛГ) на ДАП по аналогии с Flying Logic: рамки вокруг ДБ с именем и цветом (палитра
   без красного/жёлтого/зелёного — они зарезервированы под доверие ДБ,
   по умолчанию серая), вложенность до трёх уровней, свёртывание (связи
   ведут к рамке ЛГ; в развёрнутой — проходят сквозь границу к ДБ),

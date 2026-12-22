@@ -32,6 +32,8 @@ jobs:
           cache: npm
       - name: Зависимости
         run: npm ci
+      - name: Регрессионные unit-тесты (включая все демо-ДП)
+        run: npm run test:unit
       - name: Сборка статического экспорта (BASE_PATH = /<репозиторий>)
         env:
           BASE_PATH: /${{ github.event.repository.name }}

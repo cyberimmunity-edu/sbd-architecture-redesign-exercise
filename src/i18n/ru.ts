@@ -19,6 +19,8 @@ export const ru = {
     demoRobot: '1. Автономный коммунальный робот',
     demoVessel: '2. Безэкипажное судно-доставщик',
     demoVesselOptimized: '3. Безэкипажное судно — оптимизированное',
+    demoRefinery: '4. АСУ ТП НПЗ — функциональная база',
+    demoRefineryOptimized: '5. АСУ ТП НПЗ — оптимизированная архитектура',
     addDomain: '+ Домен',
     addExternal: '+ Внешняя система',
     themeLight: 'Светлая тема',
