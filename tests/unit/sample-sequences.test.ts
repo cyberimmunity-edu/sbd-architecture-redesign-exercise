@@ -44,6 +44,7 @@ describe('Импорт всех встроенных демо-примеров',
     (demo) => {
       const architecture = parseArchitectureYaml(demo.architecture);
       expect(architecture.errors, `${demo.id}: ДАП`).toEqual([]);
+      expect(architecture.warnings.filter((warning) => warning.code === 'W-011'), `${demo.id}: цвет ЛГ должен быть из палитры`).toEqual([]);
       const model = architecture.model!;
       expect(model.groups?.length, `${demo.id}: логические группы`).toBeGreaterThan(0);
 
