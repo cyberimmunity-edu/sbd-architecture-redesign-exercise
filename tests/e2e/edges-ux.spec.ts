@@ -55,7 +55,7 @@ async function dragFromHandleToNode(
   await page.mouse.up();
 }
 
-test('v0.01.08: жест «от точки выхода к домену» даёт стрелку от начального домена', async ({ page }) => {
+test('жест «от точки выхода к домену» даёт стрелку от начального домена', async ({ page }) => {
   // Тянем от правой точки blk-perc к телу blk-drive (пару perc → drive
   // в примере ещё нет): источник — blk-perc.
   await dragFromHandleToNode(page, 'blk-perc', 'right', 'blk-drive');
@@ -65,7 +65,7 @@ test('v0.01.08: жест «от точки выхода к домену» даё
   );
 });
 
-test('v0.01.08: жест «назад» (слева направо по экрану) тоже сохраняет направление', async ({ page }) => {
+test('жест «назад» (слева направо по экрану) тоже сохраняет направление', async ({ page }) => {
   // Тянем от левой точки blk-link к телу blk-perc: источник — blk-link,
   // приёмник — blk-perc (стрелка «назад» относительно колонок).
   await dragFromHandleToNode(page, 'blk-link', 'left', 'blk-perc');
@@ -75,7 +75,7 @@ test('v0.01.08: жест «назад» (слева направо по экра
   );
 });
 
-test('v0.01.08: дроп мимо доменов не создаёт стрелку', async ({ page }) => {
+test('дроп мимо доменов не создаёт стрелку', async ({ page }) => {
   const handle = page
     .locator('.react-flow__node[data-id="blk-perc"]')
     .locator('.react-flow__handle.source.react-flow__handle-right');
@@ -87,7 +87,7 @@ test('v0.01.08: дроп мимо доменов не создаёт стрел�
   await expect(page.locator('.react-flow__edge')).toHaveCount(9);
 });
 
-test('v0.01.08: режим «Размеры» растягивает домены по стоимости и не меняет расчёты', async ({ page }) => {
+test('режим «Размеры» растягивает домены по стоимости и не меняет расчёты', async ({ page }) => {
   const sizeButton = page.getByTestId('toggle-size-mode');
   await expect(sizeButton).toContainText('Размеры: выкл');
   await expect(sizeButton).toHaveAttribute('aria-pressed', 'false');
