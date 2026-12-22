@@ -1278,6 +1278,117 @@ describe('Обобщённое уплотнение периметра (v0.03.02
     }
   });
 
+  it('стресс: уплотнение доводит до неподвижной точки на детерминированных конфигурациях (AC-4, review 011)', () => {
+    // Замечание независимого review: остановка по «числу новых id» обрывала
+    // стягивание раньше неподвижной точки (8 из 600 конфигураций). Регрессия:
+    // 40 детерминированных конфигураций (LCG-генератор без случайности) —
+    // применённый результат больше не стягивается (второй вызов — null).
+    const lcg = (seed: number): (() => number) => {
+      let state = seed >>> 0;
+      return () => {
+        state = (state * 1664525 + 1013904223) >>> 0;
+        return state / 4294967296;
+      };
+    };
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const rng = lcg(seed);
+      const blocks: Block[] = [];
+      const groups: DomainGroup[] = [
+        { id: 'lg-1', name: 'Семья 1', color: '#607D8B' },
+        { id: 'lg-2', name: 'Семья 2', color: '#8E24AA' },
+      ];
+      const count = 6 + Math.floor(rng() * 4);
+      for (let i = 0; i < count; i += 1) {
+        const id = `b${i}`;
+        const roll = rng();
+        blocks.push({
+          ...block(id),
+          position: { x: 100 + Math.floor(rng() * 4) * 420, y: 80 + Math.floor(rng() * 5) * 235 },
+          ...(roll < 0.4 ? { groupId: 'lg-1' } : roll < 0.6 ? { groupId: 'lg-2' } : {}),
+        });
+      }
+      if (rng() < 0.7) {
+        blocks.push({
+          ...block(`e${seed}`, true),
+          position: { x: -420, y: 80 + Math.floor(rng() * 4) * 235 },
+        });
+      }
+      const arch2: Architecture = {
+        blocks,
+        edges: [{ id: 'e-x', from: blocks[0].id, to: blocks[1].id }],
+        groups,
+      };
+      const compacted = compactPerimeter(arch2, null);
+      if (!compacted) continue;
+      const settled: Architecture = {
+        ...arch2,
+        blocks: arch2.blocks.map((b) =>
+          compacted[b.id] ? { ...b, position: compacted[b.id] } : b,
+        ),
+      };
+      // Неподвижная точка: повторное уплотнение применённого результата — null.
+      expect(compactPerimeter(settled, null), `конфигурация seed=${seed}`).toBeNull();
+    }
+  });
+
+  it('пустая ЛГ — статичное препятствие: рамка пустой ЛГ не накрывается (AC-5, review 011)', () => {
+    // Замечание независимого review: юниты с band = -1 (пустые ЛГ) были
+    // исключены из препятствий усадки — ДБ поднимались в рамку пустой ЛГ.
+    const arch2: Architecture = {
+      blocks: [
+        block('a'),
+        { ...block('b'), position: { x: 100, y: 900 } },
+        { ...block('w1'), position: { x: 640, y: 80 } },
+      ],
+      edges: [{ id: 'e1', from: 'a', to: 'b' }],
+      groups: [
+        // Пустая развёрнутая ЛГ в колонке ДБ — статичный якорь.
+        { id: 'lg-e', name: 'Пустая ЛГ', color: '#455A64', position: { x: 100, y: 640 } },
+      ],
+    };
+    const positions = computeAutoLayout(arch2);
+    const visibility = computeGroupVisibility(arch2);
+    const liveRects = new Map<string, LgRect>();
+    for (const b of arch2.blocks) {
+      const p = positions.get(b.id);
+      if (p) liveRects.set(b.id, { x: p.x, y: p.y, width: NODE_ESTIMATED_WIDTH, height: NODE_ESTIMATED_HEIGHT });
+    }
+    const geometry = computeGroupGeometry(arch2, liveRects, visibility);
+    const emptyFrame = geometry.get('lg-e')!.rect;
+    for (const b of arch2.blocks) {
+      if (b.external) continue;
+      const p = positions.get(b.id);
+      if (!p) continue;
+      const rect = { x: p.x, y: p.y, width: NODE_ESTIMATED_WIDTH, height: NODE_ESTIMATED_HEIGHT };
+      const separated =
+        emptyFrame.x + emptyFrame.width <= rect.x ||
+        rect.x + rect.width <= emptyFrame.x ||
+        emptyFrame.y + emptyFrame.height <= rect.y ||
+        rect.y + rect.height <= emptyFrame.y;
+      expect(separated, `ДБ ${b.id} в рамке пустой ЛГ`).toBe(true);
+    }
+    // И при уплотнении пустая ЛГ — препятствие: стянутые ДБ не входят в рамку.
+    const compacted = compactPerimeter(arch2, liveRects);
+    if (compacted) {
+      const shifted = new Map(liveRects);
+      for (const [id, p] of Object.entries(compacted)) {
+        shifted.set(id, { x: p.x, y: p.y, width: NODE_ESTIMATED_WIDTH, height: NODE_ESTIMATED_HEIGHT });
+      }
+      const geometry2 = computeGroupGeometry(arch2, shifted, visibility);
+      const frame2 = geometry2.get('lg-e')!.rect;
+      for (const b of arch2.blocks) {
+        if (b.external) continue;
+        const rect = shifted.get(b.id)!;
+        const separated =
+          frame2.x + frame2.width <= rect.x ||
+          rect.x + rect.width <= frame2.x ||
+          frame2.y + frame2.height <= rect.y ||
+          rect.y + rect.height <= frame2.y;
+        expect(separated, `ДБ ${b.id} в рамке пустой ЛГ после уплотнения`).toBe(true);
+      }
+    }
+  });
+
   it('T-U-06: плотность сэмплов не ниже порогов; метрика детерминирована (AC-6)', () => {
     // Пороги зафиксированы по факту реализации (22.12.2026) — плотность
     // автораскладки на сэмплах не должна опускаться ниже при доработках.

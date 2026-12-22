@@ -1117,10 +1117,14 @@ function shrinkBands(
     }
   };
 
+  // Статичные якоря — пустые ЛГ (band = -1, двигать нечего): препятствия
+  // для юнитов ВСЕХ полос, как в resolveGroupOverlaps — иначе усадка
+  // поднимает ДБ в рамку пустой ЛГ (review 011, дефект 2).
+  const anchors = units.filter((u) => u.band === -1);
   for (let band = 0; band < bandCount; band += 1) {
     const anchor = bandTop(band);
     const inBand = units.filter((u) => u.band === band);
-    const above = units.filter((u) => u.band !== -1 && u.band < band);
+    const above = units.filter((u) => u.band >= 0 && u.band < band);
     const ordered = [...inBand].sort(
       (a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x || a.key.localeCompare(b.key),
     );
@@ -1142,6 +1146,7 @@ function shrinkBands(
         required = Math.max(required, other.rect.y + other.rect.height + gap);
       };
       for (const other of above) consider(other);
+      for (const other of anchors) consider(other);
       for (const other of ordered) {
         if (other === unit) continue;
         if (other.rect.y <= unit.rect.y) consider(other);
@@ -1319,7 +1324,11 @@ export function compactPerimeter(
   const framesInvolved = (a: CompactUnit, b: CompactUnit): boolean =>
     a.key.startsWith('fam:') || b.key.startsWith('fam:') || b.key.startsWith('ext:');
 
-  const compactAxis = (axis: 'y' | 'x'): void => {
+  // Проход по оси возвращает true, если хотя бы один юнит сдвинулся:
+  // цикл раундов идёт до НЕПОДВИЖНОЙ ТОЧКИ (ни одного движения в раунде),
+  // а не до «отсутствия новых сдвинутых id» — иначе глубокие диагональные
+  // карманы обрываются до полного стягивания (review 011, дефект 1).
+  const compactAxis = (axis: 'y' | 'x'): boolean => {
     // Якорь — исходная верхняя/левая граница КОНТЕНТА внутренних юнитов
     // (охват членов без отступа рамки; внешние системы стоят за рамкой
     // и границу не задают): выше/левее исходного периметра юниты не
@@ -1328,7 +1337,8 @@ export function compactPerimeter(
     for (const unit of units) {
       anchor = Math.min(anchor, axisStart(unit.anchorRect, axis));
     }
-    if (!Number.isFinite(anchor)) return;
+    if (!Number.isFinite(anchor)) return false;
+    let changed = false;
     const all = [...units, ...obstacles];
     const otherAxis: 'y' | 'x' = axis === 'y' ? 'x' : 'y';
     const ordered = [...all].sort((a, b) => {
@@ -1363,18 +1373,20 @@ export function compactPerimeter(
       if (target < start) {
         const delta = start - target;
         shiftUnit(unit, axis === 'x' ? -delta : 0, axis === 'y' ? -delta : 0);
+        changed = true;
       }
     }
+    return changed;
   };
 
   // Многопроходное стягивание (v0.03.02i): Y и X чередуются до неподвижной
-  // точки (движения больше нет) или до лимита раундов. Движение только
-  // вверх/влево ограничено якорем — цикл сходится; лимит страхует.
+  // точки (в раунде не сдвинулся ни один юнит) или до лимита раундов.
+  // Движение только вверх/влево ограничено якорем — цикл сходится; лимит
+  // страхует от вырожденных конфигураций.
   for (let round = 0; round < COMPACT_ROUNDS; round += 1) {
-    const before = moved.size;
-    compactAxis('y');
-    compactAxis('x');
-    if (moved.size === before) break;
+    const movedY = compactAxis('y');
+    const movedX = compactAxis('x');
+    if (!movedY && !movedX) break;
   }
 
   if (moved.size === 0) return null;
