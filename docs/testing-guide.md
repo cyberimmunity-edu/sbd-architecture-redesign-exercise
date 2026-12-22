@@ -137,7 +137,17 @@
 
 ## 2. Запуск
 
+Быстрый локальный цикл разработки — `make quick`: он выполняет Makefile/SDD,
+lint, CLI smoke, CLI integration и все unit-тесты, но не запускает Playwright
+E2E и performance. Для итерационной работы агента используйте выборочные
+unit-тесты через `make test-unit-target TEST_ARGS="tests/unit/<file>.test.ts"`,
+затем `make quick` перед передачей изменений. Полный `make check` сохраняет
+все проверки и обязателен в GitHub CI на каждом PR; отсутствие локального
+запуска E2E/perf не означает, что они пройдены.
+
 ```bash
+make quick                # быстрый цикл агента: SDD, lint, CLI, unit
+make test-unit-target TEST_ARGS="tests/unit/sequence.test.ts"  # выборочный unit
 make test-unit            # unit-тесты
 make test-unit-coverage   # с отчётом coverage/
 make test-e2e             # Playwright (dev-сервер на PORT, по умолчанию 3000:
