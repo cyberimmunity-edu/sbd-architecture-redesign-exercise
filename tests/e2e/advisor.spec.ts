@@ -23,14 +23,14 @@ async function dropCard(page: import('@playwright/test').Page, cardId: string, b
   await card.dispatchEvent('dragend', { dataTransfer });
 }
 
-test('v0.01.08: «Проверить» на чистой модели — тост без ошибок', async ({ page }) => {
+test('«Проверить» на чистой модели — тост без ошибок', async ({ page }) => {
   await page.getByTestId('check-diagram').click();
   await expect(page.getByText('Проверка диаграммы: ошибок и предупреждений нет').first()).toBeVisible();
   // Панель валидации не открывается: сообщений нет.
   await expect(page.getByTestId('validation-panel')).toHaveCount(0);
 });
 
-test('v0.01.08: «Проверить» на примере без размещений — E-501 и W-006', async ({ page }) => {
+test('«Проверить» на примере без размещений — E-501 и W-006', async ({ page }) => {
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
   await expect(page.locator('.react-flow__node')).toHaveCount(9);
@@ -48,7 +48,7 @@ test('v0.01.08: «Проверить» на примере без размеще
   await expect(panel).toBeHidden();
 });
 
-test('v0.01.08: панель «Советы» показывает цели и экономию, применение вручную', async ({ page }) => {
+test('панель «Советы» показывает цели и экономию, применение вручную', async ({ page }) => {
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
   await expect(page.locator('.react-flow__node')).toHaveCount(9);
@@ -80,7 +80,7 @@ test('v0.01.08: панель «Советы» показывает цели и �
   await expect(page.locator('[data-block-id][data-highlighted="true"]').first()).toBeVisible();
 });
 
-test('v0.03.02b: «Проверить» показывает правила калибровки оценок (W-021, V1)', async ({ page }) => {
+test('«Проверить» показывает правила калибровки оценок (W-021, V1)', async ({ page }) => {
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
   await expect(page.locator('.react-flow__node')).toHaveCount(9);
