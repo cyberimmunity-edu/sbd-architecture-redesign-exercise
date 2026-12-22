@@ -19,23 +19,33 @@ docs/ai-integration.md (справочник ИИ-агента), docs/testing-gu
 - Временные генераторы отчётов не сохраняются в `scripts/` без нужды:
   одноразовые скрипты удаляются после получения md.
 
-## 2. Проверки — только через make
+## 2. Проверки — быстрый локальный цикл и полный CI-гейт
 
-- Полный гейт перед сдачей: `make check` = проверка Makefile (сухой прогон)
-  → lint (tsc + eslint) → смоук CLI (`make cli`) → интеграционные CLI-тесты
-  (`make test-cli`, `tests/cli/run.mjs`) → unit (vitest) + E2E (Playwright)
-  → perf-E2E против прод-сборки (`make test-perf`: `next build`, затем
+- **Во время итераций агента:** запускать `make quick` после логически
+  завершённого изменения. Цель выполняет проверку Makefile, SDD checker,
+  lint (tsc + eslint), CLI smoke, интеграционные CLI-тесты и все unit-тесты.
+  E2E и performance в этот цикл не входят.
+- **Прицельная проверка:** для быстрой обратной связи запускать затронутые
+  unit-тесты через `make test-unit-target TEST_ARGS="tests/unit/<file>.test.ts"`.
+  Не заменять целевые тесты полным набором без необходимости; перед передачей
+  PR всё равно требуется `make quick`.
+- **Полный quality gate:** `make check` = `make quick` → все E2E (Playwright)
+  → perf-E2E против production build (`make test-perf`: `next build`, затем
   serve out и Playwright с `playwright.perf.config.ts`; бюджеты большой
   модели — импорт ≤ 2 с, свёртывание/развёртывание/перемещение ЛГ ≤ 1 с,
-  экспорт ≤ 1 с). Perf-тест исключён из dev-прогона (`testIgnore`) —
-  бюджеты справедливы для прод-сборки, dev-сервер меряет свои накладные
-  расходы.
+  экспорт ≤ 1 с). Полный `make check` обязателен в GitHub CI на каждом PR
+  и push в `main`; зелёный CI — обязательное условие приёмки. Локально
+  полный прогон сохраняется доступным, но не нужен после каждой итерации.
+  Perf-тест выполняется против production build, а не dev-сервера.
+- **Тяжёлые проверки не отменяются и не ослабляются:** E2E и perf остаются
+  обязательными в CI; локальный пропуск этих этапов не является доказательством
+  их прохождения.
 - В чистой среде перед E2E: `npx playwright install chromium`.
 - Рецепты Makefile — только с табуляцией; при текстовых правках запускать
   `python3 scripts/fix_makefile_tabs.py` и `make check-makefile`.
-- Тест `tests/unit/makefile.test.ts` страхует состав `check` и .PHONY:
-  новые цели добавлять и в .PHONY, и в сухой прогон `check-makefile`.
-
+- Тест `tests/unit/makefile.test.ts` страхует состав `quick`, `check`,
+  выборочный запуск и `.PHONY`: новые цели добавлять и в `.PHONY`, и
+  в сухой прогон `check-makefile`.
 ## 3. Контрольные числа и совместимость
 
 - Контрольные числа примеров **не меняются**: robot — 486, vessel — 943,
