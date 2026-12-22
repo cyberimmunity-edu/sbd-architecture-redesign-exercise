@@ -28,7 +28,7 @@
 | Архитектура и границы слоёв | `docs/architecture/architecture-overview.md` | `AGENTS.md` §4 (краткие правила) | владелец проекта | review PR |
 | Инварианты и контракт ДАП↔ДП | `docs/architecture/invariants.md` | AGENTS.md §3 (контрольные числа), `stateSchema.test.ts` | владелец проекта | `make check` (тесты-страховки) |
 | Архитектурные решения | `docs/architecture/adr/` (ADR-процесс: `docs/architecture/adr-process.md`) | CHANGELOG.md (факт изменения) | владелец проекта | review PR |
-| Спецификации фич (AC, трассировка) | `.specify/specs/NNN-фича/spec.md` | GitHub Issue фичи (ссылка на spec) | владелец (утверждение) | `make check-sdd` (уникальность AC-ID, ≤3 открытых вопросов) |
+| Спецификации фич (AC, трассировка) | `.specify/specs/NNN-фича/spec.md` | GitHub Issue фичи (ссылка на spec), `docs/architecture/sdd-agent-remediation-plan.md` (таблица соответствия — только статусы/ссылки) | владелец (утверждение) | `make check-sdd` (жизненный цикл, уникальность AC-ID/ФТ, двусторонняя трассировка ФТ↔AC, связь AC→тест, readiness/review/evidence по стадиям, ≤3 открытых вопросов) |
 | Лимиты модели (числа) | `src/engine/types.ts` | `docs/state.schema.json`, `docs/user-guide.md`, `docs/ai-integration.md`, CLI-вывод | владелец проекта | `stateSchema.test.ts` (схема = константам) |
 | Контракты форматов файлов (`version: 1`) | парсеры `src/io/*` | `docs/state.schema.json`, гайды | владелец проекта | unit-тесты парсеров, round-trip `cli.test.ts` |
 | Контрольные числа примеров | `AGENTS.md` §3 | — (не дублировать) | владелец проекта | `make cli` (смоук 486/943), `fixtures.test.ts` |
@@ -50,6 +50,11 @@
 - `.specify/state/README.md` — правила координации и исключений
 - `.specify/state/file-claims.md` — журнал заявок на файлы
 - `.specify/specs/001-dp-scenario-preservation/spec.md` — пилотная спецификация Issue #5
+- `.specify/specs/006-methodology-integration/spec.md` — спецификация-обвязка эпика Issue #6
+- `.specify/specs/007-methodology-inventory/spec.md` — спецификация Issue #7 (инвентаризация методики)
+- `.specify/specs/008-methodology-catalog-resolver/spec.md` — спецификация Issue #8 (каталог и resolver)
+- `.specify/specs/009-analysis-methodology-ui/spec.md` — спецификация Issue #9 (раздел «Анализ и методика»)
+- `.specify/specs/010-methodology-docs-e2e/spec.md` — спецификация Issue #10 (документация и сквозные тесты)
 - `AGENTS.md` — точка входа агентов
 - `docs/product-spec.md` — продуктовая спецификация
 - `docs/glossary.md` — глоссарий
@@ -57,6 +62,7 @@
 - `docs/architecture/invariants.md` — инварианты и контракт ДАП↔ДП
 - `docs/architecture/adr-process.md` — ADR-процесс
 - `docs/architecture/adr/0001-sdd-adoption.md` — ADR-0001 внедрение SDD
+- `docs/architecture/sdd-agent-remediation-plan.md` — план доработок SDD и таблица соответствия #11/#5–#10
 - `docs/ai-integration.md` — справочник ИИ-агента
 - `docs/user-guide.md` — руководство пользователя
 - `docs/developer-guide.md` — руководство разработчика
@@ -67,11 +73,14 @@
 - `docs/sprints/2026-12-22-sdd-adoption-goal.md` — цель внедрения SDD
 - `docs/sdd/sdd_intro.pdf` — исходный материал по SDD
 - `.agents/skills/skills.md` — каталог навыков
+- `.agents/templates/README.md` — каталог шаблонов (назначение, обязательные поля, ответственный, критерий заполнения, workflow, исключения)
 - `.agents/templates/spec-template.md` — шаблон спецификации
 - `.agents/templates/clarify-template.md` — шаблон журнала уточнений
 - `.agents/templates/plan-template.md` — шаблон плана
 - `.agents/templates/readiness-template.md` — шаблон проверки готовности
+- `.agents/templates/test-plan-template.md` — шаблон тест-плана/матрицы тестов
 - `.agents/templates/tasks-template.md` — шаблон задач
+- `.agents/templates/implementation-template.md` — шаблон отчёта реализации
 - `.agents/templates/review-template.md` — шаблон заключения проверяющего
 - `.agents/templates/evidence-template.md` — шаблон evidence-отчёта
 - `.agents/templates/claim-file-template.md` — шаблон заявки на файл

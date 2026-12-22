@@ -13,9 +13,14 @@
 Specification-Driven Development. Точка входа — `AGENTS.md` §4.2; принципы —
 конституция `.specify/memory/constitution.md` (К-01…К-09); источники истины —
 реестр `docs/architecture/ssot-registry.md`; навыки и фазы — `.agents/skills/skills.md`;
-шаблоны — `.agents/templates/`; координация — заявки `.specify/state/file-claims.md`;
-спецификации фич — `.specify/specs/NNN-фича/spec.md`. Проверка артефактов —
-`make check-sdd` (в составе `make check`). Порядок фаз закрывает двери вперёд:
+шаблоны — `.agents/templates/` (назначение каждого и пошаговый workflow —
+`.agents/templates/README.md`); координация — заявки `.specify/state/file-claims.md`
+(правила — `.specify/state/README.md`); спецификации фич —
+`.specify/specs/NNN-фича/spec.md`. Проверка артефактов — `make check-sdd` (в составе
+`make check`): жизненный цикл спецификаций, уникальность ФТ/AC, двусторонняя
+трассировка ФТ↔AC, связь AC → тест, readiness/review/evidence по стадиям;
+самопроверка checker на негативных фикстурах —
+`node scripts/check_sdd.mjs --selftest`. Порядок фаз закрывает двери вперёд:
 без спецификации нет плана, без тестов нет реализации, без прогона нет приёмки.
 
 ---
