@@ -54,7 +54,7 @@ for (const [number, [directory, description, missing]] of Object.entries(entries
     '- **Текущая стадия SDD: Draft (черновик).** Спецификация ожидает утверждения владельцем; Issue остаётся открытой.',
     '- **Не хватает до завершения:** ' + missing,
     '- Матрица соответствия и ответственные: [remediation-план](' + PLAN + ').',
-  ].join('\\n');
+  ].join('\n');
   await github('/issues/' + number + '/comments', { method: 'POST', body: JSON.stringify({ body }) });
   console.log('Issue #' + number + ': комментарий опубликован.');
 }
