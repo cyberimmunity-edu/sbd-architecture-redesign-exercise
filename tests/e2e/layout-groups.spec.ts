@@ -298,7 +298,7 @@ test('автараскладка на файле пользователя (state
   }
 });
 
-test('свёртывание ЛГ уплотняет периметр: рамка сжимается вслед за содержимым (v0.03.02a)', async ({ page }) => {
+test('свёртывание ЛГ уплотняет периметр: рамка сжимается вслед за содержимым', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.clear());
   await page.reload();
@@ -346,7 +346,7 @@ test('свёртывание ЛГ уплотняет периметр: рамк�
   await expect(page.locator('.react-flow__node')).toHaveCount(REG_NODE_COUNT);
 });
 
-test('уплотнение при свёртывании отключаемо: флаг выкл (по умолчанию) — ручное размещение сохраняется (v0.03.02a)', async ({ page }) => {
+test('уплотнение при свёртывании отключаемо: флаг выкл (по умолчанию) — ручное размещение сохраняется', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.clear());
   await page.reload();
@@ -389,7 +389,7 @@ test('уплотнение при свёртывании отключаемо: �
   await expect(page.locator('.react-flow__node')).toHaveCount(REG_NODE_COUNT);
 });
 
-test('масштаб канвы отдаляется ниже 0.25 — крупная диаграмма вмещается на экран (v0.03.02a)', async ({ page }) => {
+test('масштаб канвы отдаляется ниже 0.25 — крупная диаграмма вмещается на экран', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.clear());
   await page.reload();
@@ -403,10 +403,13 @@ test('масштаб канвы отдаляется ниже 0.25 — круп�
       return el ? new DOMMatrix(getComputedStyle(el).transform).a : 1;
     });
 
-  // Раньше минимум был 0.25: серия «−» останавливалась на нём. Теперь
-  // минимум 0.08 — масштаб уходит ниже четверти.
+  // Дожидаемся завершения каждого анимированного шага: быстрые клики
+  // подряд прерывали переходы React Flow и делали результат нестабильным.
   for (let i = 0; i < 16; i += 1) {
+    const before = await scale();
+    if (before < 0.25) break;
     await page.getByTestId('zoom-out').click();
+    await expect.poll(scale).toBeLessThan(before);
   }
   await expect.poll(scale).toBeLessThan(0.25);
   expect(await scale()).toBeGreaterThanOrEqual(0.07);
