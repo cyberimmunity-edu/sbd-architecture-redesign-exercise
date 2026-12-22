@@ -37,6 +37,27 @@ describe('Импорт всех встроенных демо-примеров',
     expect(security.model?.functions.length, demo.id).toBeGreaterThan(0);
   });
 
+  it.each(demos.filter((demo) => demo.id === 'refinery' || demo.id === 'refinery-optimized'))(
+    '$id: все внутренние домены распределены по логическим группам',
+    (demo) => {
+      const architecture = parseArchitectureYaml(demo.architecture);
+      expect(architecture.errors, `${demo.id}: ДАП`).toEqual([]);
+      const model = architecture.model!;
+      expect(model.groups?.length, `${demo.id}: логические группы`).toBeGreaterThan(0);
+
+      const groupIds = new Set((model.groups ?? []).map((group) => group.id));
+      const internalBlocks = model.blocks.filter((block) => !block.external);
+      expect(internalBlocks.length, demo.id).toBeGreaterThan(0);
+      for (const block of internalBlocks) {
+        expect(block.groupId, `${demo.id}/${block.id}: домен должен входить в ЛГ`).toBeTruthy();
+        expect(groupIds.has(block.groupId!), `${demo.id}/${block.id}: ссылка на существующую ЛГ`).toBe(true);
+      }
+      for (const group of model.groups ?? []) {
+        expect(group.name.length, `${demo.id}/${group.id}: имя ЛГ`).toBeLessThanOrEqual(60);
+      }
+    },
+  );
+
   it.each(sequenceDemos)('$id: ДП проходят импорт и ограничения текстовых полей', (demo) => {
     const architecture = parseArchitectureYaml(demo.architecture);
     expect(architecture.errors, `${demo.id}: ДАП`).toEqual([]);
