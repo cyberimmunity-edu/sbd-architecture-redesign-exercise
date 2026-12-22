@@ -41,7 +41,7 @@ import { decompose } from '../engine/decompose';
 import type { DecomposeInput } from '../engine/decompose';
 import { goalDistribution } from '../engine/coverage';
 import { snapExternalsOutside } from '../engine/trust';
-import { compactAfterCollapse } from '../engine/layout';
+import { compactAfterCollapse, compactPerimeter } from '../engine/layout';
 import {
   blocksRectAnchor,
   canReparentGroup,
@@ -123,6 +123,12 @@ interface SkibStore {
   updatePositions: (positions: Record<string, { x: number; y: number }>) => void;
   /** Применение автоматической раскладки — операция с историей (v0.01.03). */
   applyAutoLayout: (positions: Record<string, { x: number; y: number }>) => void;
+  /** Команда «Уплотнить» (v0.03.02i, спецификация 011): стягивание видимых
+   *  юнитов (семьи ЛГ целиком, несгруппированные ДБ) вверх/влево на любой
+   *  диаграмме — не требует свёрнутых ЛГ. Одна операция истории: Ctrl+Z
+   *  возвращает прежний вид. Возвращает true, если позиции изменились;
+   *  плотный периметр — false без записи в историю (AC-2). */
+  compactPerimeterNow: (liveRects?: Map<string, LgRect> | null) => boolean;
   undo: () => void;
   redo: () => void;
   resetProject: () => void;
@@ -804,6 +810,27 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       project: { ...project, architecture: { ...project.architecture, blocks } },
     });
     scheduleSave(get().project);
+  },
+
+  /** Команда «Уплотнить» (v0.03.02i, спецификация 011): обобщённое
+   *  уплотнение compactPerimeter — стягивание видимых юнитов вверх/влево
+   *  с многопроходным чередованием осей; одна операция истории. Плотный
+   *  периметр (двигать нечего) — false без записи в историю: история
+   *  не растёт пустыми шагами (AC-2), Ctrl+Z не делает холостой ход. */
+  compactPerimeterNow: (liveRects = null) => {
+    const { project, past } = get();
+    const compacted = compactPerimeter(project.architecture, liveRects);
+    if (!compacted) return false;
+    const blocks = project.architecture.blocks.map((b) =>
+      compacted[b.id] ? { ...b, position: compacted[b.id] } : b,
+    );
+    set({
+      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
+      future: [],
+      project: { ...project, architecture: { ...project.architecture, blocks } },
+    });
+    scheduleSave(get().project);
+    return true;
   },
 
   /** Отмена операции (Ф-21, НФ-10). */
