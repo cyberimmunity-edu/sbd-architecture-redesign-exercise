@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.react-flow__node')).toHaveCount(9);
 });
 
-test('v0.02.02: пять тулбаров на месте; скрытие через меню ≡ и показ обратно', async ({ page }) => {
+test('пять тулбаров на месте; скрытие через меню ≡ и показ обратно', async ({ page }) => {
   for (const id of ['edit', 'mode', 'io', 'validate', 'settings']) {
     await expect(page.getByTestId(`toolbar-${id}`)).toBeVisible();
   }
@@ -41,7 +41,7 @@ test('v0.02.02: пять тулбаров на месте; скрытие чер
   await expect(page.getByTestId('undo')).toBeEnabled();
 });
 
-test('v0.02.02: правый клик по зоне тулбаров открывает меню скрытия', async ({ page }) => {
+test('правый клик по зоне тулбаров открывает меню скрытия', async ({ page }) => {
   await page.getByTestId('top-toolbar-zone').click({ button: 'right' });
   await page.getByRole('menuitemcheckbox', { name: 'Валидация' }).click();
   await expect(page.getByTestId('toolbar-validate')).toHaveCount(0);
@@ -52,7 +52,7 @@ test('v0.02.02: правый клик по зоне тулбаров откры�
   await expect(page.getByTestId('check-diagram')).toBeVisible();
 });
 
-test('v0.02.02: «Только значки» — подписи скрыты, название кнопки в подсказке', async ({ page }) => {
+test('«Только значки» — подписи скрыты, название кнопки в подсказке', async ({ page }) => {
   const button = page.getByTestId('add-domain');
   await expect(button).toContainText('+ Домен');
   await expect(button.locator('span')).toHaveCount(1);
@@ -67,7 +67,7 @@ test('v0.02.02: «Только значки» — подписи скрыты, �
   await expect(button).toContainText('+ Домен');
 });
 
-test('v0.02.02: автоскрытие тулбаров — сворачивание в полоску и разворачивание наведением', async ({ page }) => {
+test('автоскрытие тулбаров — сворачивание в полоску и разворачивание наведением', async ({ page }) => {
   const zone = page.getByTestId('top-toolbar-zone');
   await expect(zone).not.toHaveAttribute('data-collapsed', 'true');
   await page.getByTestId('toolbars-autohide').click();
@@ -94,7 +94,7 @@ test('v0.02.02: автоскрытие тулбаров — сворачиван
   await expect(page.getByTestId('toolbar-mode')).toBeVisible();
 });
 
-test('v0.02.02: автоскрытие боковых панелей — рейки, разворачивание наведением, закрепление', async ({ page }) => {
+test('автоскрытие боковых панелей — рейки, разворачивание наведением, закрепление', async ({ page }) => {
   // По умолчанию панели закреплены.
   await expect(page.getByTestId('goals-panel')).toBeVisible();
   await page.getByTestId('panels-autohide').click();
@@ -120,7 +120,7 @@ test('v0.02.02: автоскрытие боковых панелей — рей�
   await expect(page.getByTestId('panel-rail-right')).toHaveCount(0);
 });
 
-test('v0.02.02: перетаскивание тулбара меняет порядок и сохраняется между перезагрузками', async ({ page }) => {
+test('перетаскивание тулбара меняет порядок и сохраняется между перезагрузками', async ({ page }) => {
   const firstToolbar = page.locator('[data-testid^="toolbar-"]').first();
   await expect(firstToolbar).toHaveAttribute('data-testid', 'toolbar-edit');
   // Перетащить «Правку» на позицию правее — клавиатурное перетаскивание
