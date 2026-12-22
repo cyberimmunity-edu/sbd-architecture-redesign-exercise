@@ -46,6 +46,7 @@ docs/ai-integration.md (справочник ИИ-агента), docs/testing-gu
 - Тест `tests/unit/makefile.test.ts` страхует состав `quick`, `check`,
   выборочный запуск и `.PHONY`: новые цели добавлять и в `.PHONY`, и
   в сухой прогон `check-makefile`.
+
 ## 3. Контрольные числа и совместимость
 
 - Контрольные числа примеров **не меняются**: robot — 486, vessel — 943,
