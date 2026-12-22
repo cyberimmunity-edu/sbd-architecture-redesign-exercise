@@ -10,6 +10,7 @@ import { parseSequencesYaml, serializeSequencesYaml } from '@/io/sequencesYaml';
 import { validateSequencesRows } from '@/engine/sequence';
 import { SEQ_TEXT_LIMIT } from '@/engine/types';
 import { computeTrust } from '@/engine/trust';
+import { LG_COLORS } from '@/engine/types';
 import { DEMO_ARCHITECTURE_YAML as ROBOT_ARCH, DEMO_SECURITY_YAML as ROBOT_SECURITY } from '@/samples/robot/content';
 import { DEMO_ARCHITECTURE_YAML as VESSEL_ARCH, DEMO_SECURITY_YAML as VESSEL_SECURITY, DEMO_SEQUENCES_YAML as VESSEL_SEQUENCES } from '@/samples/vessel/content';
 import { DEMO_ARCHITECTURE_YAML as VESSEL_OPT_ARCH, DEMO_SECURITY_YAML as VESSEL_OPT_SECURITY, DEMO_SEQUENCES_YAML as VESSEL_OPT_SEQUENCES } from '@/samples/vessel-optimized/content';
@@ -53,8 +54,23 @@ describe('Импорт всех встроенных демо-примеров',
         expect(block.groupId, `${demo.id}/${block.id}: домен должен входить в ЛГ`).toBeTruthy();
         expect(groupIds.has(block.groupId!), `${demo.id}/${block.id}: ссылка на существующую ЛГ`).toBe(true);
       }
-      for (const group of model.groups ?? []) {
+      const groups = model.groups ?? [];
+      for (const group of groups) {
         expect(group.name.length, `${demo.id}/${group.id}: имя ЛГ`).toBeLessThanOrEqual(60);
+        expect(LG_COLORS as readonly string[]).toContain(group.color);
+        const subtreeIds = new Set<string>([group.id]);
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const child of groups) {
+            if (child.parentId && subtreeIds.has(child.parentId) && !subtreeIds.has(child.id)) {
+              subtreeIds.add(child.id);
+              changed = true;
+            }
+          }
+        }
+        const members = internalBlocks.filter((block) => block.groupId && subtreeIds.has(block.groupId));
+        expect(members.length, `${demo.id}/${group.id}: ЛГ должна объединять более одного домена безопасности`).toBeGreaterThan(1);
       }
     },
   );
@@ -128,6 +144,34 @@ describe('Импорт всех встроенных демо-примеров',
       expect(ids.has(edge.from), id + '/' + edge.id + ': источник потока').toBe(true);
       expect(ids.has(edge.to), id + '/' + edge.id + ': приёмник потока').toBe(true);
     }
+  });
+
+  it('refinery-optimized: Zero Trust не полагается на сетевое расположение и использует эшелоны защиты', () => {
+    const demo = demos.find((item) => item.id === 'refinery-optimized')!;
+    const architecture = parseArchitectureYaml(demo.architecture);
+    expect(architecture.errors).toEqual([]);
+    const model = architecture.model!;
+    const byId = new Map(model.blocks.map((block) => [block.id, block]));
+    // Ни один узел не становится доверенным только из-за принадлежности к OT-сегменту.
+    expect(model.blocks.filter((block) => !block.external && block.forceTrusted)).toEqual([]);
+    // Должны быть явно представлены независимые контрольные рубежи Zero Trust.
+    for (const id of ['blk-remote','blk-dmz','blk-command','blk-update','blk-backup','blk-audit']) {
+      expect(byId.has(id), `контрольный рубеж ${id}`).toBe(true);
+    }
+    const edgeLabels = model.edges.map((edge) => edge.label ?? '').join(' ').toLowerCase();
+    expect(edgeLabels).toContain('провер');
+    expect(edgeLabels).toContain('аудит');
+    expect(edgeLabels).toContain('команд');
+    const security = parseSecurityYaml(demo.security);
+    const trust = computeTrust({
+      architecture: model,
+      security: security.model!,
+      assignments: REFINERY_OPT_ASSIGNMENTS,
+      meta: {},
+      sequences: [],
+    });
+    const internal = [...trust.internal.values()];
+    expect(internal.filter((value) => value === 'ndb').length / internal.length).toBeGreaterThanOrEqual(0.6);
   });
 
   it('robot: отсутствие ДП — ожидаемая особенность примера', () => {
