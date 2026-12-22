@@ -176,7 +176,7 @@ describe('Импорт всех встроенных демо-примеров',
   });
 
   it.each(['refinery', 'refinery-optimized'])('%s: новые устройства участвуют в сценариях ДП', (id) => {
-    const demo = demos.find((item) => item.id === id)!;
+    const demo = sequenceDemos.find((item) => item.id === id)!;
     const architecture = parseArchitectureYaml(demo.architecture);
     const parsed = parseSequencesYaml(demo.sequences, architecture.model!.blocks);
     expect(parsed.errors, id).toEqual([]);
