@@ -13,7 +13,7 @@ export const MAX_EDGES = 500;
 
 /** Лимиты режима «Диаграммы последовательности» — Ф-58 (v0.02.01). */
 export const MAX_SEQUENCES = 20;
-export const MAX_LIFELINES = 24;
+export const MAX_LIFELINES = 50;
 export const MAX_SEQ_ARROWS = 100;
 export const MAX_SEQ_BLOCKS = 10;
 
@@ -285,4 +285,4 @@ export function emptyProject(): Project {
  *  Синхронизируется с package.json, TAG Makefile и ARG APP_VERSION Dockerfile
  *  (раздел 10 ТЗ v0.02.01); согласованность закреплена тестом
  *  tests/unit/version.test.ts — при выпуске версии меняется везде сразу. */
-export const APP_VERSION = '0.03.02f';
+export const APP_VERSION = '0.03.02h';

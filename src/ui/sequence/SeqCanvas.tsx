@@ -52,6 +52,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useSkibStore } from '../../store/projectStore';
 import { useViewStore } from '../../store/viewStore';
 import { computeSeqColors } from '../../engine/sequence';
+import { MAX_LIFELINES } from '../../engine/types';
 import { TRUST_COLORS } from '../status';
 import { CanvasControls } from '../CanvasControls';
 import { MIN_CANVAS_ZOOM } from '../canvasZoom';
@@ -1043,8 +1044,8 @@ function SeqCanvasInner() {
         toast({ title: ru.seq.duplicateLifeline });
         return;
       }
-      if (active.lifelines.length >= 24) {
-        toast({ title: ru.seq.limitLifelines(24), variant: 'destructive' });
+      if (active.lifelines.length >= MAX_LIFELINES) {
+        toast({ title: ru.seq.limitLifelines(MAX_LIFELINES), variant: 'destructive' });
         return;
       }
       // v0.02.02: вставка в ближайший зазор между линиями жизни,

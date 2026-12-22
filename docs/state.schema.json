@@ -159,7 +159,7 @@
           "name": { "type": "string", "minLength": 1, "maxLength": 60 },
           "lifelines": {
             "type": "array",
-            "maxItems": 24,
+            "maxItems": 50,
             "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
             "description": "Id блоков архитектуры (линии жизни), без повторов, порядок = слева направо."
           },

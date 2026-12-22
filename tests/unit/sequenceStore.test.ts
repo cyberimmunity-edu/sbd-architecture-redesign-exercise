@@ -54,16 +54,16 @@ describe('Хранилище ДП: создание, линии жизни, ст
     void second;
   });
 
-  it('Линии жизни: добавление, повтор блокируется, лимит 24 (П-12, Ф-58); удаление со стрелками', () => {
+  it('Линии жизни: добавление, повтор блокируется, лимит 50 (П-12, Ф-58); удаление со стрелками', () => {
     const seqId = useSkibStore.getState().createSequence()!;
     let blocks = useSkibStore.getState().project.architecture.blocks;
-    // ДАП сценария содержит 22 блока — полное множество помещается в лимит 24 (П-12).
+    // ДАП сценария содержит 22 блока — полное множество помещается в лимит 50 (П-12).
     for (const block of blocks) {
       expect(useSkibStore.getState().addLifeline(seqId, block.id)).not.toBeNull();
     }
     expect(useSkibStore.getState().addLifeline(seqId, blocks[0].id)).toBeNull(); // повтор
-    // Лимит линий жизни: ДАП с 26 доменами — 25-я линия жизни не добавляется.
-    const many = Array.from({ length: 26 }, (_, i) => ({
+    // Лимит линий жизни: ДАП с MAX_LIFELINES + 1 доменами — 51-я линия жизни не добавляется.
+    const many = Array.from({ length: MAX_LIFELINES + 1 }, (_, i) => ({
       id: `blk-m${i + 1}`,
       name: `Домен ${i + 1}`,
       cost: 1,
@@ -78,7 +78,7 @@ describe('Хранилище ДП: создание, линии жизни, ст
     for (let i = 0; i < MAX_LIFELINES; i++) {
       expect(useSkibStore.getState().addLifeline(seq2, blocks[i].id)).not.toBeNull();
     }
-    // 25-й домен не помещается — полное множество 26 не влезает в одну ДП (П-12).
+    // 51-й домен не помещается — полное множество 51 не влезает в одну ДП (П-12).
     expect(useSkibStore.getState().addLifeline(seq2, blocks[MAX_LIFELINES].id)).toBeNull();
     // Стрелка и её удаление вместе с линией жизни.
     useSkibStore.getState().addSeqArrow(seqId, blocks[0].id, blocks[1].id);
@@ -539,8 +539,8 @@ describe('Хранилище ДП v0.02.01b: имя создания, очист
     const second = useSkibStore.getState().addGoalDomains(seqId, 'g-1');
     expect(second.ok).toBe(true);
     expect(second.added).toBe(0);
-    // Лимит линий жизни: заполнить до 24 — добавление отклоняется.
-    const many = Array.from({ length: 24 }, (_, i) => ({
+    // Лимит линий жизни: заполнить до MAX_LIFELINES — добавление отклоняется.
+    const many = Array.from({ length: MAX_LIFELINES }, (_, i) => ({
       id: `blk-m${i + 1}`,
       name: `Домен ${i + 1}`,
       cost: 1,

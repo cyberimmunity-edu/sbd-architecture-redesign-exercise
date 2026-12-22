@@ -55,8 +55,9 @@ describe('Makefile (правило проекта: проверки запуск
       .filter((line) => line.startsWith('\t'))
       .map((line) => line.trim().replace('$(MAKE) ', '').trim())
       .filter(Boolean);
+    // v0.03.02h: после проверки Makefile идут детерминированные SDD-проверки (Issue #11);
     // v0.03.01j: замыкается тестом производительности против прод-сборки.
-    expect(steps).toEqual(['check-makefile', 'lint', 'cli', 'test-cli', 'test', 'test-perf']);
+    expect(steps).toEqual(['check-makefile', 'check-sdd', 'lint', 'cli', 'test-cli', 'test', 'test-perf']);
   });
 
   it('состав .PHONY соответствует объявленным целям', () => {

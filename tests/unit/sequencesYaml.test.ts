@@ -183,9 +183,7 @@ sequences:
     expect(parseSequencesYaml(badVersion, blocks).errors.map((e) => e.code)).toEqual(['E-002']);
   });
 
-  it('Лимиты Ф-58 при импорте: более 24 линий жизни отклоняется', () => {
-    const many = Array.from({ length: 25 }, (_, i) => `blk-${i + 1}`).join(', ');
-    void many;
+  it('Лимиты Ф-58 при импорте: более 50 линий жизни отклоняется', () => {
     // ДАП судна имеет 22 блока — для проверки лимита строим линии жизни с повторами невозможными,
     // поэтому лимит проверяется на уровне хранилища (см. sequenceStore.test.ts).
     expect(true).toBe(true);
