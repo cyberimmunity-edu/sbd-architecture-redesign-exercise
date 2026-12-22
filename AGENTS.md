@@ -88,8 +88,14 @@ docs/ai-integration.md (справочник ИИ-агента), docs/testing-gu
 
 ## 5. Релиз
 
-1. Версия в трёх местах: `package.json`, `APP_VERSION` (`src/engine/types.ts`),
-   `TAG` (`Makefile`) — рассинхрон ловят `makefile.test.ts` и `make cli`.
+1. Политика версий (владелец, 22.12.2026): каждое изменение увеличивает
+   последнюю букву версии (0.03.02f → 0.03.02g); после z — последняя
+   цифра +1 (0.03.02z → 0.03.03a); после 99 — подверсия +1 и patch 01
+   (0.03.99z → 0.04.01a), если владелец явно не указал иную версию.
+   Версия синхронно в 4 источниках: `package.json`, `APP_VERSION`
+   (`src/engine/types.ts`), `TAG` (`Makefile`), `ARG APP_VERSION`
+   (`Dockerfile`); бамп — `python3 scripts/bump_version.py <версия>`,
+   рассинхрон ловят `version.test.ts`, `makefile.test.ts` и `make cli`.
 2. `CHANGELOG.md` — запись с секциями Добавлено/Изменено/Исправлено.
 3. `docs/ai-integration.md`, `README.md`, `docs/dev-roadmap.md` — актуализировать
    при изменении CLI, схемы, советчика или правил.

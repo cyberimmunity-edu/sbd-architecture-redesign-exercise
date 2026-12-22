@@ -1,7 +1,7 @@
 # План развития инструмента «Моделирование СКИБ»
 
 > Версия документа: 0.03.02f · Статус: актуален · Обновляется при каждом релизе.
-> Связанные документы: ТЗ_Конструктор_СКИБ.md, docs/spec_v0.02.03.md, docs/ai-integration.md, AGENTS.md, CHANGELOG.md
+> Связанные документы: ТЗ_Конструктор_СКИБ.md (исторический), docs/product-spec.md, docs/architecture/ssot-registry.md, docs/ai-integration.md, AGENTS.md, CHANGELOG.md
 
 ## 1. Текущее состояние (0.03.02f)
 
