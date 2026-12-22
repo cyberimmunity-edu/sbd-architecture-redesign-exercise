@@ -175,6 +175,36 @@ describe('Импорт всех встроенных демо-примеров',
     expect(internal.filter((value) => value === 'ndb').length / internal.length).toBeGreaterThanOrEqual(0.6);
   });
 
+  it.each(['refinery', 'refinery-optimized'])('%s: новые устройства участвуют в сценариях ДП', (id) => {
+    const demo = demos.find((item) => item.id === id)!;
+    const architecture = parseArchitectureYaml(demo.architecture);
+    const parsed = parseSequencesYaml(demo.sequences, architecture.model!.blocks);
+    expect(parsed.errors, id).toEqual([]);
+    const lifelines = new Set(parsed.model!.flatMap((diagram) => diagram.lifelines));
+    const requiredDevices = [
+      'blk-cdu-plc', 'blk-cdu-io', 'blk-cdu-hmi',
+      'blk-hydro-plc', 'blk-hydro-io',
+      'blk-tank-plc', 'blk-tank-io',
+      'blk-sis-logic', 'blk-sis-io',
+      'blk-eng-jump', 'blk-update', 'blk-backup',
+      'blk-audit-collector', 'blk-historian-replica',
+    ];
+    if (id === 'refinery-optimized') {
+      requiredDevices.push('blk-remote-broker', 'blk-command-guard');
+    }
+    for (const device of requiredDevices) {
+      expect(lifelines.has(device), `${id}/${device}: устройство должно участвовать хотя бы в одной ДП`).toBe(true);
+    }
+    const deviceDiagram = parsed.model!.find((diagram) => diagram.id === 'seq-8');
+    expect(deviceDiagram, `${id}: отдельная ДП микросегментации устройств`).toBeDefined();
+    const arrows = deviceDiagram!.arrows;
+    expect(arrows.length).toBeGreaterThanOrEqual(requiredDevices.length);
+    for (const device of requiredDevices) {
+      expect(arrows.some((arrow) => arrow.from === device || arrow.to === device),
+        `${id}/${device}: у устройства должен быть явный сценарный обмен`).toBe(true);
+    }
+  });
+
   it('robot: отсутствие ДП — ожидаемая особенность примера', () => {
     expect(demos.find((demo) => demo.id === 'robot')).not.toHaveProperty('sequences');
   });
