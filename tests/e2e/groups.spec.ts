@@ -42,7 +42,7 @@ async function selectPair(page: Page, firstId: string, secondId: string) {
   await page.locator(`.react-flow__node[data-id="${secondId}"]`).click({ modifiers: ['Control'] });
 }
 
-test('v0.02.03: ЛГ создаются из мультивыбора через тулбар «Правка», имя и состав видны', async ({ page }) => {
+test('ЛГ создаются из мультивыбора через тулбар «Правка», имя и состав видны', async ({ page }) => {
   await selectPair(page, 'blk-perc', 'blk-link');
   await page.getByTestId('lg-menu').click();
   await page.getByTestId('lg-create-selected').click();
@@ -55,7 +55,7 @@ test('v0.02.03: ЛГ создаются из мультивыбора через
   await expect(page.getByTestId('lg-chip-lg-2')).toContainText('(2)');
 });
 
-test('v0.02.03: ДБ включается в ЛГ перетаскиванием и выносится наружу (Ф-74)', async ({ page }) => {
+test('ДБ включается в ЛГ перетаскиванием и выносится наружу (Ф-74)', async ({ page }) => {
   await selectPair(page, 'blk-perc', 'blk-link');
   await page.getByTestId('lg-menu').click();
   await page.getByTestId('lg-create-selected').click();
@@ -88,7 +88,7 @@ test('v0.02.03: ДБ включается в ЛГ перетаскиванием
   await expect(page.getByTestId('lg-chip-lg-2')).toContainText('(2)');
 });
 
-test('v0.02.03: свёрнутая ЛГ скрывает члены, связи ведут к рамке (Ф-72)', async ({ page }) => {
+test('свёрнутая ЛГ скрывает члены, связи ведут к рамке (Ф-72)', async ({ page }) => {
   // Делаем планировщик доверенным: появится строка в «Расширенном анализе ДВБ».
   await dropCard(page, 'fn-sanitize', 'blk-plan');
   await expect(page.getByTestId('dvb-row-blk-plan')).toBeVisible();
@@ -108,7 +108,7 @@ test('v0.02.03: свёрнутая ЛГ скрывает члены, связи 
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveAttribute('data-highlighted', 'true');
 });
 
-test('v0.02.03: удаление ЛГ оставляет ДБ несгруппированными; отмена возвращает (Ф-73)', async ({ page }) => {
+test('удаление ЛГ оставляет ДБ несгруппированными; отмена возвращает (Ф-73)', async ({ page }) => {
   await page.getByTestId('lg-chip-lg-1').click({ button: 'right' });
   await expect(page.getByTestId('canvas-context-menu')).toBeVisible();
   await page.getByTestId('lg-ctx-delete').click();
@@ -123,7 +123,7 @@ test('v0.02.03: удаление ЛГ оставляет ДБ несгруппи
   await expect(page.getByTestId('lg-chip-lg-1')).toContainText('(2)');
 });
 
-test('v0.02.03: палитра цветов ЛГ без красного, жёлтого и зелёного (П-15)', async ({ page }) => {
+test('палитра цветов ЛГ без красного, жёлтого и зелёного (П-15)', async ({ page }) => {
   await page.getByTestId('lg-chip-lg-1').click({ button: 'right' });
   await expect(page.getByTestId('canvas-context-menu')).toBeVisible();
   // Восемь цветов палитры; зарезервированные цвета доверия недоступны.
@@ -140,7 +140,7 @@ test('v0.02.03: палитра цветов ЛГ без красного, жёл
   await expect(page.locator('[data-testid^="lg-ctx-color-"]')).toHaveCount(0);
 });
 
-test('v0.02.03: переименование ЛГ через диалог (двойной клик по плашке)', async ({ page }) => {
+test('переименование ЛГ через диалог (двойной клик по плашке)', async ({ page }) => {
   await page.getByTestId('lg-chip-lg-1').dblclick();
   await expect(page.getByTestId('lg-name-input')).toBeVisible();
   await page.getByTestId('lg-name-input').fill('Исполнительный контур');
@@ -151,7 +151,7 @@ test('v0.02.03: переименование ЛГ через диалог (дв�
   await expect(page.getByTestId('lg-chip-lg-1')).toContainText('Контур управления движением');
 });
 
-test('v0.02.03: ЛГ сохраняются в автосохранении и восстанавливаются', async ({ page }) => {
+test('ЛГ сохраняются в автосохранении и восстанавливаются', async ({ page }) => {
   await page.getByTestId('lg-toggle-lg-1').click();
   await expect(page.locator('[data-lg-id="lg-1"][data-lg-collapsed="true"]')).toHaveCount(1);
   await page.waitForTimeout(600); // дебаунс автосохранения 300 мс
@@ -166,7 +166,7 @@ test('v0.02.03: ЛГ сохраняются в автосохранении и �
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveCount(1);
 });
 
-test('v0.02.03b: ЛГ перемещается целиком плашкой; ДБ не покидают периметр (Ф-78)', async ({
+test('ЛГ перемещается целиком плашкой; ДБ не покидают периметр (Ф-78)', async ({
   page,
 }) => {
   // Позиции узлов читаются из transform канвы (координаты потока).
@@ -237,7 +237,7 @@ test('v0.02.03b: ЛГ перемещается целиком плашкой; Д
   expect((await nodePos('blk-perc'))!.x).toBeCloseTo(mid.x, 0);
 });
 
-test('v0.03.01h: вложенная ЛГ создаётся из контекстного меню рамки (Ф-71, П-71)', async ({ page }) => {
+test('вложенная ЛГ создаётся из контекстного меню рамки (Ф-71, П-71)', async ({ page }) => {
   // План + привод уже в lg-1; выбираем их и создаём ЛГ внутри lg-1.
   await selectPair(page, 'blk-plan', 'blk-drive');
   await page.getByTestId('lg-chip-lg-1').click({ button: 'right' });
@@ -259,7 +259,7 @@ test('v0.03.01h: вложенная ЛГ создаётся из контекс�
   await expect(page.getByTestId('lg-chip-lg-1')).toContainText('(2)');
 });
 
-test('v0.03.01h: кнопки канвы «Свернуть ЛГ»/«Развернуть ЛГ» накрывают вложенные ЛГ (Ф-72)', async ({
+test('кнопки канвы «Свернуть ЛГ»/«Развернуть ЛГ» накрывают вложенные ЛГ (Ф-72)', async ({
   page,
 }) => {
   // Вложенная ЛГ: lg-2 (план + привод) внутри lg-1.
@@ -292,7 +292,7 @@ test('v0.03.01h: кнопки канвы «Свернуть ЛГ»/«Разве�
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveCount(1);
 });
 
-test('v0.03.01h: без ЛГ кнопки канвы «Свернуть ЛГ»/«Развернуть ЛГ» погашены (Ф-72)', async ({
+test('без ЛГ кнопки канвы «Свернуть ЛГ»/«Развернуть ЛГ» погашены (Ф-72)', async ({
   page,
 }) => {
   // Демо робота содержит lg-1 — кнопки активны.
@@ -307,7 +307,7 @@ test('v0.03.01h: без ЛГ кнопки канвы «Свернуть ЛГ»/�
   await expect(page.getByTestId('lg-expand-all-canvas')).toBeDisabled();
 });
 
-test('v0.03.01j: рамка родителя охватывает вложенную ЛГ — «двигаются вместе» видно геометрически', async ({
+test('рамка родителя охватывает вложенную ЛГ — «двигаются вместе» видно геометрически', async ({
   page,
 }) => {
   // Вложенная ЛГ lg-2 (план + привод) внутри lg-1.
@@ -331,7 +331,7 @@ test('v0.03.01j: рамка родителя охватывает вложенн
   expect(parent.y + parent.height).toBeGreaterThanOrEqual(child.y + child.height);
 });
 
-test('v0.03.01j: периметр сжимается при свёртывании ЛГ и растёт при развёртывании', async ({ page }) => {
+test('периметр сжимается при свёртывании ЛГ и растёт при развёртывании', async ({ page }) => {
   const perimSize = () =>
     page.evaluate(() => {
       const el = document.querySelector(
@@ -354,7 +354,7 @@ test('v0.03.01j: периметр сжимается при свёртывани
   expect(restored.width).toBeCloseTo(before.width, 0);
 });
 
-test('v0.03.01j: развёртывание ЛГ с автораздвижением — без наложения на соседей', async ({ page }) => {
+test('развёртывание ЛГ с автораздвижением — без наложения на соседей', async ({ page }) => {
   const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
   const overlap = (
     a: { x: number; y: number; width: number; height: number },
