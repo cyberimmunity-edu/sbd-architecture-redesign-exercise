@@ -90,8 +90,8 @@ describe('Makefile (правило проекта: проверки запуск
   });
 
   it('сухой прогон всех целей (make -n) завершается без ошибок синтаксиса', () => {
-    // check и check-makefile вызываются через $(MAKE) и проверяются запуском make check.
-    const targets = targetNames.filter((t) => t !== 'check' && t !== 'check-makefile');
+    // Composite targets invoke other make targets; check-makefile is verified by make check.
+    const targets = targetNames.filter((t) => !['check', 'check-makefile', 'quick'].includes(t));
     const run = spawnSync('make', ['-n', ...targets], {
       cwd: resolve(__dirname, '../..'),
       encoding: 'utf8',
