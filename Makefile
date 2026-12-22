@@ -12,9 +12,11 @@ BASE_PATH ?= /
 NODE_IMAGE ?= node:22-alpine
 # Имя архива поставки (исходники + документация и отчёты в docs/).
 SKIB_ZIP ?= skib-lab-$(TAG)-src.zip
+# Аргументы для выборочного запуска Vitest: make test-unit-target TEST_ARGS="tests/unit/sequence.test.ts"
+TEST_ARGS ?=
 
-.PHONY: help install dev build preview lint test-unit test-unit-coverage \
-        test-e2e test-perf test-cli test check check-makefile check-sdd cli zip docker-build docker-run docker-start docker-stop \
+.PHONY: help install dev build preview lint test-unit test-unit-target test-unit-coverage \
+        test-e2e test-perf test-cli test quick check check-makefile check-sdd cli zip docker-build docker-run docker-start docker-stop \
         docker-logs docker-shell clean distclean
 
 help: ## список целей (по умолчанию)
@@ -36,8 +38,11 @@ lint: ## eslint, проверка типов tsc --noEmit
 	npx tsc --noEmit
 	npm run lint
 
-test-unit: ## unit-тесты Vitest (движок, парсеры, хранилище)
+test-unit: ## все unit-тесты Vitest (быстрый контур)
 	npm run test:unit
+
+test-unit-target: ## выборочные unit-тесты: make test-unit-target TEST_ARGS="tests/unit/sequence.test.ts"
+	npm run test:unit -- $(TEST_ARGS)
 
 test-unit-coverage: ## unit-тесты с отчётом покрытия и порогами 11.2
 	npm run test:unit:coverage
@@ -55,17 +60,21 @@ test-cli: ## интеграционные CLI-тесты «skib» без vitest 
 test: ## test-unit затем test-e2e
 	npm test
 
-check: ## проверка Makefile, SDD-артефактов, затем lint, CLI-смоук, CLI-тесты, test и test-perf — полная проверка перед сдачей
+quick: ## быстрый локальный контур агента: SDD, lint, CLI, unit (без E2E/perf)
 	$(MAKE) check-makefile
 	$(MAKE) check-sdd
 	$(MAKE) lint
 	$(MAKE) cli
 	$(MAKE) test-cli
-	$(MAKE) test
+	$(MAKE) test-unit
+
+check: ## полный quality gate: quick-проверки, E2E и performance (локально и в GitHub CI)
+	$(MAKE) quick
+	$(MAKE) test-e2e
 	$(MAKE) test-perf
 
 check-makefile: ## синтаксическая проверка Makefile — сухой прогон всех целей (правило проекта)
-	$(MAKE) --no-print-directory -n help install dev build preview lint test-unit test-unit-coverage test-e2e test-cli test check-sdd cli zip docker-build docker-run docker-start docker-stop docker-logs docker-shell clean distclean > /dev/null
+	$(MAKE) --no-print-directory -n help install dev build preview lint test-unit test-unit-target test-unit-coverage test-e2e test-cli test quick check-sdd cli zip docker-build docker-run docker-start docker-stop docker-logs docker-shell clean distclean > /dev/null
 	@echo "Makefile: синтаксис и табуляция в порядке (сухой прогон целей прошёл)."
 
 check-sdd: ## SDD-артефакты: конституция, SSOT-реестр, навыки, шаблоны, заявки, спецификации, ссылки (offline, детерминированно)
