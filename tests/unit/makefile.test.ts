@@ -50,14 +50,26 @@ describe('Makefile (правило проекта: проверки запуск
     expect(empty).toEqual([]);
   });
 
-  it('цель check запускает проверку Makefile перед lint, cli, cli-тестами и test (v0.03.01b)', () => {
+  it('цель quick запускает все быстрые проверки и не запускает E2E/perf', () => {
+    const steps = recipeOf('quick')
+      .filter((line) => line.startsWith('\t'))
+      .map((line) => line.trim().replace('$(MAKE) ', '').trim())
+      .filter(Boolean);
+    expect(steps).toEqual(['check-makefile', 'check-sdd', 'lint', 'cli', 'test-cli', 'test-unit']);
+    expect(steps).not.toContain('test-e2e');
+    expect(steps).not.toContain('test-perf');
+  });
+
+  it('цель check сохраняет полный quality gate поверх quick', () => {
     const steps = recipeOf('check')
       .filter((line) => line.startsWith('\t'))
       .map((line) => line.trim().replace('$(MAKE) ', '').trim())
       .filter(Boolean);
-    // v0.03.02h: после проверки Makefile идут детерминированные SDD-проверки (Issue #11);
-    // v0.03.01j: замыкается тестом производительности против прод-сборки.
-    expect(steps).toEqual(['check-makefile', 'check-sdd', 'lint', 'cli', 'test-cli', 'test', 'test-perf']);
+    expect(steps).toEqual(['quick', 'test-e2e', 'test-perf']);
+  });
+
+  it('цель выборочных unit-тестов передаёт аргументы Vitest', () => {
+    expect(recipeOf('test-unit-target').join('\n')).toContain('npm run test:unit -- $(TEST_ARGS)');
   });
 
   it('состав .PHONY соответствует объявленным целям', () => {
