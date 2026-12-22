@@ -52,7 +52,7 @@ async function nodeTransform(page: import('@playwright/test').Page, id: string):
   return match ? `${match[1]},${match[2]}` : '';
 }
 
-test('v0.01.02: кнопка «Стрелки» скрывает и показывает стрелки-связи', async ({ page }) => {
+test('кнопка «Стрелки» скрывает и показывает стрелки-связи', async ({ page }) => {
   const edges = page.locator('.react-flow__edge');
   // В примере 1 девять стрелок (3 внутренние + 6 через внешние системы и среду).
   await expect(edges).toHaveCount(9);
@@ -69,7 +69,7 @@ test('v0.01.02: кнопка «Стрелки» скрывает и показы
   await expect(page.getByTestId('summary-bar')).toContainText('C_системы: 4');
 });
 
-test('v0.01.02: кнопка «Периметр» скрывает внешние системы и их связи', async ({ page }) => {
+test('кнопка «Периметр» скрывает внешние системы и их связи', async ({ page }) => {
   await expect(page.getByTestId('focus-internal')).toHaveAttribute('aria-pressed', 'false');
 
   await page.getByTestId('focus-internal').click();
@@ -88,7 +88,7 @@ test('v0.01.02: кнопка «Периметр» скрывает внешни�
   await expect(page.getByTestId('summary-bar')).toContainText('внешние системы: 3');
 });
 
-test('v0.01.02: справка открывается и объясняет порядок работы и обозначения блока', async ({ page }) => {
+test('справка открывается и объясняет порядок работы и обозначения блока', async ({ page }) => {
   await page.getByTestId('help-button').click();
   const dialog = page.getByTestId('help-dialog');
   await expect(dialog).toBeVisible();
@@ -115,7 +115,7 @@ test('v0.01.02: справка открывается и объясняет по
   await expect(dialog).toBeHidden();
 });
 
-test('v0.01.03: мини-навигатор и кнопки масштаба с видимыми иконками', async ({ page }) => {
+test('мини-навигатор и кнопки масштаба с видимыми иконками', async ({ page }) => {
   // Мини-навигатор слева снизу (как в Archi).
   const minimap = page.locator('.react-flow__minimap');
   await expect(minimap).toBeVisible();
@@ -141,7 +141,7 @@ test('v0.01.03: мини-навигатор и кнопки масштаба с 
   await expect(viewport).toBeVisible();
 });
 
-test('v0.01.03: кнопка «+/−» у порта сворачивает и разворачивает стрелки порта', async ({ page }) => {
+test('кнопка «+/−» у порта сворачивает и разворачивает стрелки порта', async ({ page }) => {
   const edges = page.locator('.react-flow__edge');
   await expect(edges).toHaveCount(9);
 
@@ -170,7 +170,7 @@ test('v0.01.03: кнопка «+/−» у порта сворачивает и �
   await expect(page.getByTestId('summary-bar')).toContainText('C_системы: 4');
 });
 
-test('v0.01.03: кнопка «Раскладка» выстраивает домены по слоям связей и отменяется', async ({ page }) => {
+test('кнопка «Раскладка» выстраивает домены по слоям связей и отменяется', async ({ page }) => {
   const before = await nodeTransform(page, 'blk-perc');
 
   await page.getByTestId('auto-layout').click();
@@ -191,7 +191,7 @@ test('v0.01.03: кнопка «Раскладка» выстраивает до�
     .toBe(before);
 });
 
-test('v0.01.03: панель расширенного анализа ДВБ показывает доверенные домены по стоимости', async ({ page }) => {
+test('панель расширенного анализа ДВБ показывает доверенные домены по стоимости', async ({ page }) => {
   const panel = page.getByTestId('dvb-panel');
   await expect(panel).toBeVisible();
   // Пока доверенных доменов нет — пустое состояние с подсказкой.
@@ -219,7 +219,7 @@ test('v0.01.03: панель расширенного анализа ДВБ по
   await expect(rows.last()).toHaveAttribute('data-testid', 'dvb-row-blk-drive');
 });
 
-test('v0.01.10: высота области «Цели безопасности» изменяема по вертикали', async ({ page }) => {
+test('высота области «Цели безопасности» изменяема по вертикали', async ({ page }) => {
   // Разделитель между пулом и целями — как у области «Расчёт и статус».
   const handle = page.locator('[aria-label="Разделитель панелей: потяните, чтобы изменить высоту области «Цели безопасности» в левой панели"]');
   await expect(handle).toBeVisible();
@@ -250,7 +250,7 @@ test('v0.01.10: высота области «Цели безопасности�
   expect(Math.abs(heightReloaded - heightAfter)).toBeLessThanOrEqual(6);
 });
 
-test('v0.03.02a: плашка названия целевой системы в правом верхнем углу периметра, правка по клику', async ({
+test('плашка названия целевой системы в правом верхнем углу периметра, правка по клику', async ({
   page,
 }) => {
   // Пример «Робот»: название из секции system (architecture.yaml/state.yaml).
