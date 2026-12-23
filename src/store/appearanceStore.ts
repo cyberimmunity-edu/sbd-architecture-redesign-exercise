@@ -29,6 +29,9 @@ import { create } from 'zustand';
 /** Идентификаторы тулбаров верхней зоны (v0.02.02). */
 export type ToolbarId = 'edit' | 'mode' | 'io' | 'validate' | 'settings';
 
+/** Режим отображения длинных названий на канве. */
+export type CanvasLabelMode = 'wrap' | 'ellipsis';
+
 /** Порядок тулбаров по умолчанию. */
 export const DEFAULT_TOOLBAR_ORDER: ToolbarId[] = ['edit', 'mode', 'io', 'validate', 'settings'];
 
@@ -57,6 +60,7 @@ function readStored(): Partial<{
   autoHideToolbars: boolean;
   autoHidePanels: boolean;
   collapsedSections: SectionId[];
+  canvasLabelMode: CanvasLabelMode;
 }> | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -79,6 +83,9 @@ function readStored(): Partial<{
       ...(typeof parsed.autoHideToolbars === 'boolean' ? { autoHideToolbars: parsed.autoHideToolbars } : {}),
       ...(typeof parsed.autoHidePanels === 'boolean' ? { autoHidePanels: parsed.autoHidePanels } : {}),
       ...(collapsed ? { collapsedSections: collapsed } : {}),
+      ...(parsed.canvasLabelMode === 'wrap' || parsed.canvasLabelMode === 'ellipsis'
+        ? { canvasLabelMode: parsed.canvasLabelMode }
+        : {}),
     };
   } catch {
     // Хранилище недоступно или данные повреждены — настройки по умолчанию.
@@ -93,6 +100,7 @@ function writeStored(state: {
   autoHideToolbars: boolean;
   autoHidePanels: boolean;
   collapsedSections: SectionId[];
+  canvasLabelMode: CanvasLabelMode;
 }): void {
   if (typeof window === 'undefined') return;
   try {
@@ -105,6 +113,7 @@ function writeStored(state: {
         autoHideToolbars: state.autoHideToolbars,
         autoHidePanels: state.autoHidePanels,
         collapsedSections: state.collapsedSections,
+        canvasLabelMode: state.canvasLabelMode,
       }),
     );
   } catch {
@@ -125,6 +134,8 @@ export interface AppearanceState {
   autoHidePanels: boolean;
   /** Свёрнутые секции боковых панелей (015, v0.03.02p); пусто = все раскрыты. */
   collapsedSections: SectionId[];
+  /** Перенос полных названий или однострочное сокращение на канве. */
+  canvasLabelMode: CanvasLabelMode;
   /** Гидратация из localStorage выполнена (защита от сброса первым set). */
   hydrated: boolean;
   hydrate: () => void;
@@ -141,6 +152,7 @@ export interface AppearanceState {
    *  (перетаскивание разделителя до упора сворачивает панель — секция
    *  должна следовать за ней). Идемпотентно: запись только при изменении. */
   setSection: (id: SectionId, collapsed: boolean) => void;
+  setCanvasLabelMode: (mode: CanvasLabelMode) => void;
 }
 
 export const useAppearanceStore = create<AppearanceState>((set, get) => ({
@@ -150,6 +162,7 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   autoHideToolbars: false,
   autoHidePanels: false,
   collapsedSections: [],
+  canvasLabelMode: 'wrap',
   hydrated: false,
   hydrate: () => {
     const stored = readStored();
@@ -211,6 +224,10 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
     set({
       collapsedSections: collapsed ? [...current, id] : current.filter((s) => s !== id),
     });
+    writeStored(get());
+  },
+  setCanvasLabelMode: (mode) => {
+    set({ canvasLabelMode: mode });
     writeStored(get());
   },
 }));
