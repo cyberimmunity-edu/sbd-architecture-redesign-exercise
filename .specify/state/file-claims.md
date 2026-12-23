@@ -47,3 +47,4 @@
 | src/ui/TopBar.tsx | Issue #36: переключатель режима названий в Settings | ChatGPT | 23.12.2026 | одна сессия | активно |
 | src/i18n/ru.ts | Issue #36: локализация режима названий | ChatGPT | 23.12.2026 | одна сессия | активно |
 | tests/e2e/toolbars.spec.ts | Issue #36: E2E режимов отображения названий | ChatGPT | 23.12.2026 | одна сессия | активно |
+| tests/e2e/canvas-labels.spec.ts (новый) | Issue #36: acceptance E2E длинных имён и measured-size pipeline | ChatGPT | 23.12.2026 | одна сессия | активно |
