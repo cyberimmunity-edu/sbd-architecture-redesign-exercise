@@ -55,6 +55,7 @@ Legacy-поставки `docs/ТЗ_Конструктор_СКИБ.{md,pdf}` и 
 - `.specify/specs/008-methodology-catalog-resolver/spec.md` — спецификация Issue #8 (каталог и resolver)
 - `.specify/specs/009-analysis-methodology-ui/spec.md` — спецификация Issue #9 (раздел «Анализ и методика»)
 - `.specify/specs/010-methodology-docs-e2e/spec.md` — спецификация Issue #10 (документация и сквозные тесты)
+- `.specify/specs/014-canvas-model-element-creation/spec.md` — спецификация UX-фичи Issue #27 (создание элементов модели из канвы)
 - `AGENTS.md` — точка входа агентов
 - `docs/product-spec.md` — продуктовая спецификация
 - `docs/glossary.md` — глоссарий
