@@ -12,6 +12,6 @@
 | T-5 | Пороги T-U-06: фактическая плотность на 5 сэмплах, новые пороги (не ниже 011), детерминизм метрики | tests/unit/layout.test.ts | AC-6 | нет | готова (прогон 23.12.2026: пороги 0.328/0.323/0.463/0.266/0.219) |
 | T-6 | Perf-бюджеты: `make test-perf` на большой модели | tests/e2e/perf.spec.ts (прогон) | НФТ | да (после T-2/T-3) | готова (прогон 23.12.2026: 1 passed, все шаги в лимитах) |
 | T-7 | Документация: user-guide (поведение автораскладки), developer-guide (критерий горлышка, схема двух фаз) | docs/user-guide.md, docs/developer-guide.md | НФТ | да (после T-5) | готова (23.12.2026) |
-| T-8 | Релиз: CHANGELOG (§5.2), бамп версии (§5.1, `scripts/bump_version.py`), полный `make check`, независимый review, evidence, закрытие спецификации | CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile, .specify/specs/012-autolayout-lg-columns/ | все | нет | в работе (заявка: версия 0.03.02l и артефакты спеки, z.ai агент, 23.12.2026) |
+| T-8 | Релиз: CHANGELOG (§5.2), бамп версии (§5.1, `scripts/bump_version.py`), полный `make check`, независимый review, evidence, закрытие спецификации | CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile, .specify/specs/012-autolayout-lg-columns/ | все | нет | готова (прогон 23.12.2026: make quick 676/676, make check в CI run 51296115305 success; review — принято; evidence.md) |
 
 Статусы: не начата / в работе (заявка: <файл, агент, срок>) / готова (прогон) / передана проверяющему / принята (review).
