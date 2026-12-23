@@ -4,12 +4,16 @@
 
 | Файл | Фича/задача | Исполнитель | Взято | Срок | Статус |
 |---|---|---|---|---|---|
-| docs/architecture/goal-standard.md (новый), .agents/templates/goal-template.md (новый) | Issue #26: стандарт оформления целей и методики выполнения | z.ai агент | 23.12.2026 | одна сессия | активно |
-| .agents/templates/README.md, .agents/skills/skills.md | Issue #26: каталоги шаблонов и навыков — строка goal-template, ссылка на стандарт | z.ai агент | 23.12.2026 | одна сессия | активно |
-| AGENTS.md, docs/architecture/ssot-registry.md | Issue #26: ссылка из §4.3, регистрация стандарта и шаблона в SSOT-реестре | z.ai агент | 23.12.2026 | одна сессия | активно |
-| docs/architecture/auto-layout-lg-columns-goal.md | Issue #26: пилотное переоформление открытой цели по стандарту (scope/DoD без изменений) | z.ai агент | 23.12.2026 | одна сессия | активно |
-| scripts/check_sdd.mjs, tests/fixtures/sdd-positive/, tests/fixtures/sdd-negative/goal-marker-without-required-sections/, tests/fixtures/sdd-negative/goal-marker-unknown-status/ | Issue #26: структурные проверки целей + фикстуры selftest | z.ai агент | 23.12.2026 | одна сессия | активно |
-| package.json, src/engine/types.ts, Makefile, Dockerfile, CHANGELOG.md | Issue #26: бамп версии 0.03.02k и запись CHANGELOG | z.ai агент | 23.12.2026 | одна сессия | активно |
+| src/ui/ToolApp.tsx, src/ui/PoolPanel.tsx, src/ui/GoalsPanel.tsx, src/ui/InspectorPanel.tsx, src/ui/SummaryPanel.tsx, src/ui/DvbPanel.tsx, src/ui/AdvisorPanel.tsx | Реализация #35: сворачиваемые секции боковых панелей | z.ai агент | 23.12.2026 | одна сессия | активно |
+| src/store/appearanceStore.ts, tests/unit/appearanceStore.test.ts (новый), tests/e2e/sidebar-sections.spec.ts (новый) | Реализация #35: состояние секций, persistence, acceptance-first тесты | z.ai агент | 23.12.2026 | одна сессия | активно |
+| .specify/specs/015-collapsible-sidebar-sections/ (spec, plan, readiness, test-plan, tasks, implementation, review, evidence) | Спецификация и артефакты SDD фичи «сворачивание секций боковых панелей» (#35) | z.ai агент | 23.12.2026 | одна сессия | активно |
+| docs/user-guide.md, CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile | Реализация #35: документация, версия 0.03.02l, запись CHANGELOG | z.ai агент | 23.12.2026 | одна сессия | активно |
+| docs/architecture/goal-standard.md (новый), .agents/templates/goal-template.md (новый) | Issue #26: стандарт оформления целей и методики выполнения | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (PR #33 слит) |
+| .agents/templates/README.md, .agents/skills/skills.md | Issue #26: каталоги шаблонов и навыков — строка goal-template, ссылка на стандарт | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (PR #33 слит) |
+| AGENTS.md, docs/architecture/ssot-registry.md | Issue #26: ссылка из §4.3, регистрация стандарта и шаблона в SSOT-реестре | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (PR #33 слит) |
+| docs/architecture/auto-layout-lg-columns-goal.md | Issue #26: пилотное переоформление открытой цели по стандарту (scope/DoD без изменений) | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (PR #33 слит) |
+| scripts/check_sdd.mjs, tests/fixtures/sdd-positive/, tests/fixtures/sdd-negative/goal-marker-without-required-sections/, tests/fixtures/sdd-negative/goal-marker-unknown-status/ | Issue #26: структурные проверки целей + фикстуры selftest | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (PR #33 слит) |
+| package.json, src/engine/types.ts, Makefile, Dockerfile, CHANGELOG.md | Issue #26: бамп версии 0.03.02k и запись CHANGELOG | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (PR #33 слит) |
 
 | docs/ai-dev-process-improvements-hints.md | SDD-анализ и подсказки (z.ai агент, задача из AGENTS.md §«Правила для агентов») | z.ai агент | 22.12.2026 | одна сессия | освобождена 22.12.2026 |
 | docs/architecture/auto-layout-improvement-goal.md | Постановка цели: доработка автораскладки — компактность периметра (без реализации) | z.ai агент | 22.12.2026 | одна сессия | освобождена 22.12.2026 |
