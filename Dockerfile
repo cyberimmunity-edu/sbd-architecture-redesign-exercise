@@ -10,7 +10,7 @@
 # make docker-build всегда передаёт актуальный TAG через --build-arg.
 <<<<<<< HEAD
 =======
-ARG APP_VERSION=0.03.02m
+ARG APP_VERSION=0.03.02o
 >>>>>>> zai
 # Базовый путь публикации для вариантов В1 и В4 (раздел 10.1).
 ARG BASE_PATH=/
