@@ -8,7 +8,7 @@
  * — клик по подложке, Escape или выбор пункта.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ru } from '../i18n/ru';
 
 export interface ContextMenuItem {
@@ -43,11 +43,15 @@ export function CanvasContextMenu({
   y,
   entries,
   onClose,
+  autoFocus = false,
 }: {
   x: number;
   y: number;
   entries: ContextMenuEntry[];
   onClose: () => void;
+  /** Автофокус на первом доступном пункте при открытии (клавиатурный Add-
+   *  контрол 014, Issue #27); контекстные меню правого клика — без фокуса. */
+  autoFocus?: boolean;
 }) {
   // Закрытие: Escape, клик по подложке; меню не выходит за окно.
   useEffect(() => {
@@ -60,6 +64,16 @@ export function CanvasContextMenu({
 
   const left = Math.min(x, window.innerWidth - 260);
   const top = Math.min(y, window.innerHeight - 300);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Автофокус на первом доступном пункте (autoFocus) — клавиатурное открытие
+  // меню Add-контрола: Enter на кнопке → фокус в меню, Tab/Escape далее.
+  useEffect(() => {
+    if (!autoFocus) return;
+    menuRef.current
+      ?.querySelector<HTMLButtonElement>('button:not([disabled])')
+      ?.focus();
+  }, [autoFocus]);
 
   return (
     <>
@@ -73,6 +87,7 @@ export function CanvasContextMenu({
         aria-hidden
       />
       <div
+        ref={menuRef}
         className="fixed z-50 min-w-[230px] rounded-md border border-border bg-popover p-1 shadow-md"
         style={{ left, top }}
         role="menu"

@@ -262,6 +262,21 @@ zod 4, js-yaml 5, порты dev/preview 3000/4173 (переопределяют
   триггерит `addMissingEdgesToDap`. Тесты:
   `tests/unit/dp-scenario.test.ts` (T-U-01…07, acceptance-first),
   E2E T-E-01 в `tests/e2e/sequences.spec.ts`.
+- **Создание элементов из канвы (v0.03.02k, спецификация 014, Issue #27)** —
+  `src/ui/Canvas.tsx`: компактный Add-контрол «+» в канвовой панели top-left
+  (после «Размеров») открывает меню из трёх пунктов (Домен / Внешняя система /
+  ЛГ). Меню — существующий `CanvasContextMenu` (конвенция меню канвы
+  v0.02.03) с новым опциональным пропом `autoFocus` (фокус на первом пункте
+  при клавиатурном открытии; контекстные меню правого клика — без изменений).
+  Новых мутаций модели нет: пункты вызывают `projectStore.addDomain({200,160})`,
+  `addExternalDomain` за правой границей периметра (`frameBounds` + 80/40 —
+  конвенция `ToolApp.handleAddExternal`) и событие `skib-lg-dialog`
+  (`mode=create`, пустой набор членов — пустая ЛГ допустима, Ф-70; диалог
+  `GroupDialog` создаёт через `createGroup`). Radix DropdownMenu отклонён:
+  не переоткрывается после выбора пункта (прогон acceptance-first).
+  В режиме ДП контрол недоступен вместе с канвой; панельные пути тулбара
+  не изменяются. Тесты: `tests/e2e/canvas-add.spec.ts`
+  (T-E-01…T-E-06, acceptance-first).
 - **Трассировка (edgeRouting.ts, Canvas.tsx)** — форма стрелок рассчитывается
   централизованно в Canvas.tsx (последовательно по id): `computeRoutePath`
   принимает `penalty` — общую на кадр решётку мягких штрафов
