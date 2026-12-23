@@ -40,3 +40,7 @@
 | .specify/specs/014-canvas-model-element-creation/ (spec, plan, readiness, test-plan, tasks, test-checksums) | Пакет подготовки спецификации 014 (Issue #27, создание элементов из канвы): полный цикл подготовки по решению владельца «выполняй», без изменений кода | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | взята |
 | docs/architecture/ssot-registry.md | Регистрация спецификации 014 в SSOT-реестре | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | взята |
 | .specify/state/file-claims.md | Ведение журнала (сеанс подготовки 014) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | взята |
+| src/ui/DomainNode.tsx | Issue #36: перенос названий доменов | ChatGPT | 23.12.2026 | одна сессия | активно |
+| src/ui/GroupFrameNode.tsx | Issue #36: перенос названий ЛГ | ChatGPT | 23.12.2026 | одна сессия | активно |
+| src/store/appearanceStore.ts | Issue #36: режим названий и persistence | ChatGPT | 23.12.2026 | одна сессия | активно |
+| tests/unit/appearanceStore.test.ts | Issue #36: тесты режима названий | ChatGPT | 23.12.2026 | одна сессия | активно |
