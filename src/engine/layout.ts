@@ -76,6 +76,19 @@
  *    в) метрика плотности периметра (perimeterDensity) — порог регрессии
  *    в тестах сэмплов.
  *
+ * 10. Многоколоночная укладка семей-горлышек (v0.03.02l, спецификация 012):
+ *     семья, задающая дно своей полосы одноколоночной рамкой («бутылочное
+ *     горлышко»), укладывается в K соседних колонок (K = 2…4) колоночным
+ *     заполнением в порядке обхода дерева ЛГ; вложенные ЛГ — атомарные
+ *     юниты (целиком в одной колонке). Выбор K селективный и
+ *     детерминированный: кандидат — только семья-горлышко; K — минимальное,
+ *     при котором высота рамки укладывается в целевую высоту полосы без
+ *     семьи, а пропорция рамки остаётся читаемой. После переразмещения
+ *     полосы пересобираются критерием v0.03.02a с ограничением
+ *     целостности семьи (границы полос не разрезают диапазон колонок).
+ *     resolveGroupOverlaps, shrinkBands, compactPerimeter и их контракты
+ *     не меняются: многоколоночная семья — обычный корневой юнит.
+ *
  * Функция чистая: архитектура не изменяется, возвращается новый словарь
  * позиций. Ручная раскладка не теряется — применение раскладки оформлено
  * как операция с историей (applyAutoLayout в projectStore), Ctrl+Z возвращает
@@ -299,7 +312,7 @@ export function computeAutoLayout(
     if (column) column.push(id);
     else columns.set(layer, [id]);
   }
-  const layers = [...columns.keys()].sort((a, b) => a - b);
+  let layers = [...columns.keys()].sort((a, b) => a - b);
   const rowOf = new Map<string, number>();
   const setRows = (): void => {
     for (const ids of columns.values()) {
@@ -556,10 +569,16 @@ export function computeAutoLayout(
   //    рисуются зеркально («змейкой»), чтобы связи на стыке полос были
   //    короткими. Число слоёв в полосе — перебором: пропорция ближе всего
   //    к целевой; при равенстве побеждает меньше полос (меньше стыков).
+  //    Габариты и выбор числа слоёв вынесены в локальные функции (v0.03.02l):
+  //    фаза B многоколоночных семей пересчитывает их по тем же правилам
+  //    после переразмещения, критерий v0.03.02a не меняется.
   const columnWidth = new Map<number, number>();
-  for (const layer of layers) {
-    columnWidth.set(layer, Math.max(...(columns.get(layer) ?? []).map((id) => sizeOf(id).width), 1));
-  }
+  const computeColumnWidth = (): void => {
+    for (const layer of layers) {
+      columnWidth.set(layer, Math.max(...(columns.get(layer) ?? []).map((id) => sizeOf(id).width), 1));
+    }
+  };
+  computeColumnWidth();
   const layerBottom = (layer: number): number => {
     let bottom = ORIGIN;
     for (const id of columns.get(layer) ?? []) {
@@ -585,33 +604,36 @@ export function computeAutoLayout(
     }
     return { width, height };
   };
-  let bandSize = layers.length; // одна лента — прежнее поведение
-  if (layers.length >= MIN_LAYERS_FOR_BANDS) {
-    // Критерий минимизации площади периметра (v0.03.02a): кандидат — число
-    // слоёв в полосе; метрики — площадь охватывающего прямоугольника
-    // (с боками под внешние системы) и отклонение пропорции от целевой.
-    // Читаемая пропорция ограничивает кандидатов: диаграмма-полоска или
-    // вытянутый столб имеют минимальную площадь, но плохо читаются.
-    const bandRatio = (size: number): number => {
-      const { width, height } = bandBounds(size);
-      return (width + sideExtent) / Math.max(height, 1);
+  const bandRatio = (size: number): number => {
+    const { width, height } = bandBounds(size);
+    return (width + sideExtent) / Math.max(height, 1);
+  };
+  const bandMetrics = (
+    size: number,
+  ): { area: number; deviation: number; ratio: number } => {
+    const { width, height } = bandBounds(size);
+    const ratio = (width + sideExtent) / Math.max(height, 1);
+    return {
+      area: (width + sideExtent) * Math.max(height, 1),
+      deviation: Math.abs(Math.log(ratio) - Math.log(TARGET_ASPECT)),
+      ratio,
     };
-    const bandMetrics = (
-      size: number,
-    ): { area: number; deviation: number; ratio: number } => {
-      const { width, height } = bandBounds(size);
-      const ratio = (width + sideExtent) / Math.max(height, 1);
-      return {
-        area: (width + sideExtent) * Math.max(height, 1),
-        deviation: Math.abs(Math.log(ratio) - Math.log(TARGET_ASPECT)),
-        ratio,
-      };
-    };
+  };
+  // Выбор числа слоёв в полосе — критерий минимизации площади (v0.03.02a):
+  // кандидат — число слоёв в полосе; метрики — площадь охватывающего
+  // прямоугольника (с боками под внешние системы) и отклонение пропорции
+  // от целевой. Читаемая пропорция ограничивает кандидатов: диаграмма-
+  // полоска или вытянутый столб имеют минимальную площадь, но плохо
+  // читаются. sizeAllowed — ограничение допустимых кандидатов (v0.03.02l,
+  // спека 012: целостность многоколоночных семей поверх критерия площади).
+  const chooseBandSize = (sizeAllowed: (size: number) => boolean): number => {
     const candidates: Array<{ size: number; area: number; deviation: number }> = [];
     for (let size = 1; size <= layers.length; size += 1) {
+      if (!sizeAllowed(size)) continue;
       const metrics = bandMetrics(size);
       candidates.push({ size, area: metrics.area, deviation: metrics.deviation });
     }
+    if (candidates.length === 0) return layers.length;
     const readable = candidates.filter((candidate) => {
       const ratio = bandRatio(candidate.size);
       return ratio >= READABLE_RATIO_MIN && ratio <= READABLE_RATIO_MAX;
@@ -625,61 +647,185 @@ export function computeAutoLayout(
         (candidate) => candidate.area <= minArea * AREA_TOLERANCE,
       );
       near.sort((a, b) => a.deviation - b.deviation || b.size - a.size);
-      bandSize = near[0].size;
-    } else {
-      // Читаемых кандидатов нет — прежний критерий: пропорция ближе всего
-      // к целевой; при равенстве побеждает меньше полос.
-      let best = bandMetrics(bandSize).deviation;
-      for (let candidate = bandSize - 1; candidate >= 1; candidate -= 1) {
-        const candidateDeviation = bandMetrics(candidate).deviation;
-        if (candidateDeviation < best - 1e-9) {
-          best = candidateDeviation;
-          bandSize = candidate;
-        }
+      return near[0].size;
+    }
+    // Читаемых допустимых кандидатов нет — прежний критерий: пропорция
+    // ближе всего к целевой; при равенстве побеждает меньше полос.
+    let bestSize = layers.length;
+    let bestDeviation = bandMetrics(bestSize).deviation;
+    for (let size = bestSize - 1; size >= 1; size -= 1) {
+      if (!sizeAllowed(size)) continue;
+      const deviation = bandMetrics(size).deviation;
+      if (deviation < bestDeviation - 1e-9) {
+        bestDeviation = deviation;
+        bestSize = size;
       }
     }
+    return bestSize;
+  };
+  let bandSize = layers.length; // одна лента — прежнее поведение
+  if (layers.length >= MIN_LAYERS_FOR_BANDS) {
+    bandSize = chooseBandSize(() => true);
   }
-  const bandCount = Math.ceil(layers.length / bandSize);
+  let bandCount = Math.ceil(layers.length / bandSize);
   // Полоса каждого слоя (v0.03.02i): для усадки полос — якорь и препятствия.
   const bandIndexOfLayer = new Map<number, number>();
-  layers.forEach((layer, index) => bandIndexOfLayer.set(layer, Math.floor(index / bandSize)));
   // Смещения полос по поперечной оси, высоты и ширины полос.
   const bandOffset: number[] = [];
   const bandHeight: number[] = [];
   const bandWidth: number[] = [];
-  let crossOffset = 0;
-  for (let b = 0; b < bandCount; b += 1) {
-    const bandLayers = layers.slice(b * bandSize, (b + 1) * bandSize);
-    let bottom = ORIGIN;
-    let w = 0;
-    for (const layer of bandLayers) {
-      bottom = Math.max(bottom, layerBottom(layer));
-      w += (columnWidth.get(layer) ?? 0) + COLUMN_GAP;
-    }
-    bandOffset.push(crossOffset);
-    bandHeight.push(bottom - ORIGIN);
-    bandWidth.push(w - COLUMN_GAP);
-    crossOffset += bottom - ORIGIN + BAND_GAP;
-  }
-  for (let b = 0; b < bandCount; b += 1) {
-    const bandLayers = layers.slice(b * bandSize, (b + 1) * bandSize);
-    const mirrored = b % 2 === 1;
-    const top = ORIGIN + bandOffset[b];
-    let localX = 0;
-    for (const layer of bandLayers) {
-      const width = columnWidth.get(layer) ?? 0;
-      const layerX = ORIGIN + (mirrored ? bandWidth[b] - localX - width : localX);
-      for (const id of columns.get(layer) ?? []) {
-        const raw = crossOf.get(id) ?? ORIGIN;
-        // Зеркалирование внутри полосы: ly' = h − ly − height, где ly —
-        // локальная поперечная координата от верха полосы.
-        const cross = mirrored
-          ? top + bandHeight[b] + ORIGIN - raw - sizeOf(id).height
-          : raw + bandOffset[b];
-        positions.set(id, { x: layerX, y: cross });
+  const rebuildBandStructures = (): void => {
+    bandCount = Math.ceil(layers.length / bandSize);
+    bandIndexOfLayer.clear();
+    layers.forEach((layer, index) => bandIndexOfLayer.set(layer, Math.floor(index / bandSize)));
+    bandOffset.length = 0;
+    bandHeight.length = 0;
+    bandWidth.length = 0;
+    let crossOffset = 0;
+    for (let b = 0; b < bandCount; b += 1) {
+      const bandLayers = layers.slice(b * bandSize, (b + 1) * bandSize);
+      let bottom = ORIGIN;
+      let w = 0;
+      for (const layer of bandLayers) {
+        bottom = Math.max(bottom, layerBottom(layer));
+        w += (columnWidth.get(layer) ?? 0) + COLUMN_GAP;
       }
-      localX += width + COLUMN_GAP;
+      bandOffset.push(crossOffset);
+      bandHeight.push(bottom - ORIGIN);
+      bandWidth.push(w - COLUMN_GAP);
+      crossOffset += bottom - ORIGIN + BAND_GAP;
     }
+  };
+  // Размещение слоёв по полосам (позиции канвы); зеркалирование нечётных
+  // полос («змейкой») — связь на стыке короткая.
+  const placeIntoBands = (): void => {
+    for (let b = 0; b < bandCount; b += 1) {
+      const bandLayers = layers.slice(b * bandSize, (b + 1) * bandSize);
+      const mirrored = b % 2 === 1;
+      const top = ORIGIN + bandOffset[b];
+      let localX = 0;
+      for (const layer of bandLayers) {
+        const width = columnWidth.get(layer) ?? 0;
+        const layerX = ORIGIN + (mirrored ? bandWidth[b] - localX - width : localX);
+        for (const id of columns.get(layer) ?? []) {
+          const raw = crossOf.get(id) ?? ORIGIN;
+          // Зеркалирование внутри полосы: ly' = h − ly − height, где ly —
+          // локальная поперечная координата от верха полосы.
+          const cross = mirrored
+            ? top + bandHeight[b] + ORIGIN - raw - sizeOf(id).height
+            : raw + bandOffset[b];
+          positions.set(id, { x: layerX, y: cross });
+        }
+        localX += width + COLUMN_GAP;
+      }
+    }
+  };
+  rebuildBandStructures();
+  placeIntoBands();
+
+  // Переразмещение семей по планам фазы B (v0.03.02l): колонки 1..K−1
+  // становятся НОВЫМИ слоями, вставленными в общий порядок справа от
+  // базового слоя семьи (входящие стрелки колонки 0 не удлиняются);
+  // члены вставленных колонок стягиваются вплотную от общей верхней
+  // границы семьи (T = min crossOf членов) в порядке обхода дерева —
+  // каждая колонка остаётся жёсткой копией прогона фазы A (стадия 3
+  // ставила членов юнита вплотную с ROW_GAP). Возвращает диапазоны
+  // слотов колонок многоколоночных семей — для ограничения целостности
+  // при пересборке полос.
+  const applyFamilyColumns = (
+    plans: FamilyColumnPlan[],
+  ): Array<{ from: number; to: number }> => {
+    const planByLayer = new Map<number, FamilyColumnPlan>();
+    for (const plan of plans) planByLayer.set(plan.baseLayer, plan);
+    const movedIds = new Set<string>();
+    for (const plan of plans) {
+      for (let c = 1; c < plan.k; c += 1) {
+        for (const id of plan.columnMembers[c]) movedIds.add(id);
+      }
+    }
+    const slotOfLayer = new Map<number, number>();
+    const newLayers: number[] = [];
+    const newColumns = new Map<number, string[]>();
+    for (const layer of layers) {
+      const slot = newLayers.length;
+      slotOfLayer.set(layer, slot);
+      const plan = planByLayer.get(layer);
+      newColumns.set(slot, (columns.get(layer) ?? []).filter((id) => !movedIds.has(id)));
+      newLayers.push(slot);
+      if (plan) {
+        for (let c = 1; c < plan.k; c += 1) {
+          newColumns.set(newLayers.length, plan.columnMembers[c]);
+          newLayers.push(newLayers.length);
+        }
+      }
+    }
+    for (const plan of plans) {
+      const top = Math.min(...plan.columnMembers.flat().map((id) => crossOf.get(id) ?? ORIGIN));
+      for (let c = 1; c < plan.k; c += 1) {
+        let y = top;
+        for (const id of plan.columnMembers[c]) {
+          crossOf.set(id, y);
+          y += sizeOf(id).height + ROW_GAP;
+        }
+      }
+    }
+    columns.clear();
+    for (const [slot, ids] of newColumns) columns.set(slot, ids);
+    layerOf.clear();
+    rowOf.clear();
+    for (const [slot, ids] of columns) {
+      ids.forEach((id, index) => {
+        layerOf.set(id, slot);
+        rowOf.set(id, index);
+      });
+    }
+    layers = newLayers;
+    return plans.map((plan) => {
+      const from = slotOfLayer.get(plan.baseLayer)!;
+      return { from, to: from + plan.k - 1 };
+    });
+  };
+
+  // 3б-бис. Многоколоночные семьи-горлышки (v0.03.02l, спецификация 012):
+  //     фаза B плана. Семья, задающая дно своей полосы одноколоночной рамкой,
+  //     укладывается в K соседних колонок (K = 2…4, минимальное подходящее) —
+  //     высота полосы перестаёт определяться семьёй. Отбор кандидатов,
+  //     выбор K и распределение членов — planFamilyColumns (детерминированы,
+  //     снимок критерия — на разбивке и координатах фазы A); переразмещение
+  //     членов и вставка колонок — applyFamilyColumns. Затем упаковка полос
+  //     выполняется заново по новым габаритам с ограничением целостности
+  //     семьи (кандидаты bandSize, разрезающие диапазон колонок семьи,
+  //     отсекаются); стадия 1б/2/3 не пересчитываются. Дальше — существующие
+  //     стадии 3в/3г/4/5 без правок: многоколоночная семья — обычный
+  //     корневой юнит (правила препятствий рассчитаны на рамки в нескольких
+  //     колонках — как до v0.03.01m).
+  const familyPlans = planFamilyColumns({
+    architecture,
+    sizeOf,
+    internalIds,
+    rootGroupOf: rootGroupOfBlock,
+    layerOf,
+    columns,
+    layers,
+    crossOf,
+    bandSize,
+    bandOffset,
+    bandHeight,
+    columnWidth,
+  });
+  if (familyPlans.length > 0) {
+    const familyRanges = applyFamilyColumns(familyPlans);
+    computeColumnWidth();
+    bandSize =
+      layers.length >= MIN_LAYERS_FOR_BANDS
+        ? chooseBandSize((size) =>
+            familyRanges.every(
+              (range) => Math.floor(range.from / size) === Math.floor(range.to / size),
+            ),
+          )
+        : layers.length;
+    rebuildBandStructures();
+    placeIntoBands();
   }
 
   // 3в. Разрешение наложений рамок ЛГ (v0.03.01k): слоёная раскладка не
@@ -781,6 +927,314 @@ function frameRect(
     maxRight = ORIGIN + NODE_ESTIMATED_WIDTH;
   }
   return { minX, maxRight };
+}
+
+/* -------------------------------------------------------------------- */
+/* Многоколоночная укладка семей-горлышек (v0.03.02l, спека 012)         */
+/* -------------------------------------------------------------------- */
+
+/** Атомарный юнит семьи при многоколоночной укладке (спека 012): прямой
+ *  ДБ-член или поддерево вложенной ЛГ целиком (вложенная ЛГ не делится —
+ *  уточнение 23.12.2026). */
+interface FamilyUnit {
+  /** ДБ юнита в порядке обхода (у прямого члена — один id). */
+  memberIds: string[];
+  /** Вложенная ЛГ (юнит-поддерево) или null — прямой ДБ-член. */
+  groupId: string | null;
+}
+
+/** План многоколоночной укладки семьи-горлышка (спека 012, фаза B). */
+interface FamilyColumnPlan {
+  /** Корневая ЛГ семьи. */
+  rootId: string;
+  /** Базовый слой семьи на разбивке фазы A (колонка 0 остаётся в нём). */
+  baseLayer: number;
+  /** Число колонок (2 ≤ K ≤ 4). */
+  k: number;
+  /** Члены по колонкам в порядке обхода дерева ЛГ (колоночное заполнение). */
+  columnMembers: string[][];
+}
+
+/** Контекст фазы A для отбора семей-горлышек (спека 012). */
+interface FamilyPlanningContext {
+  architecture: Pick<Architecture, 'blocks' | 'edges' | 'groups'>;
+  sizeOf: (id: string) => LayoutSize;
+  internalIds: Set<string>;
+  /** Корневая ЛГ блока (юнит раскладки); нет — несгруппированный ДБ. */
+  rootGroupOf: Map<string, string>;
+  layerOf: Map<string, number>;
+  columns: Map<number, string[]>;
+  layers: number[];
+  /** Поперечные координаты фазы A (стадия 3, нормировка к ORIGIN). */
+  crossOf: Map<string, number>;
+  bandSize: number;
+  bandOffset: number[];
+  bandHeight: number[];
+  columnWidth: Map<number, number>;
+}
+
+/**
+ * Отбор семей-горлышек и выбор числа колонок (v0.03.02l, спека 012:
+ * фазы «отбор кандидатов» и «выбор K» плана, снимок на фазе A).
+ *
+ * Кандидат — корневая семья, чья ФАКТИЧЕСКАЯ одноколоночная рамка
+ * (computeGroupGeometry: union прямых членов и рамок вложенных ЛГ +
+ * LG_FRAME_PADDING) на разбивке и координатах фазы A СТРОГО выступает за
+ * «дно полосы без семьи» — максимум низов чужих юнитов полосы (другие
+ * семьи и несгруппированные ДБ); нет чужих юнитов — верх полосы. Семьи
+ * из 1–2 членов и пустые ЛГ — не кандидаты. K —
+ * минимальное из 2…4, при котором (а) оценённая высота рамки не превышает
+ * * целевой высоты полосы без семьи (дно полосы без семьи минус верх
+ * полосы) и (б) пропорция рамки читаемая (READABLE_RATIO_MIN…MAX);
+ * подходящего K нет — семья остаётся одноколоночной.
+ *
+ * Оценка габаритов при K колонках — union-семантика computeGroupGeometry:
+ * колонка семьи — жёсткая копия непрерывного прогона членов фазы A
+ * (стадия 3 ставила членов юнита вплотную с ROW_GAP, поэтому охваты
+ * атомарных юнитов переносятся сдвигом), рамка = union охватов колонок
+ * с отступом LG_FRAME_PADDING с каждой стороны; распределение юнитов по
+ * колонкам — колоночное заполнение в порядке обхода дерева с балансировкой
+ * (цель — totalHeight / K). Все сравнения детерминированы; одна
+ * расширяющаяся семья на базовый слой (первая по идентификатору) —
+ * иначе колонки второй семьи разорвали бы соседство первой.
+ *
+ * Чистая функция: контекст не изменяется. Снимок критерия фиксируется
+ * на фазе A; повторный отбор в той же операции автораскладки не
+ * выполняется (детерминированный лимит — одна фаза B, см. план 012).
+ */
+function planFamilyColumns(ctx: FamilyPlanningContext): FamilyColumnPlan[] {
+  const groups = ctx.architecture.groups ?? [];
+  if (groups.length === 0) return [];
+  const expandedArch: Pick<Architecture, 'blocks' | 'groups'> = {
+    ...ctx.architecture,
+    groups: groups.map((g) => ({ ...g, collapsed: false })),
+  };
+  const visibility = computeGroupVisibility(expandedArch);
+  // Геометрия в «сыром» поперечном пространстве (crossOf без сдвига полос
+  // и зеркалирования): высоты и ширины рамок инвариантны к зеркалированию,
+  // а критерий горлышка и цели K выражаются через raw-координаты (низ
+  // зеркальной полосы = C0 − raw, см. placeIntoBands).
+  const rawRects = new Map<string, LgRect>();
+  for (const [id, cross] of ctx.crossOf) {
+    const size = ctx.sizeOf(id);
+    rawRects.set(id, { x: 0, y: cross, width: size.width, height: size.height });
+  }
+  const geometry = computeGroupGeometry(expandedArch, rawRects, visibility);
+
+  // Низы блоков каждой полосы на позициях фазы A и их корневые семьи:
+  // «дно полосы без семьи» для кандидата — максимум низов ЧУЖИХ юнитов
+  // (другие семьи и несгруппированные ДБ); нет чужих юнитов — верх полосы
+  // (глубина 0). Низ в размещённых координатах: чётная полоса — raw +
+  // сдвиг полосы; зеркальная — C0 − raw (см. placeIntoBands).
+  const bandCount = Math.ceil(ctx.layers.length / ctx.bandSize);
+  const bandTopOf = (band: number): number => ORIGIN + (ctx.bandOffset[band] ?? 0);
+  const bandBlockBottoms = new Map<number, Array<{ root: string | null; bottom: number }>>();
+  for (let band = 0; band < bandCount; band += 1) {
+    const mirrored = band % 2 === 1;
+    const bandTop = bandTopOf(band);
+    // Константа зеркала: y' = C0 − raw (см. placeIntoBands).
+    const mirrorC0 = bandTop + (ctx.bandHeight[band] ?? 0) + ORIGIN;
+    const entries: Array<{ root: string | null; bottom: number }> = [];
+    for (const layer of ctx.layers.slice(band * ctx.bandSize, (band + 1) * ctx.bandSize)) {
+      for (const id of ctx.columns.get(layer) ?? []) {
+        const raw = ctx.crossOf.get(id) ?? ORIGIN;
+        const bottom = mirrored
+          ? mirrorC0 - raw
+          : raw + ctx.sizeOf(id).height + (ctx.bandOffset[band] ?? 0);
+        entries.push({ root: ctx.rootGroupOf.get(id) ?? null, bottom });
+      }
+    }
+    bandBlockBottoms.set(band, entries);
+  }
+  // Дно полосы без семьи-кандидата: максимум низов чужих блоков полосы.
+  const bandFloorWithout = (band: number, rootId: string): number => {
+    let floor = bandTopOf(band);
+    for (const entry of bandBlockBottoms.get(band) ?? []) {
+      if (entry.root === rootId) continue; // члены семьи-кандидата — не «чужие»
+      floor = Math.max(floor, entry.bottom);
+    }
+    return floor;
+  };
+
+  // Структура семей: прямые ДБ-члены и дети-ЛГ (по id — детерминизм).
+  const knownGroupIds = new Set(groups.map((g) => g.id));
+  const directBlocks = new Map<string, string[]>();
+  for (const block of ctx.architecture.blocks) {
+    if (block.external) continue;
+    if (!block.groupId || !knownGroupIds.has(block.groupId)) continue;
+    const list = directBlocks.get(block.groupId);
+    if (list) list.push(block.id);
+    else directBlocks.set(block.groupId, [block.id]);
+  }
+  for (const list of directBlocks.values()) list.sort((a, b) => a.localeCompare(b));
+  const childGroups = new Map<string, string[]>();
+  for (const group of groups) {
+    if (!group.parentId || !knownGroupIds.has(group.parentId)) continue;
+    const list = childGroups.get(group.parentId);
+    if (list) list.push(group.id);
+    else childGroups.set(group.parentId, [group.id]);
+  }
+  for (const list of childGroups.values()) list.sort((a, b) => a.localeCompare(b));
+  // Атомарные юниты семьи в порядке обхода дерева: прямые члены, затем
+  // поддерево каждой вложенной ЛГ целиком (конкатенация = прогон семьи).
+  const atomicUnitsOf = (rootId: string): FamilyUnit[] => {
+    const units: FamilyUnit[] = [];
+    for (const id of directBlocks.get(rootId) ?? []) {
+      units.push({ memberIds: [id], groupId: null });
+    }
+    for (const child of childGroups.get(rootId) ?? []) {
+      units.push({
+        memberIds: subtreeBlockIds(expandedArch, child).filter((id) => ctx.internalIds.has(id)),
+        groupId: child,
+      });
+    }
+    return units;
+  };
+  // Высота прогона юнита при вплотной укладке (фаза A: члены юнита стоят
+  // вплотную с ROW_GAP — стадия 3).
+  const unitRunHeight = (unit: FamilyUnit): number => {
+    let sum = 0;
+    for (const id of unit.memberIds) sum += ctx.sizeOf(id).height;
+    return sum + Math.max(unit.memberIds.length - 1, 0) * ROW_GAP;
+  };
+  // Колоночное заполнение с балансировкой: границы колонок — по кумулятивной
+  // высоте прогонов юнитов (цель — total / K на колонку); юниты атомарны
+  // (не делятся между колонками). Детерминировано: границы — первые индексы,
+  // чья кумулятивная высота достигает доли r/K (остаток колонок — не пустые).
+  const distributeUnits = (units: FamilyUnit[], k: number): FamilyUnit[][] => {
+    const heights = units.map(unitRunHeight);
+    // prefixEnd[i] — кумулятивная высота прогона первых i юнитов (с зазорами).
+    const prefixEnd: number[] = [0];
+    for (let i = 1; i <= units.length; i += 1) {
+      prefixEnd.push(prefixEnd[i - 1] + heights[i - 1] + (i > 1 ? ROW_GAP : 0));
+    }
+    const total = prefixEnd[units.length];
+    const bounds: number[] = [0];
+    for (let r = 1; r < k; r += 1) {
+      const ideal = (total * r) / k;
+      let b = bounds[r - 1] + 1;
+      const cap = units.length - (k - r);
+      while (b < cap && prefixEnd[b] < ideal - 1e-6) b += 1;
+      bounds.push(b);
+    }
+    bounds.push(units.length);
+    const columnUnits: FamilyUnit[][] = [];
+    for (let r = 0; r < k; r += 1) {
+      columnUnits.push(units.slice(bounds[r], bounds[r + 1]));
+    }
+    return columnUnits;
+  };
+  // Оценка габаритов рамки при данном распределении: колонки стягиваются
+  // от общей верхней границы T; охват юнита переносится сдвигом (жёсткая
+  // копия прогона фазы A); рамка = union охватов колонок + отступ.
+  const estimateFrameAt = (
+    columnUnits: FamilyUnit[][],
+    baseLayerWidth: number,
+  ): { height: number; width: number } | null => {
+    const memberIds = columnUnits.flat().flatMap((unit) => unit.memberIds);
+    if (memberIds.length === 0) return null;
+    const top = Math.min(...memberIds.map((id) => ctx.crossOf.get(id) ?? ORIGIN));
+    let coverTop = Infinity;
+    let coverBottom = -Infinity;
+    let maxUnitWidth = 0;
+    for (const column of columnUnits) {
+      let y = top;
+      for (const unit of column) {
+        const memberMin = Math.min(...unit.memberIds.map((id) => ctx.crossOf.get(id) ?? ORIGIN));
+        if (unit.groupId) {
+          const rect = geometry.get(unit.groupId)?.rect;
+          if (!rect) return null;
+          coverTop = Math.min(coverTop, y + rect.y - memberMin);
+          coverBottom = Math.max(coverBottom, y + rect.y + rect.height - memberMin);
+          maxUnitWidth = Math.max(maxUnitWidth, rect.width);
+        } else {
+          const size = ctx.sizeOf(unit.memberIds[0]);
+          coverTop = Math.min(coverTop, y);
+          coverBottom = Math.max(coverBottom, y + size.height);
+          maxUnitWidth = Math.max(maxUnitWidth, size.width);
+        }
+        y += unitRunHeight(unit) + ROW_GAP;
+      }
+    }
+    // Ширина: (K−1) шагов колонок базового слоя (чужие юниты слоя могут
+    // быть шире — консервативная оценка) + охват самого широкого юнита.
+    const height = coverBottom - coverTop + LG_FRAME_PADDING * 2;
+    const width =
+      (columnUnits.length - 1) * (baseLayerWidth + COLUMN_GAP) +
+      maxUnitWidth +
+      LG_FRAME_PADDING * 2;
+    return { height, width };
+  };
+
+  // Отбор кандидатов и выбор K по корневым ЛГ (по возрастанию id).
+  const plans: FamilyColumnPlan[] = [];
+  for (const rootId of groups
+    .filter((g) => !g.parentId || !knownGroupIds.has(g.parentId))
+    .map((g) => g.id)
+    .sort((a, b) => a.localeCompare(b))) {
+    const members = subtreeBlockIds(expandedArch, rootId).filter((id) => ctx.internalIds.has(id));
+    // Семьи из 1–2 членов и пустые ЛГ — не кандидаты (граничные случаи спеки).
+    if (members.length < 3) continue;
+    const layer = ctx.layerOf.get(members[0]);
+    if (layer === undefined) continue;
+    // Семья свернута в один слой (стадия 1б) — иначе не кандидат.
+    let sameLayer = true;
+    for (const id of members) {
+      if (ctx.layerOf.get(id) !== layer) {
+        sameLayer = false;
+        break;
+      }
+    }
+    if (!sameLayer) continue;
+    const layerIndex = ctx.layers.indexOf(layer);
+    if (layerIndex < 0) continue;
+    const band = Math.floor(layerIndex / ctx.bandSize);
+    const cover = geometry.get(rootId)?.rect;
+    if (!cover) continue;
+    const bandTop = bandTopOf(band);
+    const mirrored = band % 2 === 1;
+    const mirrorC0 = bandTop + (ctx.bandHeight[band] ?? 0) + ORIGIN;
+    const frameBottom = mirrored
+      ? mirrorC0 - cover.y
+      : cover.y + cover.height + (ctx.bandOffset[band] ?? 0);
+    const floor = bandFloorWithout(band, rootId);
+    // Горлышко: рамка СТРОГО выступает за дно полосы без семьи-кандидата.
+    if (!(frameBottom > floor)) continue;
+    const targetHeight = floor - bandTop;
+    const units = atomicUnitsOf(rootId);
+    const maxK = Math.min(4, units.length);
+    let chosen = 1;
+    for (let k = 2; k <= maxK; k += 1) {
+      const columnUnits = distributeUnits(units, k);
+      const estimate = estimateFrameAt(columnUnits, ctx.columnWidth.get(layer) ?? 0);
+      if (!estimate) continue;
+      if (estimate.height > targetHeight) continue;
+      const ratio = estimate.width / Math.max(estimate.height, 1);
+      if (ratio < READABLE_RATIO_MIN || ratio > READABLE_RATIO_MAX) continue;
+      chosen = k;
+      break;
+    }
+    if (chosen < 2) continue;
+    const columnUnits = distributeUnits(units, chosen);
+    plans.push({
+      rootId,
+      baseLayer: layer,
+      k: chosen,
+      columnMembers: columnUnits.map((column) => column.flatMap((unit) => unit.memberIds)),
+    });
+  }
+  // Одна расширяющаяся семья на базовый слой (первая по идентификатору):
+  // колонки второй семьи из того же слоя разорвали бы соседство колонок
+  // первой. Отброшенная семья остаётся одноколоночной до следующей
+  // операции автораскладки.
+  const claimedLayers = new Set<number>();
+  const result: FamilyColumnPlan[] = [];
+  for (const plan of plans) {
+    if (claimedLayers.has(plan.baseLayer)) continue;
+    claimedLayers.add(plan.baseLayer);
+    result.push(plan);
+  }
+  return result;
 }
 
 /** Элемент прохода разрешения наложений: рамка ЛГ или несгруппированный ДБ. */

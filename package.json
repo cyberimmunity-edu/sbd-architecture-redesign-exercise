@@ -1,6 +1,6 @@
 {
   "name": "nextjs_tailwind_shadcn_ts",
-  "version": "0.03.02l",
+  "version": "0.03.02m",
   "private": true,
   "bin": {
     "skib": "cli/skib.mjs"
