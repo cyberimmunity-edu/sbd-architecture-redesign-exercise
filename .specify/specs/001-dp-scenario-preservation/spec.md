@@ -67,15 +67,15 @@
 
 | AC | Требование (ФТ) | Тест (файл, имя) | Статус |
 |---|---|---|---|
-| AC-1 | ФТ-1, ФТ-5 | tests/unit/dp-scenario.test.ts — T-U-01: все стрелки PASS и сценарий PASS | план |
-| AC-2 | ФТ-1, ФТ-3 | tests/unit/dp-scenario.test.ts — T-U-02: отсутствующее/обратное ребро даёт FAIL с диагностикой | план |
-| AC-3 | ФТ-1, ФТ-4 | tests/unit/dp-scenario.test.ts — T-U-03: loop/cond/group, ветви и смешанный FAIL+UNKNOWN | план |
-| AC-4 | ФТ-2 | tests/unit/dp-scenario.test.ts — T-U-04: случай A (сохранённый ID); случай C — отсутствующий ID после split/merge даёт UNKNOWN без name/number fallback; случай B в v1 не встречается (явных связей в модели нет) | план |
-| AC-5 | ФТ-6 | tests/unit/dp-scenario.test.ts — T-U-05 + E2E: немутативность при просмотре | план |
-| AC-6 | ФТ-1, ФТ-2, ФТ-4 | tests/unit/dp-scenario.test.ts — T-U-06: пустые данные, dangling ID и участник вне lifelines | план |
-| сквозной | НФТ | tests/e2e/ — просмотр результата валидации без изменения модели | план |
+| AC-1 | ФТ-1, ФТ-5 | tests/unit/dp-scenario.test.ts — T-U-01: все стрелки PASS и сценарий PASS | PASS 23.12.2026 |
+| AC-2 | ФТ-1, ФТ-3 | tests/unit/dp-scenario.test.ts — T-U-02: отсутствующее/обратное ребро даёт FAIL с диагностикой | PASS 23.12.2026 |
+| AC-3 | ФТ-1, ФТ-4 | tests/unit/dp-scenario.test.ts — T-U-03: loop/cond/group, ветви и смешанный FAIL+UNKNOWN | PASS 23.12.2026 |
+| AC-4 | ФТ-2 | tests/unit/dp-scenario.test.ts — T-U-04: случай A (сохранённый ID); случай C — отсутствующий ID после split/merge даёт UNKNOWN без name/number fallback; случай B в v1 не встречается (явных связей в модели нет) | PASS 23.12.2026 |
+| AC-5 | ФТ-6 | tests/unit/dp-scenario.test.ts — T-U-05 (PASS 23.12.2026) + E2E T-E-01 (tests/e2e/sequences.spec.ts): немутативность при просмотре | unit PASS 23.12.2026; E2E план |
+| AC-6 | ФТ-1, ФТ-2, ФТ-4 | tests/unit/dp-scenario.test.ts — T-U-06: пустые данные, dangling ID и участник вне lifelines | PASS 23.12.2026 |
+| сквозной | НФТ | tests/e2e/sequences.spec.ts — T-E-01: просмотр результата валидации без изменения модели | план |
 
-Статусы «план» честны: тесты не реализованы в рамках Issue #11; их реализация — пилот (Этап 2) после утверждения этой спецификации. Строка «сквозной» — процессное условие end-to-end покрытия (НФТ), не отдельный AC.
+Acceptance-first: unit-тесты T-U-01…T-U-07 написаны до реализации (RED→GREEN, 23/23 локально, 23.12.2026); E2E T-E-01 и полный CI-гейт выполняются в GitHub Actions (локальная песочница без браузера). Checksum матрицы: test-checksums.txt. Строка «сквозной» — процессное условие end-to-end покрытия (НФТ), не отдельный AC.
 
 ## Принятые решения владельца (22.12.2026)
 

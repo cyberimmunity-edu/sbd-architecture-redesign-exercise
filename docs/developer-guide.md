@@ -248,6 +248,20 @@ zod 4, js-yaml 5, порты dev/preview 3000/4173 (переопределяют
   `perimeterDensity` — метрика плотности (сумма площадей видимых ДБ /
   площадь рамки периметра) с порогами по сэмплам в `tests/unit/layout.test.ts`
   (T-U-06). Все функции чистые и детерминированные.
+- **Сценарный check ДП (v0.03.02j, спецификация 001, Issue #5)** —
+  `src/engine/dp-scenario.ts`: `checkDpScenario`/`checkDpScenarios` — чистые
+  функции проверки сохранения сценариев ДП при редизайне ДАП. Каждый шаг
+  (`SeqArrow` в порядке `diagram.arrows`) проверяется независимо: участники
+  только по точному `Block.id` (случай A AC-4; `matchDomain` — механизм
+  импорта, не lineage), строгое направление рёбер, self-стрелки без рёбер;
+  блоки — общий helper `blockStructureProblem` (паритет с E-605,
+  `validateSequencesRows` переиспользует его же). Статусы
+  PASS/FAIL/UNKNOWN агрегируются FAIL > UNKNOWN > PASS; сценарий без
+  стрелок не получает PASS. UI: блок «Сценарии» в `SeqValidation`
+  (`SeqRightPanel.tsx`), результат только читается (К-07), UNKNOWN не
+  триггерит `addMissingEdgesToDap`. Тесты:
+  `tests/unit/dp-scenario.test.ts` (T-U-01…07, acceptance-first),
+  E2E T-E-01 в `tests/e2e/sequences.spec.ts`.
 - **Трассировка (edgeRouting.ts, Canvas.tsx)** — форма стрелок рассчитывается
   централизованно в Canvas.tsx (последовательно по id): `computeRoutePath`
   принимает `penalty` — общую на кадр решётку мягких штрафов
