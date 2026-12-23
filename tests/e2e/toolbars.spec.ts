@@ -120,6 +120,34 @@ test('автоскрытие боковых панелей — рейки, ра�
   await expect(page.getByTestId('panel-rail-right')).toHaveCount(0);
 });
 
+test('режим названий канвы переключается, применяется к доменам и ЛГ и сохраняется', async ({ page }) => {
+  const domainLabel = page.getByTestId('domain-label-blk-plan');
+  const groupLabel = page.getByTestId('lg-label-lg-1');
+
+  // Полные имена присутствуют в DOM; wrap — режим по умолчанию.
+  await expect(domainLabel).toHaveText('Планировщик');
+  await expect(groupLabel).toHaveText('Контур управления движением');
+  await expect(domainLabel).toHaveCSS('white-space', 'normal');
+  await expect(groupLabel).toHaveCSS('white-space', 'normal');
+
+  await page.getByTestId('canvas-label-mode').click();
+  await page.getByTestId('canvas-label-ellipsis').click();
+  await expect(domainLabel).toHaveCSS('text-overflow', 'ellipsis');
+  await expect(groupLabel).toHaveCSS('text-overflow', 'ellipsis');
+
+  const stored = JSON.parse((await page.evaluate(() => window.localStorage.getItem('skib-appearance-v1')))!);
+  expect(stored.canvasLabelMode).toBe('ellipsis');
+  await page.reload();
+  await page.getByTestId('demo-project').click();
+  await page.getByTestId('demo-robot').click();
+  await expect(page.getByTestId('domain-label-blk-plan')).toHaveCSS('text-overflow', 'ellipsis');
+  await expect(page.getByTestId('lg-label-lg-1')).toHaveCSS('text-overflow', 'ellipsis');
+
+  await page.getByTestId('canvas-label-mode').click();
+  await page.getByTestId('canvas-label-wrap').click();
+  await expect(page.getByTestId('domain-label-blk-plan')).toHaveCSS('white-space', 'normal');
+});
+
 test('перетаскивание тулбара меняет порядок и сохраняется между перезагрузками', async ({ page }) => {
   const firstToolbar = page.locator('[data-testid^="toolbar-"]').first();
   await expect(firstToolbar).toHaveAttribute('data-testid', 'toolbar-edit');
