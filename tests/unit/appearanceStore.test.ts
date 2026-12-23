@@ -39,6 +39,7 @@ function resetStore() {
     iconOnly: false,
     autoHideToolbars: false,
     autoHidePanels: false,
+    canvasLabelMode: 'wrap',
     hydrated: false,
   });
 }
@@ -96,6 +97,16 @@ describe('Хранилище настроек оформления (v0.02.02)', 
     expect(stored).toMatchObject({ iconOnly: true, autoHideToolbars: true, autoHidePanels: true });
   });
 
+  it('Режим названий канвы: wrap по умолчанию, выбор сохраняется и восстанавливается', () => {
+    expect(useAppearanceStore.getState().canvasLabelMode).toBe('wrap');
+    useAppearanceStore.getState().setCanvasLabelMode('ellipsis');
+    const storage = (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage;
+    expect(JSON.parse(storage.getItem(KEY)!)).toMatchObject({ canvasLabelMode: 'ellipsis' });
+    resetStore();
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().canvasLabelMode).toBe('ellipsis');
+  });
+
   it('Гидратация: настройки восстанавливаются из localStorage', () => {
     const storage = (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage;
     storage.setItem(
@@ -106,6 +117,7 @@ describe('Хранилище настроек оформления (v0.02.02)', 
         iconOnly: true,
         autoHideToolbars: true,
         autoHidePanels: true,
+        canvasLabelMode: 'ellipsis',
       }),
     );
     useAppearanceStore.getState().hydrate();
@@ -116,6 +128,7 @@ describe('Хранилище настроек оформления (v0.02.02)', 
     expect(state.iconOnly).toBe(true);
     expect(state.autoHideToolbars).toBe(true);
     expect(state.autoHidePanels).toBe(true);
+    expect(state.canvasLabelMode).toBe('ellipsis');
   });
 
   it('Гидратация: повреждённые данные и неизвестные тулбары отбрасываются', () => {
