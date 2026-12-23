@@ -1,6 +1,6 @@
 # Спецификация: проверка сохранения сценариев ДП при редизайне ДАП (пилот SDD)
 
-> Каталог фичи: `.specify/specs/001-dp-scenario-preservation/` · Статус: **утверждена 22.12.2026, владельцем по итогам решений PR #22/#23** (plan/readiness/test-plan/tasks подготовлены отдельно, implementation gate остаётся закрытым до их review)
+> Каталог фичи: `.specify/specs/001-dp-scenario-preservation/` · Статус: **на проверке** (реализация завершена 23.12.2026: owner approval плана получено 23.12.2026, независимый review — принято с замечаниями, review.md; полный CI make check на ветке feat/dp-scenario-preservation — success, run 51251877321)
 > Связанный Issue: https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/issues/5
 > Пилотная спецификация по стандарту SDD (Issue #11 §9). Функциональная реализация в рамках Issue #11 НЕ ведётся — только спецификация и тест-план.
 > Требования Issue #5 остаются источником фичи; этот документ формализует их по шаблону и не добавляет скрытых требований.
@@ -71,9 +71,9 @@
 | AC-2 | ФТ-1, ФТ-3 | tests/unit/dp-scenario.test.ts — T-U-02: отсутствующее/обратное ребро даёт FAIL с диагностикой | PASS 23.12.2026 |
 | AC-3 | ФТ-1, ФТ-4 | tests/unit/dp-scenario.test.ts — T-U-03: loop/cond/group, ветви и смешанный FAIL+UNKNOWN | PASS 23.12.2026 |
 | AC-4 | ФТ-2 | tests/unit/dp-scenario.test.ts — T-U-04: случай A (сохранённый ID); случай C — отсутствующий ID после split/merge даёт UNKNOWN без name/number fallback; случай B в v1 не встречается (явных связей в модели нет) | PASS 23.12.2026 |
-| AC-5 | ФТ-6 | tests/unit/dp-scenario.test.ts — T-U-05 (PASS 23.12.2026) + E2E T-E-01 (tests/e2e/sequences.spec.ts): немутативность при просмотре | unit PASS 23.12.2026; E2E план |
+| AC-5 | ФТ-6 | tests/unit/dp-scenario.test.ts — T-U-05 (PASS 23.12.2026) + E2E T-E-01 (tests/e2e/sequences.spec.ts): немутативность при просмотре | PASS 23.12.2026 (unit + E2E T-E-01, CI run 51251877321) |
 | AC-6 | ФТ-1, ФТ-2, ФТ-4 | tests/unit/dp-scenario.test.ts — T-U-06: пустые данные, dangling ID и участник вне lifelines | PASS 23.12.2026 |
-| сквозной | НФТ | tests/e2e/sequences.spec.ts — T-E-01: просмотр результата валидации без изменения модели | план |
+| сквозной | НФТ | tests/e2e/sequences.spec.ts — T-E-01: просмотр результата валидации без изменения модели | PASS 23.12.2026 (CI run 51251877321) |
 
 Acceptance-first: unit-тесты T-U-01…T-U-07 написаны до реализации (RED→GREEN, 23/23 локально, 23.12.2026); E2E T-E-01 и полный CI-гейт выполняются в GitHub Actions (локальная песочница без браузера). Checksum матрицы: test-checksums.txt. Строка «сквозной» — процессное условие end-to-end покрытия (НФТ), не отдельный AC.
 

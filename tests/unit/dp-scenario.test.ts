@@ -307,7 +307,7 @@ describe('T-U-04: точный ID работает; отсутствующий l
     project.sequences = [diagram];
     const result = checkDpScenario(diagram, project);
     expect(result.steps[0].status).toBe('UNKNOWN');
-    expect(result.reason ?? '').toContain('');
+    expect(result.steps[0].reason).toContain('случай C');
     expect(result.status).toBe('UNKNOWN');
   });
 });

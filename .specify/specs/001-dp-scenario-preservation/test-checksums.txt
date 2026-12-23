@@ -1,18 +1,21 @@
 # Контрольные суммы матрицы приёмки — спецификация 001-dp-scenario-preservation (Issue #5)
 
-Зафиксировано до прогона acceptance-тестов (T-02, 23.12.2026).
-Тесты T-U-01…T-U-07 написаны ДО реализации (RED→GREEN), матрица — в test-plan.md.
+Зафиксировано до прогона acceptance-тестов (T-02, 23.12.2026); обновлено 23.12.2026
+после перемаркировки статусной колонки spec.md (условия приёмки не менялись).
 
 Воспроизведение (из корня репозитория):
   sha256sum .specify/specs/001-dp-scenario-preservation/spec.md \
            .specify/specs/001-dp-scenario-preservation/test-plan.md \
            tests/unit/dp-scenario.test.ts
 
-a99b949c55bd54e800e07f2dff9eb41c521b14be76d2c12f6782ba406f245631  .specify/specs/001-dp-scenario-preservation/spec.md
+1046c5c82c01031e7913517b94625d99c19dbb351e0422897ff45bf9395f676f  .specify/specs/001-dp-scenario-preservation/spec.md
 95a7f9689baac48c8d0a5bc4b918e46bbd747554c333efab98290ced56677cb4  .specify/specs/001-dp-scenario-preservation/test-plan.md
-b078913f1ea005a885e8134a287faab5ceac2599ec64b7d3b269acb63d088dfe  tests/unit/dp-scenario.test.ts
+f92424e5066b546613dec8904c40332ec0863765a4c6dd1925ba45a298fcd8cf  tests/unit/dp-scenario.test.ts
 
-Независимый проверяющий сверяет эти суммы с актуальными файлами до зачёта
-приёмки: изменение матрицы AC/тестов после реализации без обновления этого
-файла — процессное нарушение (тесты, созданные после production-implementation,
-не считаются acceptance-first, test-plan.md «Контрольная сумма условий»).
+Pre-implementation фиксация (коммит 816726b): test-plan.md 95a7f968… —
+совпадает с текущей: матрица условий не менялась (acceptance-first).
+tests/unit/dp-scenario.test.ts обновлён по замечанию независимого review
+(замечание 3: фиктивный assert toContain('') заменён содержательной
+проверкой причины «случай C» — усиление, не ослабление; pre-implementation
+сумма b078913f…). Сумма spec.md обновлена: менялись только стадия и
+статусная колонка трассировки.

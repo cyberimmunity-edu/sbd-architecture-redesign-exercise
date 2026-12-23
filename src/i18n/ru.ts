@@ -582,8 +582,6 @@ export const ru = {
     scenarioStatusPass: 'PASS',
     scenarioStatusFail: 'FAIL',
     scenarioStatusUnknown: 'UNKNOWN',
-    scenarioStepCol: 'Шаг',
-    scenarioAggregated: 'Итог',
     scenarioStepsToggle: (n: number) => `Шаги (${n})`,
     addMissingEdges: 'Добавить недостающие связи в ДАП',
     addMissingEdgesDone: (n: number) => `Добавлено связей в ДАП: ${n}`,
