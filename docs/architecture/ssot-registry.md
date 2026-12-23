@@ -34,7 +34,7 @@
 | Контрольные числа примеров | `AGENTS.md` §3 | — (не дублировать) | владелец проекта | `make cli` (смоук 486/943), `fixtures.test.ts` |
 | Совместимость и миграция форматов | `docs/architecture/invariants.md` (раздел совместимости) | CHANGELOG.md | владелец проекта | unit-тесты на старые файлы |
 | Статус и история изменений кода | `CHANGELOG.md` | GitHub Releases/Pages | владелец проекта | review PR |
-| Пользовательская документация поведения | `docs/user-guide.md`, `docs/developer-guide.md`, `docs/teacher-guide.md`, `docs/testing-guide.md` | `docs/img/*` | владелец проекта | review PR (док должен соответствовать фактическому поведению) |
+| Пользовательская и эксплуатационная документация поведения | `docs/user-guide.md`, `docs/developer-guide.md`, `docs/teacher-guide.md`, `docs/testing-guide.md`, `docs/deployment-guide.md`, `docs/github-pages.md` | `docs/img/*` | владелец проекта | review PR (док должен соответствовать фактическому поведению) |
 | Справочник ИИ-агента | `docs/ai-integration.md` | `AGENTS.md` (ссылка) | владелец проекта | review PR |
 | Навыки агентов и шаблоны | `.agents/skills/`, `.agents/templates/` | — | владелец проекта | `make check-sdd` (каталог, 12 навыков, 8 разделов карточки) |
 | Заявки на файлы (координация) | `.specify/state/file-claims.md` | — | оркестратор | `make check-sdd` (существование журнала) |
