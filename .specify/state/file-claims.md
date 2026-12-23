@@ -50,7 +50,7 @@
 | src/ui/TopBar.tsx | Issue #36: переключатель режима названий в Settings | ChatGPT | 23.12.2026 | одна сессия | активно |
 | src/i18n/ru.ts | Issue #36: локализация режима названий | ChatGPT | 23.12.2026 | одна сессия | активно |
 | tests/e2e/toolbars.spec.ts | Issue #36: E2E режимов отображения названий | ChatGPT | 23.12.2026 | одна сессия | активно |
-| tests/e2e/canvas-labels.spec.ts (новый) | Issue #36: acceptance E2E длинных имён и measured-size pipeline | ChatGPT | 23.12.2026 | одна сессия | активно |
+| tests/e2e/canvas-labels.spec.ts (новый) | Issue #36: acceptance E2E длинных имён и measured-size pipeline | ChatGPT | 23.12.2026 | одна сессия | освобождена 23.12.2026 (сессия реализации 016 завершена, head 6e66975; продолжение — доработка по замечаниям приёмки PR #39, z.ai агент) |
 | .specify/specs/014-canvas-model-element-creation/ (spec, plan, readiness, test-plan, tasks, test-checksums) | Пакет подготовки спецификации 014 (Issue #27, создание элементов из канвы): полный цикл подготовки по решению владельца «выполняй», без изменений кода | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (merge PR #34, 3717ee6) |
 | docs/architecture/ssot-registry.md | Регистрация спецификации 014 в SSOT-реестре | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (merge PR #34, 3717ee6) |
 | .specify/state/file-claims.md | Ведение журнала (сеанс подготовки 014) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (merge PR #34, 3717ee6) |
@@ -61,3 +61,7 @@
 | CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile | Реализация #27 (T-6): бамп версии 0.03.02k и запись CHANGELOG | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация 014 завершена, полный make check зелёный) |
 | .specify/specs/014-canvas-model-element-creation/ (spec, readiness, tasks, test-plan) | Реализация #27 (T-6): статусы трассировки, readiness-гейт, статусы задач | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация 014 завершена, полный make check зелёный) |
 | .specify/state/file-claims.md | Ведение журнала (сеанс реализации 014) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация 014 завершена, полный make check зелёный) |
+
+| tests/e2e/canvas-labels.spec.ts | Issue #36 / PR #39: доработка по замечаниям независимой приёмки — AC-3 сверка source/target, регрессия wrap→ellipsis→wrap, AC-5 клавиатура/accessibility tree | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (доработка завершена: полный make check exit 0, unit 680/680, E2E 107 passed, canvas-labels 7/7) |
+| .specify/specs/016-canvas-label-wrapping/ (spec, review, evidence) | Issue #36 / PR #39: замечание приёмки №2 — актуализация статусов раздела «Приёмка» spec.md; фиксация проверки AC-5 и результатов в review/evidence | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (доработка завершена, check-sdd 11 групп / 0 ошибок) |
+| .specify/state/file-claims.md | Ведение журнала (доработка PR #39 по замечаниям приёмки) | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
