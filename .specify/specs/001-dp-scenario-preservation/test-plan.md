@@ -11,10 +11,11 @@
 | AC-3 | unit | tests/unit/dp-scenario.test.ts | T-U-03: loop/cond/group проверяются по представленным частям; mixed FAIL+UNKNOWN сохраняет FAIL | composed sequence structures | план |
 | AC-4 | unit | tests/unit/dp-scenario.test.ts | T-U-04: exact ID работает; отсутствующий/ambiguous lineage → UNKNOWN; no name/number/position fallback | split/merge fixtures | план |
 | AC-5 | unit | tests/unit/dp-scenario.test.ts | T-U-05: результат не мутирует model state | immutable snapshot | план |
-| AC-5 | E2E | tests/e2e/dp-validator.spec.ts (уточнить после изучения существующего E2E) | T-E-01: открыть/запустить DP Validator, прочитать результат; модель до/после идентична | user model with diagnostic | план |
+| AC-5 | E2E | tests/e2e/sequences.spec.ts (расширение существующего файла, testid `seq-check`/`seq-validation-table`, строки 261-280) | T-E-01: открыть/запустить DP Validator, прочитать результат; модель до/после идентична | user model with diagnostic | план |
 | AC-6 | unit | tests/unit/dp-scenario.test.ts | T-U-06: empty arrows/lifelines, dangling ID, participant outside lifelines → UNKNOWN | incomplete model fixtures | план |
 | AC-1..6 | regression | существующие unit/sample/import-export tests | T-R-01: legacy models and validation remain compatible | current samples + old format fixtures | план |
 | NFR | perf | tests/e2e/perf.spec.ts | T-P-01: full make check remains within existing performance budget | large-model fixture | план |
+| ФТ-5 | unit | tests/unit/dp-scenario.test.ts | T-U-07: детерминированность — повторный прогон check на той же модели даёт идентичный результат (precedent: advisor.test.ts:153) | любая фикстура T-U-01..06 | план |
 
 ## Негативные и граничные случаи
 - Обратное ребро не удовлетворяет требованию directed edge.
@@ -25,6 +26,9 @@
 - Непрерывность/непересечение/непустой состав SeqBlock проверяются.
 - Self-arrow сохраняет текущую семантику и не требует edge.
 - Пределы MAX_LIFELINES/MAX_SEQ_ARROWS не увеличиваются и не обходятся.
+
+## Происхождение фикстур
+- Фикстуры dangling ID / участник-вне-lifelines — синтетические, строят объект проекта напрямую в тесте, минуя импорт: это осознанная защитная проверка по spec.md:46 (импорт такие состояния отсекает — E-604, sequencesYaml.ts; store каскадирует удаления). Тест не обязан проходить через YAML-импорт, т.к. проверяет устойчивость checker к битым данным, а не путь импорта.
 
 ## Ordered sequence — явный oracle
 - Перестановка массива `diagram.arrows` меняет 1-based position и порядок диагностики; проверка должна обходить именно заданный порядок.
