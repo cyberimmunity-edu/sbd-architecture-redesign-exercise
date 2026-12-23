@@ -1,6 +1,6 @@
 # Спецификация: проверка сохранения сценариев ДП при редизайне ДАП (пилот SDD)
 
-> Каталог фичи: `.specify/specs/001-dp-scenario-preservation/` · Статус: **на проверке** (реализация в main; PR #28 влит 23.12.2026; ожидает финального CI/закрытия Issue) (PR #28 влит 23.12.2026; owner approval плана получено 23.12.2026; независимый review — принято с замечаниями, review.md; полный CI make check на ветке feat/dp-scenario-preservation — success, run 51253237236; интеграционный make check на main @ c43f9c9 — run 51265788545, результат ожидается)
+> Каталог фичи: `.specify/specs/001-dp-scenario-preservation/` · Статус: **на проверке** (реализация в main; PR #28 влит 23.12.2026; owner approval плана получено 23.12.2026; независимый review — принято с замечаниями, review.md; feature CI success — run 51253237236; CI итоговой ветки PR #28 — success, run 51264676674; полный make check на main @ c43f9c9 — success, run 51265788545; полный CI после merge PR #30 на main @ 0a597ee — run 51267834585, выполняется).
 > Связанный Issue: https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/issues/5
 > Пилотная спецификация по стандарту SDD (процесс SDD внедрён в рамках Issue #11). Функциональная реализация и приёмка этой фичи ведутся отдельно по Issue #5.
 > Требования Issue #5 остаются источником фичи; этот документ формализует их по шаблону и не добавляет скрытых требований.

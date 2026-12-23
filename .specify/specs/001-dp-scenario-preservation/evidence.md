@@ -29,4 +29,6 @@
 ## Интеграция в main
 - PR #28 влит в main 23.12.2026; итоговая ветка включает merge/reconciliation-коммиты после feature HEAD.
 - Полный CI на feature HEAD `cba7438` — success, run 51253237236 (см. выше).
-- Полный CI на интегрированном main commit `c43f9c9` — run 51265788545: на момент обновления job `make check (Node 24)` выполняется. Это не PASS и не заменяет feature-run; закрытие Issue #5 отложено до conclusion `success`.
+- Полный CI на интегрированном main commit `c43f9c9` — **success**, run [51265788545](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51265788545).
+
+- После merge PR #30 текущий main `0a597ee` проходит новый полный `make check` в run [51267834585](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51267834585); на момент обновления он ещё выполняется. Это отдельная интеграционная проверка CI workflow и docs/SSOT reconciliation.

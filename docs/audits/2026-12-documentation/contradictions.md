@@ -2,7 +2,7 @@
 
 > **Назначение:** реестр противоречий, устаревших фактов, дублей и рисков, обнаруженных при сверке документации с кодом, тестами, Makefile/CI и GitHub. Отчётный артефакт Discovery — трактовки не исправляются, исправления вынесены в [cleanup-proposals.md](cleanup-proposals.md).
 > **Статус документа:** draft / non-normative.
-> **Baseline:** `main` @ `0af56d2`, 2026-12-23. **Current delta checked through:** `main` @ `c43f9c9`.
+> **Baseline:** `main` @ `0af56d2`, 2026-12-23. **Current delta checked through:** `main` @ `0a597ee`.
 > **Автор:** z.ai агент (исполнитель P0 discovery, [цель](../../sprints/2026-12-23-docs-p0-inventory-goal.md), Issue #12).
 > **Метод:** локальные прогоны на snapshot (`make cli`, `make test-unit`, `node scripts/check_sdd.mjs --selftest`), grep/git-история, GitHub API (Issues #5–#13, PR #19/#22/#23/#25/#28, логи CI-прогонов 51253237236 и 51265788545 (последний на момент проверки выполняется)).
 > **Связанные артефакты:** [inventory.md](inventory.md) · [ssot-map.md](ssot-map.md) · [cleanup-proposals.md](cleanup-proposals.md) · [owner-review.md](owner-review.md).
@@ -131,14 +131,14 @@
 
 | ID | Обновлённый статус | Основание / дальнейшее действие |
 |---|---|---|
-| C-01 | **Исправлено в этом PR** | README «Текущая версия» синхронизируется с 0.03.02j из CHANGELOG/package.json/Makefile. Остальные исторические release-выдержки не переписаны. |
+| C-01 | **Исправлено в merged PR #30** | README «Текущая версия» синхронизирована с 0.03.02j из CHANGELOG/package.json/Makefile. Остальные исторические release-выдержки не переписаны. |
 | C-02 | **Открыто** | В `docs/testing-guide.md` всё ещё встречается устаревшее число 607; evidence Issue #5 фиксирует 676 unit на feature CI. Исправление оставить отдельным точечным docs-change после сверки текущего полного прогона. |
-| C-03 | **Исправлено до текущего snapshot** | `.github/workflows/ci.yml` сейчас содержит `branches: [main]` для `pull_request` и `push`. Старое утверждение про `branches: ain]` более не соответствует файлу и снято. |
+| C-03 | **Исправлено до текущего snapshot** | `.github/workflows/ci.yml` содержит `branches: [main]` для `pull_request` и `push`. Старое утверждение про `branches: ain]` более не соответствует файлу и снято. |
 | U-02 | **Снят для синтаксиса trigger** | Синтаксис веточного фильтра исправен. Эффективность docs-only фильтра следует подтвердить отдельным docs-only PR/проверкой; это отдельный вопрос, не C-03. |
-| C-09 | **Устранено в PR #30** | Исторический remediation-план получил явное обновление: #5 реализована/влита, feature CI и ожидающий main CI различены; #6–#10 оставлены самостоятельными. Актуальные статусы остаются в GitHub Issues. |
-| D-03 | **Частично исправлено** | Четыре legacy MD/PDF удалены из рабочего дерева коммитом `c43f9c9`; SSOT-реестр и README в этом PR очищаются от ссылок на отсутствующие пути. Другие исторические материалы должны быть перечислены в реестре. |
+| C-09 | **Устранено в merged PR #30** | Исторический remediation-план получил явное обновление: #5 реализована/влита, feature CI и main CI различены; #6–#10 оставлены самостоятельными. Актуальные статусы остаются в GitHub Issues. |
+| D-03 | **Частично исправлено в merged PR #30** | Четыре legacy MD/PDF удалены из рабочего дерева коммитом `c43f9c9`; SSOT-реестр и README обновлены в PR #30. Другие исторические материалы перечислены в реестре. |
 
-**Проверка CI текущего main:** run [51265788545](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51265788545) на `c43f9c9` запустил полный `make check` (фильтр изменений классифицировал коммит как требующий полного набора). На момент обновления job `make check (Node 24)` выполнялся; результат PASS/FAIL пока не зафиксирован. Не подменять это успешным run `51253237236`, который относится к feature-ветке `feat/dp-scenario-preservation`.
+**Проверка CI:** полный `make check` на `c43f9c9` — success, [run 51265788545](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51265788545). После merge PR #30 текущий main `0a597ee` проходит новый полный `make check` в [run 51267834585](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51267834585); на момент обновления результат ещё pending. Отдельно GitHub Pages run 51267834571 выполняет сборку после успешной unit-регрессии.
 
 
 ### C-10 · docs-only CI classification — выявлено 23.12.2026
@@ -147,4 +147,4 @@
 - **Причина:** фильтр `dorny/paths-filter` сочетал catch-all `**` с отрицательными шаблонами. По фактическому логу отрицательные шаблоны не исключили документы из `full` при используемой конфигурации.
 - **Исправление:** в PR #30 фильтр заменён на явную bash-классификацию путей: root Markdown, `docs/**`, `.agents/**`, `.specify/**` допускают `make check-sdd`; неизвестные пути и изменения конфигурации/кода требуют полного `make check`.
 - **Проверка:** PR #30 включает изменение самого workflow, поэтому для него ожидается полный `make check`. Реальный docs-only маршрут можно подтвердить только отдельным Markdown-only PR после merge исправления.
-- **Статус:** исправление подготовлено, CI ожидается; до отдельного docs-only PR считать экономию CI неподтверждённой.
+- **Статус:** исправление merged в PR #30; CI на новом main выполняется. До отдельного docs-only PR считать экономию CI неподтверждённой.
