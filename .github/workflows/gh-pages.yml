@@ -8,6 +8,13 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main, master]
+    # Документация не меняет публикуемое приложение; смешанные изменения
+    # (документация + код) по-прежнему запускают сборку и деплой.
+    paths-ignore:
+      - '/*.md'
+      - 'docs/**'
+      - '.agents/**'
+      - '.specify/**'
   workflow_dispatch:
 
 permissions:
