@@ -23,9 +23,12 @@ test('длинное имя домена переносится, узел и р�
   expect(beforeNode).not.toBeNull();
   expect(beforeFrame).not.toBeNull();
 
-  const longName = 'ДлинноеНазваниеБезПробелов'.repeat(3);
+  // Автонумерация Ф-34: инспектор хранит канонический вид «02. …» —
+  // проверяем его, а не ввод: сам факт переноса не зависит от префикса.
+  const typedName = 'ДлинноеНазваниеБезПробелов'.repeat(3);
+  const longName = `02. ${typedName}`;
   await node.click();
-  await page.locator('#domain-name').fill(longName);
+  await page.locator('#domain-name').fill(typedName);
   await expect(label).toHaveText(longName);
   await expect(label).toHaveAttribute('aria-label', longName);
   await expect(label).toHaveCSS('white-space', 'normal');
@@ -49,7 +52,9 @@ test('длинное имя ЛГ переносится внутри чипа, �
 
   await chip.dblclick();
   await expect(page.getByTestId('lg-name-input')).toBeVisible();
-  const longName = 'ЛогическаяГруппаСОченьДлиннымНазванием'.repeat(2);
+  // Имя ЛГ урезается лимитом LG_NAME_LIMIT (60) — берём строку в лимите,
+  // но гарантированно двустрочную: длинное слово без пробелов переносится.
+  const longName = 'ЛогическаяГруппаСОченьДлиннымНазваниемБезРазрывов';
   await page.getByTestId('lg-name-input').fill(longName);
   await page.getByTestId('lg-apply').click();
 
@@ -72,9 +77,9 @@ test('режим ellipsis сохраняет однострочную геоме
   expect(beforeNode).not.toBeNull();
 
   await node.click();
-  const longName = 'ДлинноеНазваниеБезПробелов'.repeat(3);
-  await page.locator('#domain-name').fill(longName);
-  await expect(label).toHaveText(longName);
+  const typedName = 'ДлинноеНазваниеБезПробелов'.repeat(3);
+  await page.locator('#domain-name').fill(typedName);
+  await expect(label).toHaveText(`02. ${typedName}`);
   await expect(label).toHaveCSS('white-space', 'nowrap');
   await expect(label).toHaveCSS('text-overflow', 'ellipsis');
   await expect.poll(async () => (await node.boundingBox())?.height ?? 0).toBeLessThanOrEqual(
@@ -83,7 +88,7 @@ test('режим ellipsis сохраняет однострочную геоме
 
   const chip = page.getByTestId('lg-chip-lg-1');
   await chip.dblclick();
-  await page.getByTestId('lg-name-input').fill('ЛогическаяГруппаСОченьДлиннымНазванием'.repeat(2));
+  await page.getByTestId('lg-name-input').fill('ЛогическаяГруппаСОченьДлиннымНазваниемБезРазрывов');
   await page.getByTestId('lg-apply').click();
   await expect(page.getByTestId('lg-label-lg-1')).toHaveCSS('white-space', 'nowrap');
   await expect(page.getByTestId('lg-label-lg-1')).toHaveCSS('text-overflow', 'ellipsis');

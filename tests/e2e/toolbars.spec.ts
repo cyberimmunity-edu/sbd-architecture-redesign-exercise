@@ -125,7 +125,8 @@ test('режим названий канвы переключается, при�
   const groupLabel = page.getByTestId('lg-label-lg-1');
 
   // Полные имена присутствуют в DOM; wrap — режим по умолчанию.
-  await expect(domainLabel).toHaveText('Планировщик');
+  // Домен показывается в каноническом виде с автонумерацией (Ф-34).
+  await expect(domainLabel).toHaveText('02. Планировщик маршрута');
   await expect(groupLabel).toHaveText('Контур управления движением');
   await expect(domainLabel).toHaveCSS('white-space', 'normal');
   await expect(groupLabel).toHaveCSS('white-space', 'normal');
@@ -140,6 +141,9 @@ test('режим названий канвы переключается, при�
   await page.reload();
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
+  // После перезагрузки автосохранение восстановило проект — он не пуст,
+  // поэтому загрузка примера спрашивает подтверждение замены (Ф-5).
+  await page.getByRole('button', { name: 'Продолжить' }).click();
   await expect(page.getByTestId('domain-label-blk-plan')).toHaveCSS('text-overflow', 'ellipsis');
   await expect(page.getByTestId('lg-label-lg-1')).toHaveCSS('text-overflow', 'ellipsis');
 
