@@ -3,12 +3,12 @@
 > Доказательства приёмки по матрице test-plan.md · Дата: 23.12.2026.
 
 ## Полный CI-гейт
-- GitHub Actions, make check (quick + unit + E2E + perf): **success** на коммите cba7438 ветки feat/dp-scenario-preservation — run 51251877321 (job 158313015904 перезапущен на cba7438). Внутри: unit 676 (включая 23 acceptance-first + version 5), E2E suites включая T-E-01, perf-бюджеты.
+- GitHub Actions, make check (quick + unit + E2E + perf): **success** на коммите cba7438 ветки feat/dp-scenario-preservation — run 51253237236 (job 158313015904 перезапущен на cba7438). Внутри: unit 676 (включая 23 acceptance-first + version 5), E2E suites включая T-E-01, perf-бюджеты.
 - Предыдущий упавший прогон 816726b — только версионный тест (APP_VERSION), исправлен коммитом cba7438.
 
 ## Acceptance-first тесты (написаны до реализации, RED подтверждён: Cannot find module dp-scenario)
 - tests/unit/dp-scenario.test.ts — T-U-01 (AC-1) PASS, T-U-02 (AC-2) PASS, T-U-03 (AC-3) PASS, T-U-04 (AC-4, случаи A/C, no fallback) PASS, T-U-05 (AC-5 немутативность, deep snapshot) PASS, T-U-06 (AC-6 пустые/dangling/вне lifelines) PASS, T-U-07 (ФТ-5 детерминированность) PASS — 23/23 локально и в CI.
-- tests/e2e/sequences.spec.ts T-E-01 (AC-5 сквозной): статусы в UI (seq-scenario-block, FAIL агрегированный, PASS в детализации), немутативность persisted-состояния (skib-lab-state-v1 до/после идентичны) — success в CI run 51251877321.
+- tests/e2e/sequences.spec.ts T-E-01 (AC-5 сквозной): статусы в UI (seq-scenario-block, FAIL агрегированный, PASS в детализации), немутативность persisted-состояния (skib-lab-state-v1 до/после идентичны) — success в CI run 51253237236.
 
 ## Контрольные суммы (test-checksums.txt)
 - test-plan.md 95a7f968… и tests/unit/dp-scenario.test.ts b078913f… — совпадают с pre-implementation фиксацией (коммит 816726b): условия приёмки не менялись после написания тестов.
