@@ -38,7 +38,7 @@
 | Справочник ИИ-агента | `docs/ai-integration.md` | `AGENTS.md` (ссылка) | владелец проекта | review PR |
 | Навыки агентов и шаблоны | `.agents/skills/`, `.agents/templates/` | — | владелец проекта | `make check-sdd` (каталог, 12 навыков, 8 разделов карточки) |
 | Заявки на файлы (координация) | `.specify/state/file-claims.md` | — | оркестратор | `make check-sdd` (существование журнала) |
-| Исторические и superseded материалы (не нормативные) | Существующие архивные/закрытые материалы: `docs/ai-dev-process-improvements-hints.md`, `docs/architecture/ai-dev-process-agent-goal.md`, `docs/architecture/sdd-agent-remediation-plan.md`, `docs/sprints/2026-12-22-sdd-adoption-goal.md`, `docs/sdd/archive/` | Ссылки на актуальные спецификации/Issues; архивные материалы не задают требований | владелец проекта | review PR |
+| Исторические и superseded материалы (не нормативные) | Существующие архивные/закрытые материалы: `docs/ai-dev-process-improvements-hints.md`, `docs/architecture/ai-dev-process-agent-goal.md`, `docs/architecture/sdd-agent-remediation-plan.md`, `docs/sdd/archive/` | Ссылки на актуальные спецификации/Issues; архивные материалы не задают требований | владелец проекта | review PR |
 
 Legacy-поставки `docs/ТЗ_Конструктор_СКИБ.{md,pdf}` и `docs/Отчёт_Конструктор_СКИБ.{md,pdf}` удалены из рабочего дерева коммитом `c43f9c9` (23.12.2026); они доступны только в истории Git и не являются текущими нормативными источниками. Ссылки на них в текущей документации не использовать. Исторические версии-спецификации (`spec_v0.02.*`) удалены решением владельца 22.12.2026: их ограничения не применяются; при конфликте исторического текста с текущими источниками действует текущий источник.
 
@@ -70,7 +70,6 @@ Legacy-поставки `docs/ТЗ_Конструктор_СКИБ.{md,pdf}` и 
 - `docs/testing-guide.md` — руководство по тестированию
 - `docs/state.schema.json` — JSON-схема state.yaml
 - `docs/sprints/2026-12-22-sprint-goal.md` — цель продуктового спринта
-- `docs/sprints/2026-12-22-sdd-adoption-goal.md` — цель внедрения SDD
 - `docs/sdd/sdd_intro.pdf` — исходный материал по SDD
 - `.agents/skills/skills.md` — каталог навыков
 - `.agents/templates/README.md` — каталог шаблонов (назначение, обязательные поля, ответственный, критерий заполнения, workflow, исключения)
