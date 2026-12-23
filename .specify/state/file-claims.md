@@ -28,3 +28,5 @@
 | docs/architecture/auto-layout-lg-columns-goal.md | Постановка цели: многоколоночная укладка ЛГ (анализ кода, замеры на 5 сэмплах, постановка — без реализации) | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
 | .specify/specs/012-autolayout-lg-columns/ (spec, plan, readiness, test-plan, tasks, test-checksums) | Пакет подготовки спецификации 012: полный цикл подготовки по решению владельца «выполняй» (без изменений кода); независимая readiness-проверка — отдельный сеанс | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
 | .specify/state/file-claims.md | Ведение журнала (сеанс подготовки 012) | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
+| docs/audits/2026-12-documentation/ (5 отчётных файлов), scripts/docs_inventory_scan.py, scripts/gen_inventory_md.py, scripts/docs-inventory-data.json | P0-инвентаризация и SSOT-карта документации (Issue #12, discovery) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
+| .specify/state/file-claims.md | Ведение журнала (сессия P0 discovery Issue #12) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 |

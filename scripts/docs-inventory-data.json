@@ -1,0 +1,1741 @@
+{
+ "snapshot": {
+  "sha": "0af56d2",
+  "date": "2026-12-23",
+  "branch": "main"
+ },
+ "total": 110,
+ "by_ext": {
+  ".md": 77,
+  ".pdf": 3,
+  ".yaml": 11,
+  ".png": 9,
+  ".txt": 1,
+  ".yml": 2,
+  ".json": 2,
+  "(none)": 2,
+  ".puml": 3
+ },
+ "broken_links": [],
+ "records": [
+  {
+   "path": ".agents/rules/README.md",
+   "ext": ".md",
+   "size": 1104,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Правила агентов (.agents/rules/)",
+   "snippet": "Всегда-читаемые правила этого репозитория — в корневом `AGENTS.md` (SSOT-реестр: «Всегда-читаемые правила агентов» → AGENTS.md). Этот каталог-указатель существу",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/00-constitution.md",
+   "ext": ".md",
+   "size": 2728,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "00. Конституция",
+   "snippet": "Навык фазы 00 «Конституция» — создание или изменение принципов проекта.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/01-specify.md",
+   "ext": ".md",
+   "size": 3279,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3f8bb84",
+    "subject": "docs(sdd): спецификации #6–#10, матрица соответствия, синхронизация SSOT (remediation A, D"
+   },
+   "h1": "01. Спецификация",
+   "snippet": "Навык фазы 01 «Спецификация» — документ ЧТО и ЗАЧЕМ по шаблону `.agents/templates/spec-template.md`.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/02-clarify.md",
+   "ext": ".md",
+   "size": 2682,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "02. Уточнения",
+   "snippet": "Навык фазы 02 «Уточнения» — снятие неоднозначностей до планирования.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/03-plan.md",
+   "ext": ".md",
+   "size": 2845,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "03. План",
+   "snippet": "Навык фазы 03 «План» — документ КАК по шаблону `.agents/templates/plan-template.md`.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/04-readiness.md",
+   "ext": ".md",
+   "size": 2142,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "04. Готовность",
+   "snippet": "Навык фазы 04 «Готовность» — проверки до тестов, по шаблону `.agents/templates/readiness-template.md`.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/05-testify.md",
+   "ext": ".md",
+   "size": 3021,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3f8bb84",
+    "subject": "docs(sdd): спецификации #6–#10, матрица соответствия, синхронизация SSOT (remediation A, D"
+   },
+   "h1": "05. Тесты из приёмки",
+   "snippet": "Навык фазы 05 «Тесты из приёмки» (testify) — тесты выводятся из AC до реализации.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/06-tasks.md",
+   "ext": ".md",
+   "size": 1842,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "06. Задачи",
+   "snippet": "Навык фазы 06 «Задачи» — атомарная декомпозиция плана по файлам.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/07-analyze.md",
+   "ext": ".md",
+   "size": 1949,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "07. Согласованность",
+   "snippet": "Навык фазы 07 «Согласованность» (analyze) — сверка артефактов между собой.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/08-implement.md",
+   "ext": ".md",
+   "size": 3070,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3cfd66a",
+    "subject": "build: add fast local checks for agents (#21)"
+   },
+   "h1": "08. Реализация",
+   "snippet": "Навык фазы 08 «Реализация» (implement) — изменение по задачам с доказательством.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/09-review.md",
+   "ext": ".md",
+   "size": 2822,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "09. Проверка",
+   "snippet": "Навык фазы 09 «Проверка» (review) — независимое заключение по шаблону `.agents/templates/review-template.md`.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/10-orchestrate.md",
+   "ext": ".md",
+   "size": 2589,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "10. Оркестрация",
+   "snippet": "Навык фазы 10 «Оркестрация» (orchestrate) — распределение задач работникам.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/11-claim-file.md",
+   "ext": ".md",
+   "size": 2055,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "11. Заявка на файл",
+   "snippet": "Навык фазы 11 «Заявка на файл» (claim-file) — взаимное исключение доступа.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/skills/skills.md",
+   "ext": ".md",
+   "size": 2976,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3f8bb84",
+    "subject": "docs(sdd): спецификации #6–#10, матрица соответствия, синхронизация SSOT (remediation A, D"
+   },
+   "h1": "Каталог навыков агентов — «Моделирование СКИБ»",
+   "snippet": "> Версия: 1.0.0 · Дата: 22.12.2026 · Структура карточек — приложение A материала `docs/sdd/sdd_intro.pdf`; 12 навыков адаптированы к репозиторию проекта.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 1
+  },
+  {
+   "path": ".agents/templates/README.md",
+   "ext": ".md",
+   "size": 8233,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "c169e39",
+    "subject": "feat(sdd): усилить гейт check_sdd и закрыть пробелы шаблонов (remediation B, C)"
+   },
+   "h1": "Каталог шаблонов SDD — «Моделирование СКИБ»",
+   "snippet": "> Версия: 1.1.0 · Дата: 22.12.2026 · Назначение: единая точка входа по шаблонам артефактов SDD (навыки — `.agents/skills/skills.md`).",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/templates/claim-file-template.md",
+   "ext": ".md",
+   "size": 551,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Заявка на файл",
+   "snippet": "> Журнал активных заявок: `.specify/state/file-claims.md` · Один файл в один момент — один агент. Заявка имеет срок; истёкшая освобождается автоматически; завер",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/templates/clarify-template.md",
+   "ext": ".md",
+   "size": 814,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Уточнения: <название фичи>",
+   "snippet": "> Лимит фазы: не более пяти вопросов; больше — вернуться в фазу 01 (спецификация размыта).",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/templates/evidence-template.md",
+   "ext": ".md",
+   "size": 1020,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Evidence-отчёт: <название фичи / этап>",
+   "snippet": "> Что подтверждается: прогон, журнал, трассировка. Не доказательство: скриншот без прогона, пересказ модели, «у меня работает».",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/templates/implementation-template.md",
+   "ext": ".md",
+   "size": 2168,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3cfd66a",
+    "subject": "build: add fast local checks for agents (#21)"
+   },
+   "h1": "Отчёт реализации: <название фичи>",
+   "snippet": "> Назначение: фиксация фактически выполненной работы по задачам T-N: файлы, прогоны, журнал прогресса — вход для независимой проверки (навык 09) и evidence-отчё",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/templates/plan-template.md",
+   "ext": ".md",
+   "size": 1445,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "План: <название фичи>",
+   "snippet": "> Ворота плана: существует конституция? — да/нет; существует утверждённая спецификация? — да/нет; оба «да» — план создаётся, иначе дефект возвращается в фазы 00",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/templates/readiness-template.md",
+   "ext": ".md",
+   "size": 1579,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Готовность: <название фичи>",
+   "snippet": "> Пробел = запрет перехода к тестам и реализации (не «мелкая недоработка»).",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/templates/review-template.md",
+   "ext": ".md",
+   "size": 1534,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Заключение независимой проверки: <название фичи>",
+   "snippet": "> Проверяющий: <имя/агент — НЕ автор изменения> · Дата: · Проверяемое: <PR/коммиты, задачи T-N>",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/templates/spec-template.md",
+   "ext": ".md",
+   "size": 3193,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "c169e39",
+    "subject": "feat(sdd): усилить гейт check_sdd и закрыть пробелы шаблонов (remediation B, C)"
+   },
+   "h1": "Спецификация: <название фичи>",
+   "snippet": "> Каталог фичи: `.specify/specs/NNN-<slug>/` · Статус: черновик | на уточнении | утверждена <дата, кем> | в работе | на проверке | закрыта <дата, кем>",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/templates/tasks-template.md",
+   "ext": ".md",
+   "size": 724,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Задачи: <название фичи>",
+   "snippet": "> Атомарно: один смысл — один проверяемый результат. Зависимые задачи не выдаются двум агентам одновременно; параллельные — без пересечений файлов.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".agents/templates/test-plan-template.md",
+   "ext": ".md",
+   "size": 2240,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "5549b05",
+    "subject": "fix(sdd): устранить замечания независимого review (усиление гейта)"
+   },
+   "h1": "Тест-план: <название фичи>",
+   "snippet": "> Назначение: матрица проверки критериев приёмки по слоям (unit / E2E / CLI), выводится из AC ДО реализации (навык 05).",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".github/workflows/ci.yml",
+   "ext": ".yml",
+   "size": 845,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "69aa341",
+    "subject": "ci: run make check on pull requests and main (#19)"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": ".github/workflows/gh-pages.yml",
+   "ext": ".yml",
+   "size": 1965,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "5aedb4b",
+    "subject": "ci: run unit regression tests before publishing"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": ".specify/memory/constitution.md",
+   "ext": ".md",
+   "size": 13465,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Конституция проекта «Моделирование СКИБ»",
+   "snippet": "> Версия конституции: 1.0.0 · Дата: 22.12.2026 · Статус: утверждена владельцем проекта (решение по цели SDD, Issue #11)",
+   "out_n": 0,
+   "stale": {
+    "issue_11": 1,
+    "sprint_1222": 1
+   },
+   "in_n": 1
+  },
+  {
+   "path": ".specify/specs/001-dp-scenario-preservation/plan.md",
+   "ext": ".md",
+   "size": 9449,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "816da47",
+    "subject": "docs: SDD planning artifacts for issue 5 with independent readiness review (#25)"
+   },
+   "h1": "План: проверка сохранения сценариев ДП при редизайне ДАП (Issue #5)",
+   "snippet": "> Gate плана: конституция существует — да; спецификация и решения владельца утверждены — да (PR #22/#23, owner confirmation в Issue #5). План подготовлен для re",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/001-dp-scenario-preservation/readiness.md",
+   "ext": ".md",
+   "size": 5542,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "816da47",
+    "subject": "docs: SDD planning artifacts for issue 5 with independent readiness review (#25)"
+   },
+   "h1": "Готовность: проверка сохранения сценариев ДП при редизайне ДАП (Issue #5)",
+   "snippet": "> Проверили: автор плана — оркестратор; независимый проверяющий — агент-проверяющий z.ai (отдельный сеанс) · Дата: 22.12.2026 (обновлено 23.12.2026).",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/001-dp-scenario-preservation/spec.md",
+   "ext": ".md",
+   "size": 25387,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "816da47",
+    "subject": "docs: SDD planning artifacts for issue 5 with independent readiness review (#25)"
+   },
+   "h1": "Спецификация: проверка сохранения сценариев ДП при редизайне ДАП (пилот SDD)",
+   "snippet": "> Каталог фичи: `.specify/specs/001-dp-scenario-preservation/` · Статус: **утверждена 22.12.2026, владельцем по итогам решений PR #22/#23** (plan/readiness/test",
+   "out_n": 0,
+   "stale": {
+    "MAX_LIFELINES": 1,
+    "issue_11": 3
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/001-dp-scenario-preservation/tasks.md",
+   "ext": ".md",
+   "size": 4451,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "816da47",
+    "subject": "docs: SDD planning artifacts for issue 5 with independent readiness review (#25)"
+   },
+   "h1": "Задачи: проверка сохранения сценариев ДП при редизайне ДАП (Issue #5)",
+   "snippet": "> Атомарно; implementation не стартует до одобрения spec, plan, test plan и readiness владельцем и независимым reviewer. Статусы ниже — план, не выполненная раб",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/001-dp-scenario-preservation/test-plan.md",
+   "ext": ".md",
+   "size": 5539,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "816da47",
+    "subject": "docs: SDD planning artifacts for issue 5 with independent readiness review (#25)"
+   },
+   "h1": "Тест-план: проверка сохранения сценариев ДП при редизайне ДАП (Issue #5)",
+   "snippet": "> Матрица выведена из AC до реализации. Ответственный за тесты: Test/QA role; независимый reviewer сверяет условия с spec и checksum перед implementation.",
+   "out_n": 0,
+   "stale": {
+    "MAX_LIFELINES": 1
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/006-methodology-integration/spec.md",
+   "ext": ".md",
+   "size": 4658,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3f8bb84",
+    "subject": "docs(sdd): спецификации #6–#10, матрица соответствия, синхронизация SSOT (remediation A, D"
+   },
+   "h1": "Спецификация: контекстная интеграция методики securitybydesign.ru (эпик #6)",
+   "snippet": "> Каталог фичи: `.specify/specs/006-methodology-integration/` · Статус: черновик — ожидает уточнений и утверждения владельцем",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/007-methodology-inventory/spec.md",
+   "ext": ".md",
+   "size": 7004,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3f8bb84",
+    "subject": "docs(sdd): спецификации #6–#10, матрица соответствия, синхронизация SSOT (remediation A, D"
+   },
+   "h1": "Спецификация: инвентаризация ресурсов securitybydesign.ru и матрица соответствий (#7)",
+   "snippet": "> Каталог фичи: `.specify/specs/007-methodology-inventory/` · Статус: черновик — ожидает уточнений и утверждения владельцем",
+   "out_n": 0,
+   "stale": {
+    "issue_11": 2
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/008-methodology-catalog-resolver/spec.md",
+   "ext": ".md",
+   "size": 6532,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "5549b05",
+    "subject": "fix(sdd): устранить замечания независимого review (усиление гейта)"
+   },
+   "h1": "Спецификация: локальный каталог методических материалов и resolver рекомендаций (#8)",
+   "snippet": "> Каталог фичи: `.specify/specs/008-methodology-catalog-resolver/` · Статус: черновик — ожидает уточнений и утверждения владельцем",
+   "out_n": 0,
+   "stale": {
+    "issue_11": 2
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/009-analysis-methodology-ui/spec.md",
+   "ext": ".md",
+   "size": 6384,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3f8bb84",
+    "subject": "docs(sdd): спецификации #6–#10, матрица соответствия, синхронизация SSOT (remediation A, D"
+   },
+   "h1": "Спецификация: раздел «Анализ и методика» и контекстные рекомендации в GUI (#9)",
+   "snippet": "> Каталог фичи: `.specify/specs/009-analysis-methodology-ui/` · Статус: черновик — ожидает уточнений и утверждения владельцем",
+   "out_n": 0,
+   "stale": {
+    "issue_11": 2
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/010-methodology-docs-e2e/spec.md",
+   "ext": ".md",
+   "size": 6304,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3f8bb84",
+    "subject": "docs(sdd): спецификации #6–#10, матрица соответствия, синхронизация SSOT (remediation A, D"
+   },
+   "h1": "Спецификация: сквозная интеграция методики — документация ролей и автотесты (#10)",
+   "snippet": "> Каталог фичи: `.specify/specs/010-methodology-docs-e2e/` · Статус: черновик — ожидает уточнений и утверждения владельцем",
+   "out_n": 0,
+   "stale": {
+    "issue_11": 1
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/011-autolayout-compactness/evidence.md",
+   "ext": ".md",
+   "size": 6539,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ef525df",
+    "subject": "fix(layout): замечания независимого review 011 + docs, версия 0.03.02i (второй раунд)"
+   },
+   "h1": "Evidence-отчёт: компактность периметра целевой системы (011-autolayout-compactness)",
+   "snippet": "> Что подтверждается: прогон, журнал, трассировка. Не доказательство: скриншот без прогона, пересказ модели, «у меня работает».",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 6
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/011-autolayout-compactness/implementation.md",
+   "ext": ".md",
+   "size": 8737,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ef525df",
+    "subject": "fix(layout): замечания независимого review 011 + docs, версия 0.03.02i (второй раунд)"
+   },
+   "h1": "Отчёт реализации: компактность периметра целевой системы (011-autolayout-compactness)",
+   "snippet": "> Ответственный: z.ai агент (роль implementation-агента). Каталог фичи: `.specify/specs/011-autolayout-compactness/implementation.md`.",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 6,
+    "sprint_1222": 1
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/011-autolayout-compactness/plan.md",
+   "ext": ".md",
+   "size": 5228,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ac2ec8e",
+    "subject": "docs(sdd): спецификация 011 — компактность периметра целевой системы"
+   },
+   "h1": "План: компактность периметра целевой системы (011-autolayout-compactness)",
+   "snippet": "> Ворота плана: конституция существует — да; спецификация утверждена — да (22.12.2026, владелец «делай»). Оба «да» — план создаётся.",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 4
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/011-autolayout-compactness/readiness.md",
+   "ext": ".md",
+   "size": 2383,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ef525df",
+    "subject": "fix(layout): замечания независимого review 011 + docs, версия 0.03.02i (второй раунд)"
+   },
+   "h1": "Готовность: компактность периметра целевой системы (011-autolayout-compactness)",
+   "snippet": "> Пробел = запрет перехода к тестам и реализации (не «мелкая недоработка»).",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/011-autolayout-compactness/review.md",
+   "ext": ".md",
+   "size": 10040,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ef525df",
+    "subject": "fix(layout): замечания независимого review 011 + docs, версия 0.03.02i (второй раунд)"
+   },
+   "h1": "Заключение независимой проверки: компактность периметра целевой системы (011-autolayout-compactness)",
+   "snippet": "> Проверяющий: z.ai агент-проверяющий, независимый сеанс (не автор изменения) · Дата: 22.12.2026 · Проверяемое: ветка `zai`, коммиты `ac2ec8e` (спецификация), `",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 2
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/011-autolayout-compactness/spec.md",
+   "ext": ".md",
+   "size": 17567,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "0b1c13d",
+    "subject": "docs(sdd): закрытие спецификации 011 — статус «закрыта» и статус цели «реализована»"
+   },
+   "h1": "Спецификация: компактность периметра целевой системы (автораскладка и уплотнение)",
+   "snippet": "> Каталог фичи: `.specify/specs/011-autolayout-compactness/` · Статус: **закрыта 23.12.2026, владелец проекта** (приёмка: независимый review — «принято» 22.12.2",
+   "out_n": 1,
+   "stale": {
+    "ver_0.03.0x": 8
+   },
+   "in_n": 1
+  },
+  {
+   "path": ".specify/specs/011-autolayout-compactness/tasks.md",
+   "ext": ".md",
+   "size": 2447,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ef525df",
+    "subject": "fix(layout): замечания независимого review 011 + docs, версия 0.03.02i (второй раунд)"
+   },
+   "h1": "Задачи: компактность периметра целевой системы (011-autolayout-compactness)",
+   "snippet": "> Атомарно: один смысл — один проверяемый результат. Параллельные задачи без пересечений файлов.",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 1
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/011-autolayout-compactness/test-checksums.txt",
+   "ext": ".txt",
+   "size": 65,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ac2ec8e",
+    "subject": "docs(sdd): спецификация 011 — компактность периметра целевой системы"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": ".specify/specs/011-autolayout-compactness/test-plan.md",
+   "ext": ".md",
+   "size": 4233,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ef525df",
+    "subject": "fix(layout): замечания независимого review 011 + docs, версия 0.03.02i (второй раунд)"
+   },
+   "h1": "Тест-план: компактность периметра целевой системы (011-autolayout-compactness)",
+   "snippet": "> Назначение: матрица проверки критериев приёмки по слоям (unit / E2E), выводится из AC ДО реализации (навык 05).",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": ".specify/state/README.md",
+   "ext": ".md",
+   "size": 3589,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3f8bb84",
+    "subject": "docs(sdd): спецификации #6–#10, матрица соответствия, синхронизация SSOT (remediation A, D"
+   },
+   "h1": "Состояние координации (.specify/state/)",
+   "snippet": "Механизм Git-based координации агентов (Issue #11 §7, материал — слайды 33–40). Без серверной блокировки и внешних служб: состояние — файлы репозитория.",
+   "out_n": 0,
+   "stale": {
+    "issue_11": 1
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/state/evidence-remediation.md",
+   "ext": ".md",
+   "size": 11088,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "c529467",
+    "subject": "docs(sdd): reconcile Issue #11 evidence and DoD"
+   },
+   "h1": "Evidence-отчёт: доработки SDD по плану remediation (Issue #11, ветка zai)",
+   "snippet": "> Дата: 22.12.2026 · Окружение: Node v24.23.0, Linux x64, npm ci (make install) · Ветка: `zai` (база: merge main @ 13f7b42)",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 2,
+    "tests_638": 2,
+    "e2e_90": 1,
+    "issue_11": 6
+   },
+   "in_n": 0
+  },
+  {
+   "path": ".specify/state/file-claims.md",
+   "ext": ".md",
+   "size": 5531,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "06b2985",
+    "subject": "docs(sdd): file claims на реализацию #5 (T-03)"
+   },
+   "h1": "Журнал заявок на файлы",
+   "snippet": "> Один файл в один момент — один агент. Срок по умолчанию — одна рабочая сессия; истёкшая заявка освобождается автоматически; завершение/прерывание — освободить",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 1
+   },
+   "in_n": 0
+  },
+  {
+   "path": "AGENTS.md",
+   "ext": ".md",
+   "size": 26213,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "0af56d2",
+    "subject": "docs: require explicit artifact paths in agent goals"
+   },
+   "h1": "Правила проекта «Моделирование СКИБ» (AGENTS.md)",
+   "snippet": "Правила для разработчиков и ИИ-агентов, работающих с репозиторием.",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 8,
+    "issue_11": 1
+   },
+   "in_n": 1
+  },
+  {
+   "path": "CHANGELOG.md",
+   "ext": ".md",
+   "size": 234231,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ef525df",
+    "subject": "fix(layout): замечания независимого review 011 + docs, версия 0.03.02i (второй раунд)"
+   },
+   "h1": "История изменений",
+   "snippet": "Все заметные изменения инструмента фиксируются в этом файле.",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 43,
+    "MAX_LIFELINES": 1,
+    "e2e_90": 1,
+    "issue_11": 4,
+    "sprint_1222": 6,
+    "spec_v0.02": 3
+   },
+   "in_n": 1
+  },
+  {
+   "path": "LICENSE",
+   "ext": "(none)",
+   "size": 1163,
+   "last_commit": {
+    "date": "2026-11-11",
+    "sha": "64e8af3",
+    "subject": "fix: sec.goals description enhanced, minor ui fixes. also cleanup ver. 0.01.06"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "Makefile",
+   "ext": "(none)",
+   "size": 7600,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ef525df",
+    "subject": "fix(layout): замечания независимого review 011 + docs, версия 0.03.02i (второй раунд)"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "README.md",
+   "ext": ".md",
+   "size": 46501,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Моделирование СКИБ (skib-lab)",
+   "snippet": "Лабораторный веб-инструмент для практических занятий по курсу «Проектирование систем",
+   "out_n": 19,
+   "stale": {
+    "ver_0.03.0x": 24,
+    "e2e_90": 4
+   },
+   "in_n": 0
+  },
+  {
+   "path": "docs/ai-dev-process-improvements-hints.md",
+   "ext": ".md",
+   "size": 43084,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "980527c",
+    "subject": "docs(sdd): анализ SDD-инфраструктуры и подсказки по доработке процесса"
+   },
+   "h1": "Подсказки по доработке SDD-инфраструктуры и ИИ-процесса разработки",
+   "snippet": "> Статус: **аналитический материал, не нормативный.** Документ не вводит требований,",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 1,
+    "tests_638": 1
+   },
+   "in_n": 2
+  },
+  {
+   "path": "docs/ai-integration.md",
+   "ext": ".md",
+   "size": 31111,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3f8bb84",
+    "subject": "docs(sdd): спецификации #6–#10, матрица соответствия, синхронизация SSOT (remediation A, D"
+   },
+   "h1": "Интеграция с ИИ-агентами — справочник по инструменту",
+   "snippet": "> Версия документа: 0.03.02h · Аудитория: LLM-агенты и разработчики интеграций ·",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 17,
+    "issue_11": 1
+   },
+   "in_n": 1
+  },
+  {
+   "path": "docs/architecture/adr-process.md",
+   "ext": ".md",
+   "size": 2598,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "ADR-процесс",
+   "snippet": "> Версия: 1.0.0 · Дата: 22.12.2026 · SSOT для архитектурных решений (К-09). Связан с `docs/architecture/invariants.md` и конституцией.",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": "docs/architecture/adr/0001-sdd-adoption.md",
+   "ext": ".md",
+   "size": 3548,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "ADR-0001: внедрение SDD как основы процесса разработки",
+   "snippet": "> Статус: принято · Дата: 22.12.2026 · Решение принимает: владелец проекта",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 1,
+    "tests_637": 1,
+    "issue_11": 1,
+    "sprint_1222": 1
+   },
+   "in_n": 0
+  },
+  {
+   "path": "docs/architecture/ai-dev-process-agent-goal.md",
+   "ext": ".md",
+   "size": 5895,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "5f46ea3",
+    "subject": "docs: add AI dev process improvement goal and sprint plan (#14)"
+   },
+   "h1": "Цель для агентов: улучшение AI Dev Process и SDD-инфраструктуры",
+   "snippet": "**Связанная задача:** [Issue #13 — внедрение улучшений SDD, агентского workflow, CI, тестов и наблюдаемости](https://github.com/cyberimmunity-edu/sbd-architectu",
+   "out_n": 1,
+   "stale": {},
+   "in_n": 1
+  },
+  {
+   "path": "docs/architecture/architecture-overview.md",
+   "ext": ".md",
+   "size": 5827,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Обзор архитектуры — «Моделирование СКИБ»",
+   "snippet": "> Версия: 1.0.0 · Дата: 22.12.2026 · Статус: утверждён владельцем в рамках внедрения SDD (Issue #11)",
+   "out_n": 0,
+   "stale": {
+    "issue_11": 1
+   },
+   "in_n": 0
+  },
+  {
+   "path": "docs/architecture/auto-layout-improvement-goal.md",
+   "ext": ".md",
+   "size": 14088,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "0b1c13d",
+    "subject": "docs(sdd): закрытие спецификации 011 — статус «закрыта» и статус цели «реализована»"
+   },
+   "h1": "Цель: доработка автоматической раскладки — компактность периметра целевой системы",
+   "snippet": "**Статус:** цель реализована (23.12.2026). Спецификация — [`.specify/specs/011-autolayout-compactness/spec.md`](../../.specify/specs/011-autolayout-compactness/",
+   "out_n": 1,
+   "stale": {
+    "ver_0.03.0x": 2
+   },
+   "in_n": 1
+  },
+  {
+   "path": "docs/architecture/invariants.md",
+   "ext": ".md",
+   "size": 6842,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Инварианты архитектуры и контракт ДАП↔ДП",
+   "snippet": "> Версия: 1.0.0 · Дата: 22.12.2026 · Статус: утверждён владельцем в рамках внедрения SDD (Issue #11)",
+   "out_n": 0,
+   "stale": {
+    "MAX_LIFELINES": 1,
+    "issue_11": 1
+   },
+   "in_n": 1
+  },
+  {
+   "path": "docs/architecture/sdd-agent-remediation-plan.md",
+   "ext": ".md",
+   "size": 37245,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "83455ad",
+    "subject": "docs: sync SDD and sprint plans after PR #19 (#20)"
+   },
+   "h1": "План доработок SDD для агента",
+   "snippet": "**Цель:** довести внедрение Spec-Driven Development (SDD), конституции проекта и единого источника истины (SSOT) до проверяемого состояния, достаточного для зак",
+   "out_n": 0,
+   "stale": {
+    "tests_638": 2,
+    "e2e_90": 2,
+    "issue_11": 21,
+    "spec_v0.02": 1
+   },
+   "in_n": 0
+  },
+  {
+   "path": "docs/architecture/ssot-registry.md",
+   "ext": ".md",
+   "size": 10990,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3f8bb84",
+    "subject": "docs(sdd): спецификации #6–#10, матрица соответствия, синхронизация SSOT (remediation A, D"
+   },
+   "h1": "SSOT-реестр — единые источники истины проекта «Моделирование СКИБ»",
+   "snippet": "> Версия реестра: 1.0.0 · Дата: 22.12.2026 · Принцип: у каждого класса информации ровно один авторитетный источник (К-09 конституции).",
+   "out_n": 0,
+   "stale": {
+    "issue_11": 1,
+    "sprint_1222": 2,
+    "spec_v0.02": 1
+   },
+   "in_n": 1
+  },
+  {
+   "path": "docs/deployment-guide.md",
+   "ext": ".md",
+   "size": 9349,
+   "last_commit": {
+    "date": "2026-11-11",
+    "sha": "27608b3",
+    "subject": "feat: security goals details; connections algorithm rework v. 0.01.09"
+   },
+   "h1": "Руководство по развёртыванию (администратор)",
+   "snippet": "Версия соответствует 0.01.09. Требования к развёртыванию — раздел 10 ТЗ v0.01.01 (базовый образ node:22-alpine — решение D18).",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 1
+  },
+  {
+   "path": "docs/dev-roadmap.md",
+   "ext": ".md",
+   "size": 19918,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "План развития инструмента «Моделирование СКИБ»",
+   "snippet": "> Версия документа: 0.03.02h · Статус: актуален · Обновляется при каждом релизе.",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 13,
+    "issue_11": 1
+   },
+   "in_n": 1
+  },
+  {
+   "path": "docs/developer-guide.md",
+   "ext": ".md",
+   "size": 40928,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ef525df",
+    "subject": "fix(layout): замечания независимого review 011 + docs, версия 0.03.02i (второй раунд)"
+   },
+   "h1": "Руководство разработчика",
+   "snippet": "Версия соответствует 0.02.03. Слои и запреты — раздел 8.2 ТЗ; структура каталогов —",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 8
+   },
+   "in_n": 1
+  },
+  {
+   "path": "docs/github-pages.md",
+   "ext": ".md",
+   "size": 12870,
+   "last_commit": {
+    "date": "2026-11-13",
+    "sha": "40f7b2d",
+    "subject": "feat: major ux update v.0.02.02"
+   },
+   "h1": "Публикация на GitHub Pages (статический хостинг)",
+   "snippet": "Дополнение к руководству по развёртыванию (0.01.04, 2026-11-11). «Моделирование",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": "docs/glossary.md",
+   "ext": ".md",
+   "size": 10490,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Глоссарий — «Моделирование СКИБ»",
+   "snippet": "> Версия: 1.0.0 · Дата: 22.12.2026 · Статус: утверждён владельцем в рамках внедрения SDD (Issue #11)",
+   "out_n": 0,
+   "stale": {
+    "issue_11": 2,
+    "sprint_1222": 1
+   },
+   "in_n": 1
+  },
+  {
+   "path": "docs/img/01-empty.png",
+   "ext": ".png",
+   "size": 86730,
+   "last_commit": {
+    "date": "2026-11-12",
+    "sha": "514a6ea",
+    "subject": "feat: on sec.function click focus on host domain fix: further enhancements of connections "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 1
+  },
+  {
+   "path": "docs/img/02-demo-red.png",
+   "ext": ".png",
+   "size": 157592,
+   "last_commit": {
+    "date": "2026-11-12",
+    "sha": "514a6ea",
+    "subject": "feat: on sec.function click focus on host domain fix: further enhancements of connections "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 3
+  },
+  {
+   "path": "docs/img/03-placement-yellow.png",
+   "ext": ".png",
+   "size": 161054,
+   "last_commit": {
+    "date": "2026-11-12",
+    "sha": "514a6ea",
+    "subject": "feat: on sec.function click focus on host domain fix: further enhancements of connections "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 1
+  },
+  {
+   "path": "docs/img/04-decompose-dialog.png",
+   "ext": ".png",
+   "size": 165231,
+   "last_commit": {
+    "date": "2026-11-12",
+    "sha": "514a6ea",
+    "subject": "feat: on sec.function click focus on host domain fix: further enhancements of connections "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 1
+  },
+  {
+   "path": "docs/img/05-step1-covered.png",
+   "ext": ".png",
+   "size": 164708,
+   "last_commit": {
+    "date": "2026-11-12",
+    "sha": "514a6ea",
+    "subject": "feat: on sec.function click focus on host domain fix: further enhancements of connections "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 2
+  },
+  {
+   "path": "docs/img/06-seq-mode.png",
+   "ext": ".png",
+   "size": 157091,
+   "last_commit": {
+    "date": "2026-11-12",
+    "sha": "6463ea0",
+    "subject": "feat: sequence diagrams support v. 0.02.01b"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 1
+  },
+  {
+   "path": "docs/img/06-validation-errors.png",
+   "ext": ".png",
+   "size": 163604,
+   "last_commit": {
+    "date": "2026-11-12",
+    "sha": "514a6ea",
+    "subject": "feat: on sec.function click focus on host domain fix: further enhancements of connections "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 1
+  },
+  {
+   "path": "docs/img/07-force-dvb.png",
+   "ext": ".png",
+   "size": 182017,
+   "last_commit": {
+    "date": "2026-11-12",
+    "sha": "514a6ea",
+    "subject": "feat: on sec.function click focus on host domain fix: further enhancements of connections "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 1
+  },
+  {
+   "path": "docs/img/08-goal-fit.png",
+   "ext": ".png",
+   "size": 204245,
+   "last_commit": {
+    "date": "2026-11-12",
+    "sha": "6463ea0",
+    "subject": "feat: sequence diagrams support v. 0.02.01b"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 1
+  },
+  {
+   "path": "docs/k3-goals.md",
+   "ext": ".md",
+   "size": 4569,
+   "last_commit": {
+    "date": "2026-12-21",
+    "sha": "acc6cc9",
+    "subject": "docs: backlog goal for k3"
+   },
+   "h1": "Цели для агента",
+   "snippet": "Реализовать в SBD Modeling Tool проверку сохранения реализуемости основных сценариев диаграмм последовательности (ДП) при изменении диаграммы архитектуры полити",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": "docs/product-spec.md",
+   "ext": ".md",
+   "size": 9659,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "13f7b42",
+    "subject": "feat: Этап 1 SDD — конституция, SSOT-реестр, навыки агентов, проверки (0.03.02h)"
+   },
+   "h1": "Продуктовая спецификация — «Моделирование СКИБ»",
+   "snippet": "> Версия: 1.0.0 · Дата: 22.12.2026 · Статус: утверждена владельцем в рамках внедрения SDD (Issue #11)",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 1,
+    "issue_11": 1
+   },
+   "in_n": 2
+  },
+  {
+   "path": "docs/sdd/archive/014-canvas-model-element-creation.spec.md",
+   "ext": ".md",
+   "size": 4562,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "6d402fa",
+    "subject": "fix(sdd): архивировать UX-набросок 014, ломавший CI на main"
+   },
+   "h1": "Canvas model-element creation entry points",
+   "snippet": "<!-- Архивировано 23.12.2026: UX-набросок вне SDD-конвейера (не по шаблону .agents/templates/spec-template.md). Контент сохранён без изменений. Для реализации —",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": "docs/sdd/sdd_intro.pdf",
+   "ext": ".pdf",
+   "size": 545165,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "dfc1dae",
+    "subject": "docs: sdd approach overview"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "docs/sprint-planning/ai-dev-process-improvements.md",
+   "ext": ".md",
+   "size": 4244,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "83455ad",
+    "subject": "docs: sync SDD and sprint plans after PR #19 (#20)"
+   },
+   "h1": "Sprint planning: AI Dev Process improvements",
+   "snippet": "**Initiative:** [Issue #13](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/issues/13)",
+   "out_n": 2,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": "docs/sprints/2026-12-22-sdd-adoption-goal.md",
+   "ext": ".md",
+   "size": 20724,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "816da47",
+    "subject": "docs: SDD planning artifacts for issue 5 with independent readiness review (#25)"
+   },
+   "h1": "SDD Adoption Goal: внедрение SDD как основы развития SBD Modeling Tool",
+   "snippet": "**Дата:** 22 декабря 2026 года",
+   "out_n": 1,
+   "stale": {
+    "issue_11": 7,
+    "issue_12": 1,
+    "sprint_1222": 2
+   },
+   "in_n": 0
+  },
+  {
+   "path": "docs/sprints/2026-12-22-sprint-goal.md",
+   "ext": ".md",
+   "size": 13237,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "816da47",
+    "subject": "docs: SDD planning artifacts for issue 5 with independent readiness review (#25)"
+   },
+   "h1": "Sprint Goal: надёжная архитектурная аналитика и MVP раздела «Анализ и методика»",
+   "snippet": "**Период планирования:** 22 декабря 2026 года",
+   "out_n": 0,
+   "stale": {
+    "issue_12": 2
+   },
+   "in_n": 2
+  },
+  {
+   "path": "docs/sprints/2026-12-23-docs-p0-inventory-goal.md",
+   "ext": ".md",
+   "size": 12058,
+   "last_commit": {
+    "date": "2026-12-23",
+    "sha": "742723b",
+    "subject": "docs: specify deliverable paths for P0 inventory"
+   },
+   "h1": "Agent Goal: P0-инвентаризация и карта SSOT документации",
+   "snippet": "**Дата:** 23 декабря 2026",
+   "out_n": 0,
+   "stale": {
+    "issue_12": 3
+   },
+   "in_n": 0
+  },
+  {
+   "path": "docs/state.schema.json",
+   "ext": ".json",
+   "size": 9609,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "cdc978f",
+    "subject": "feat: лимит линий жизни ДП поднят с 24 до 50 (MAX_LIFELINES)"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "docs/teacher-guide.md",
+   "ext": ".md",
+   "size": 13335,
+   "last_commit": {
+    "date": "2026-12-16",
+    "sha": "8c21c5a",
+    "subject": "з2: неблагонадёжная среда «Радиоэфир» между смежными системами и целевой системой во всех "
+   },
+   "h1": "Руководство преподавателя",
+   "snippet": "Версия соответствует 0.02.02. Спецификация форматов — раздел 6 ТЗ (источник истины);",
+   "out_n": 2,
+   "stale": {},
+   "in_n": 1
+  },
+  {
+   "path": "docs/testing-guide.md",
+   "ext": ".md",
+   "size": 25659,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "3cfd66a",
+    "subject": "build: add fast local checks for agents (#21)"
+   },
+   "h1": "Руководство тестировщика",
+   "snippet": "Версия соответствует 0.03.01e. Стратегия и обязательные кейсы — раздел 11 ТЗ v0.01.01;",
+   "out_n": 0,
+   "stale": {
+    "ver_0.03.0x": 33,
+    "e2e_90": 1
+   },
+   "in_n": 1
+  },
+  {
+   "path": "docs/user-guide.md",
+   "ext": ".md",
+   "size": 55897,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ef525df",
+    "subject": "fix(layout): замечания независимого review 011 + docs, версия 0.03.02i (второй раунд)"
+   },
+   "h1": "Руководство пользователя (студент)",
+   "snippet": "Версия соответствует 0.02.03. Термины — по разделу 2 ТЗ; формулы — по разделам 3.3",
+   "out_n": 9,
+   "stale": {
+    "ver_0.03.0x": 17
+   },
+   "in_n": 1
+  },
+  {
+   "path": "docs/Отчёт_Конструктор_СКИБ.md",
+   "ext": ".md",
+   "size": 48284,
+   "last_commit": {
+    "date": "2026-11-11",
+    "sha": "14d7fac",
+    "subject": "initial commit for testing as a static page"
+   },
+   "h1": "Конструктор СКИБ — отчёт по результатам разработки и проверки версии 0.01.01",
+   "snippet": "> Документ: отчёт по результатам разработки и проверки v0.01.01 · версия 2.0 · 10.11.2026",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": "docs/Отчёт_Конструктор_СКИБ.pdf",
+   "ext": ".pdf",
+   "size": 301333,
+   "last_commit": {
+    "date": "2026-11-11",
+    "sha": "14d7fac",
+    "subject": "initial commit for testing as a static page"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "docs/ТЗ_Конструктор_СКИБ.md",
+   "ext": ".md",
+   "size": 128315,
+   "last_commit": {
+    "date": "2026-11-11",
+    "sha": "14d7fac",
+    "subject": "initial commit for testing as a static page"
+   },
+   "h1": "Конструктор СКИБ — техническое задание",
+   "snippet": "> Версия 0.01.01 от 10.11.2026 · Статус: утверждено, реализовано (v0.01.01) · Назначение: спецификация инструмента · Контекст курса: ГОСТ Р 72118-2025, ГОСТ ISO",
+   "out_n": 0,
+   "stale": {},
+   "in_n": 0
+  },
+  {
+   "path": "docs/ТЗ_Конструктор_СКИБ.pdf",
+   "ext": ".pdf",
+   "size": 503084,
+   "last_commit": {
+    "date": "2026-11-11",
+    "sha": "14d7fac",
+    "subject": "initial commit for testing as a static page"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "package.json",
+   "ext": ".json",
+   "size": 3052,
+   "last_commit": {
+    "date": "2026-12-22",
+    "sha": "ef525df",
+    "subject": "fix(layout): замечания независимого review 011 + docs, версия 0.03.02i (второй раунд)"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/robot/architecture.puml",
+   "ext": ".puml",
+   "size": 1627,
+   "last_commit": {
+    "date": "2026-12-16",
+    "sha": "8c21c5a",
+    "subject": "з2: неблагонадёжная среда «Радиоэфир» между смежными системами и целевой системой во всех "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/robot/architecture.yaml",
+   "ext": ".yaml",
+   "size": 2432,
+   "last_commit": {
+    "date": "2026-12-16",
+    "sha": "8c21c5a",
+    "subject": "з2: неблагонадёжная среда «Радиоэфир» между смежными системами и целевой системой во всех "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/robot/security.yaml",
+   "ext": ".yaml",
+   "size": 2080,
+   "last_commit": {
+    "date": "2026-11-11",
+    "sha": "14d7fac",
+    "subject": "initial commit for testing as a static page"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/robot/state.yaml",
+   "ext": ".yaml",
+   "size": 5174,
+   "last_commit": {
+    "date": "2026-12-16",
+    "sha": "8c21c5a",
+    "subject": "з2: неблагонадёжная среда «Радиоэфир» между смежными системами и целевой системой во всех "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/vessel-optimized/architecture.puml",
+   "ext": ".puml",
+   "size": 5443,
+   "last_commit": {
+    "date": "2026-12-18",
+    "sha": "4167834",
+    "subject": "fix: гейт оптимизации советчика при provisional-базе и нейтральные structuralSplits (v0.03"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/vessel-optimized/architecture.yaml",
+   "ext": ".yaml",
+   "size": 6906,
+   "last_commit": {
+    "date": "2026-12-18",
+    "sha": "4167834",
+    "subject": "fix: гейт оптимизации советчика при provisional-базе и нейтральные structuralSplits (v0.03"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/vessel-optimized/security.yaml",
+   "ext": ".yaml",
+   "size": 5554,
+   "last_commit": {
+    "date": "2026-12-18",
+    "sha": "4167834",
+    "subject": "fix: гейт оптимизации советчика при provisional-базе и нейтральные structuralSplits (v0.03"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/vessel-optimized/sequences.yaml",
+   "ext": ".yaml",
+   "size": 6732,
+   "last_commit": {
+    "date": "2026-12-18",
+    "sha": "4167834",
+    "subject": "fix: гейт оптимизации советчика при provisional-базе и нейтральные structuralSplits (v0.03"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/vessel-optimized/state.yaml",
+   "ext": ".yaml",
+   "size": 20928,
+   "last_commit": {
+    "date": "2026-12-18",
+    "sha": "4167834",
+    "subject": "fix: гейт оптимизации советчика при provisional-базе и нейтральные structuralSplits (v0.03"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/vessel/architecture.puml",
+   "ext": ".puml",
+   "size": 3924,
+   "last_commit": {
+    "date": "2026-12-16",
+    "sha": "8c21c5a",
+    "subject": "з2: неблагонадёжная среда «Радиоэфир» между смежными системами и целевой системой во всех "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/vessel/architecture.yaml",
+   "ext": ".yaml",
+   "size": 5203,
+   "last_commit": {
+    "date": "2026-12-16",
+    "sha": "8c21c5a",
+    "subject": "з2: неблагонадёжная среда «Радиоэфир» между смежными системами и целевой системой во всех "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/vessel/security.yaml",
+   "ext": ".yaml",
+   "size": 5822,
+   "last_commit": {
+    "date": "2026-11-11",
+    "sha": "64e8af3",
+    "subject": "fix: sec.goals description enhanced, minor ui fixes. also cleanup ver. 0.01.06"
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/vessel/sequences.yaml",
+   "ext": ".yaml",
+   "size": 5485,
+   "last_commit": {
+    "date": "2026-12-16",
+    "sha": "8c21c5a",
+    "subject": "з2: неблагонадёжная среда «Радиоэфир» между смежными системами и целевой системой во всех "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  },
+  {
+   "path": "samples/vessel/state.yaml",
+   "ext": ".yaml",
+   "size": 11630,
+   "last_commit": {
+    "date": "2026-12-16",
+    "sha": "8c21c5a",
+    "subject": "з2: неблагонадёжная среда «Радиоэфир» между смежными системами и целевой системой во всех "
+   },
+   "h1": "",
+   "snippet": "",
+   "out_n": 0,
+   "in_n": 0
+  }
+ ]
+}
