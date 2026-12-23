@@ -30,3 +30,6 @@
 | .specify/state/file-claims.md | Ведение журнала (сеанс подготовки 012) | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
 | docs/audits/2026-12-documentation/ (5 отчётных файлов), scripts/docs_inventory_scan.py, scripts/gen_inventory_md.py, scripts/docs-inventory-data.json | P0-инвентаризация и SSOT-карта документации (Issue #12, discovery) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
 | .specify/state/file-claims.md | Ведение журнала (сессия P0 discovery Issue #12) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
+| .specify/specs/014-canvas-model-element-creation/ (spec, plan, readiness, test-plan, tasks, test-checksums) | Пакет подготовки спецификации 014 (Issue #27, создание элементов из канвы): полный цикл подготовки по решению владельца «выполняй», без изменений кода | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | взята |
+| docs/architecture/ssot-registry.md | Регистрация спецификации 014 в SSOT-реестре | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | взята |
+| .specify/state/file-claims.md | Ведение журнала (сеанс подготовки 014) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | взята |
