@@ -2,7 +2,7 @@
 
 > **Назначение:** реестр противоречий, устаревших фактов, дублей и рисков, обнаруженных при сверке документации с кодом, тестами, Makefile/CI и GitHub. Отчётный артефакт Discovery — трактовки не исправляются, исправления вынесены в [cleanup-proposals.md](cleanup-proposals.md).
 > **Статус документа:** draft / non-normative.
-> **Baseline:** `main` @ `0af56d2`, 2026-12-23. **Current delta checked through:** `main` @ `0a597ee`.
+> **Baseline:** `main` @ `0af56d2`, 2026-12-23. **Current delta checked through:** `main @ 1f79aac9d45ace91a32d60b3638aadec6a07c6d6 (23.12.2026)`.
 > **Автор:** z.ai агент (исполнитель P0 discovery, [цель](../../sprints/2026-12-23-docs-p0-inventory-goal.md), Issue #12).
 > **Метод:** локальные прогоны на snapshot (`make cli`, `make test-unit`, `node scripts/check_sdd.mjs --selftest`), grep/git-история, GitHub API (Issues #5–#13, PR #19/#22/#23/#25/#28, логи CI-прогонов 51253237236 и 51265788545 (последний на момент проверки выполняется)).
 > **Связанные артефакты:** [inventory.md](inventory.md) · [ssot-map.md](ssot-map.md) · [cleanup-proposals.md](cleanup-proposals.md) · [owner-review.md](owner-review.md).
@@ -148,3 +148,19 @@
 - **Исправление:** в PR #30 фильтр заменён на явную bash-классификацию путей: root Markdown, `docs/**`, `.agents/**`, `.specify/**` допускают `make check-sdd`; неизвестные пути и изменения конфигурации/кода требуют полного `make check`.
 - **Проверка:** PR #30 включает изменение самого workflow, поэтому для него ожидается полный `make check`. Реальный docs-only маршрут можно подтвердить только отдельным Markdown-only PR после merge исправления.
 - **Статус:** исправление merged в PR #30; CI на новом main выполняется. До отдельного docs-only PR считать экономию CI неподтверждённой.
+
+
+## 8. Reconciliation по актуальному main @ 1f79aac (23.12.2026)
+
+| ID | Текущий статус | Подтверждение / действие |
+|---|---|---|
+| C-01 | Исправлено | README и версия синхронизированы в merged PR #30; не возвращать старую версию из baseline. |
+| C-03 | Исправлено | Ветка `main` настроена в `.github/workflows/ci.yml`; исходная находка больше не актуальна. |
+| C-08 | Устранено удалением | `docs/k3-goals.md` удалён коммитом `e0ccf29`; ссылок на него в актуальном дереве быть не должно. |
+| C-09 | Исправлено | PR #31 синхронизировал remediation/spec/evidence; Issue #5 закрыта. |
+| C-10 | Исправление merged, поведенческое подтверждение ожидается | Fail-safe classifier merged в PR #30. Run `51269701986` подтверждает полный CI на актуальном main, но не сам по себе docs-only routing. Подтвердить лёгкий маршрут на этом Markdown-only PR после его CI. |
+| U-02 | Снят для trigger; routing ещё требует теста | Не смешивать корректность `branches: [main]` с классификацией docs-only изменений. |
+| U-04 | Устарел | Issue #5 merged/closed; CI на актуальном main success. Старое ожидание merge PR #28 снять. Точное текущее количество тестов не выводить из старого feature-run. |
+| D-02 / D-04 | Отложены до результата #26 | Решения о каталогах целей и регистрации временных goal-артефактов зависят от принятого lifecycle. Не менять SSOT/checker параллельно с #26. |
+
+**CI evidence:** полный CI на `main` `1f79aac9d45ace91a32d60b3638aadec6a07c6d6` — `success`, [run 51269701986](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51269701986). Docs-only routing этим run не подтверждён; его результат фиксировать по CI текущего Markdown-only PR.

@@ -123,8 +123,9 @@ const TEMPLATES = [
   'spec-template.md', 'clarify-template.md', 'plan-template.md', 'readiness-template.md',
   'test-plan-template.md', 'tasks-template.md', 'implementation-template.md',
   'review-template.md', 'evidence-template.md', 'claim-file-template.md',
+  'goal-template.md',
 ];
-check('шаблоны: 10 обязательных шаблонов и каталог назначения', () => {
+check('шаблоны: 11 обязательных шаблонов и каталог назначения', () => {
   for (const file of TEMPLATES) {
     if (!existsSync(join(ROOT, '.agents/templates', file))) fail(`шаблон отсутствует: .agents/templates/${file}`);
   }
@@ -133,6 +134,66 @@ check('шаблоны: 10 обязательных шаблонов и ката�
   for (const file of TEMPLATES) {
     if (!catalog.includes(file)) fail(`каталог шаблонов не упоминает ${file}`);
   }
+});
+
+/* 5.1 Цели (Issue #26): стандарт и шаблон существуют с обязательными разделами;
+   файлы docs/…/-goal.md с маркером «Стандарт: goal-standard@» содержат
+   обязательные разделы постановки и известный статус постановки. Семантика
+   (точность критериев, соразмерность) — предмет review, не эвристик. */
+const GOAL_STANDARD_SECTIONS = ['## 1. Что такое цель и когда применяется стандарт', '## 2. Обязательный минимум agent-ready цели', '## 5. Жизненный цикл цели', '## 7. Правила работы с backlog целей', '## 8. Чеклисты агента'];
+const GOAL_TEMPLATE_SECTIONS = ['## Цель', '## Scope', '## Ограничения и инварианты', '## Зависимости, блокеры и предположения', '## Критерии приёмки', '## Definition of Done', '## Стратегия валидации и evidence'];
+const GOAL_REQUIRED_SECTIONS = ['## Цель', '## Scope', '## Критерии приёмки', '## Definition of Done'];
+const GOAL_STATUSES = ['проект', 'утверждена', 'реализована', 'отменена'];
+function findGoalFiles() {
+  const out = [];
+  for (const dir of ['docs/architecture', 'docs/sprints']) {
+    const abs = join(ROOT, dir);
+    if (!existsSync(abs)) continue;
+    for (const entry of readdirSync(abs)) {
+      if (entry.endsWith('-goal.md')) out.push(join(dir, entry));
+    }
+  }
+  return out;
+}
+check('цели: стандарт и шаблон постановки с обязательными разделами', () => {
+  const standard = read('docs/architecture/goal-standard.md');
+  if (standard === null) return fail('стандарт целей отсутствует: docs/architecture/goal-standard.md');
+  for (const section of GOAL_STANDARD_SECTIONS) {
+    if (!standard.includes(section)) fail(`goal-standard.md: нет раздела ${section}`);
+  }
+  const template = read('.agents/templates/goal-template.md');
+  if (template === null) return fail('шаблон цели отсутствует: .agents/templates/goal-template.md');
+  for (const section of GOAL_TEMPLATE_SECTIONS) {
+    if (!template.includes(section)) fail(`goal-template.md: нет раздела ${section}`);
+  }
+  if (!template.includes('Стандарт: goal-standard@')) fail('goal-template.md: нет маркера соответствия «Стандарт: goal-standard@»');
+});
+check('цели: файлы с маркером стандарта содержат обязательные разделы и известный статус', () => {
+  const goals = findGoalFiles();
+  if (goals.length === 0) return fail('не найдено ни одного файла docs/**/*-goal.md для проверки стандарта');
+  let marked = 0;
+  for (const rel of goals) {
+    const text = read(rel);
+    if (text === null) continue;
+    if (!text.includes('Стандарт: goal-standard@')) continue; // цель оформлена до стандарта — без принуждения
+    marked += 1;
+    for (const section of GOAL_REQUIRED_SECTIONS) {
+      if (!text.includes(section)) fail(`${rel}: маркер стандарта без раздела ${section}`);
+    }
+    const statusMatch = text.match(/Статус постановки:\s*\*{0,2}([^*\n·]+)/);
+    if (!statusMatch) {
+      fail(`${rel}: маркер стандарта без строки «Статус постановки: …»`);
+    } else {
+      const raw = statusMatch[1].trim();
+      if (!GOAL_STATUSES.some((s) => raw.startsWith(s))) {
+        fail(`${rel}: неизвестный статус постановки «${raw}» — допустимы: ${GOAL_STATUSES.join(', ')}`);
+      }
+      if ((raw.startsWith('утверждена') || raw.startsWith('реализована') || raw.startsWith('отменена')) && !/\d{2}\.\d{2}\.\d{4}/.test(raw)) {
+        fail(`${rel}: статус постановки «${raw.split(' ')[0]}» без даты — формат: «${raw.split(' ')[0]} <дата, кем>»`);
+      }
+    }
+  }
+  if (marked === 0) fail('ни одна цель не оформлена по стандарту — пилотное переоформление отсутствует');
 });
 
 /* 6. Заявки на файлы: формат журнала и отсутствие двух активных заявок на
