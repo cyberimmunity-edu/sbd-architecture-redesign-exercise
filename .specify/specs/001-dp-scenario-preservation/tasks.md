@@ -13,7 +13,7 @@
 | T-07 | Отобразить результаты в существующей validation panel без нового раздела: SeqValidation в src/ui/sequence/SeqRightPanel.tsx (testid `seq-check`/`seq-validation-table`), НЕ ValidationPanel.tsx; UNKNOWN-результаты не триггерят `addMissingEdgesToDap` автоматически | src/ui/sequence/SeqRightPanel.tsx | AC-1..6 | нет, после T-06 | выполнена 23.12.2026 |
 | T-08 | E2E немутативности и читаемости результата | tests/e2e/* | AC-5, NFR | нет, после T-07 | выполнена 23.12.2026 |
 | T-09 | Regression/performance, импорт/экспорт и примеры; обновить docs | tests/*, docs/* | AC-1..6 | можно параллельно с docs review | выполнена 23.12.2026 |
-| T-10 | Независимый архитектурный/регрессионный review, evidence и Issue update | review.md, evidence.md, Issue #5 | AC-1..6 | нет | выполнена 23.12.2026 |
+| T-10 | Независимый архитектурный/регрессионный review, evidence и синхронизация Issue #5 | review.md, evidence.md, Issue #5 | AC-1..6 | нет | review/evidence выполнены 23.12.2026; закрытие Issue ожидает зелёного полного CI на main |
 
 ## Параллельность и ограничения
 - Engine algorithm, io diagnostics, UI integration — отдельные последовательные file ownership зоны.

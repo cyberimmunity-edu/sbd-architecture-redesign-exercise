@@ -22,21 +22,54 @@ jobs:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
-      full: ${{ steps.filter.outputs.full }}
+      full: ${{ steps.classify.outputs.full }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Detect whether full checks are required
-        id: filter
-        uses: dorny/paths-filter@v3
         with:
-          filters: |
-            full:
-              - '**'
-              - '!/*.md'
-              - '!docs/**'
-              - '!.agents/**'
-              - '!.specify/**'
+          fetch-depth: 0
+      - name: Classify changed paths
+        id: classify
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Unknown paths default to the full suite. Only Markdown/docs/agent/SDD
+          # changes may use the lightweight checker.
+          if [[ -z "${BASE_SHA}" || "${BASE_SHA}" =~ ^0+$ ]]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "No usable base SHA; requiring full checks."
+            exit 0
+          fi
+
+          changed_files="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}")"
+          if [[ -z "${changed_files}" ]]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "No changed paths detected; defaulting to full checks."
+            exit 0
+          fi
+
+          full=false
+          while IFS= read -r path; do
+            [[ -z "$path" ]] && continue
+            if [[ "$path" == "docs/"* || "$path" == ".agents/"* || "$path" == ".specify/"* ]]; then
+              continue
+            fi
+            if [[ "$path" != */* && "$path" == *.md ]]; then
+              continue
+            fi
+            full=true
+            echo "Full checks required by: $path"
+            break
+          done <<< "$changed_files"
+
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "Changed paths:"
+          printf '%s\n' "$changed_files"
+          echo "Full checks: $full"
 
   make-check:
     name: make check (Node 24)
@@ -77,10 +110,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Validate SDD and SSOT artifacts
         run: make check-sdd

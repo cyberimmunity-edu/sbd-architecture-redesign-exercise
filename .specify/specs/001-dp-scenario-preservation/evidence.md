@@ -25,3 +25,8 @@
 
 ## Регрессии
 - validateSequencesRows: формулы/форматы E-601/E-605/W-008 сохранены; локально sequence.test.ts, audit.test.ts, sequencesYaml, sample-sequences, sequenceStore, version — все зелёные; полный CI success.
+
+## Интеграция в main
+- PR #28 влит в main 23.12.2026; итоговая ветка включает merge/reconciliation-коммиты после feature HEAD.
+- Полный CI на feature HEAD `cba7438` — success, run 51253237236 (см. выше).
+- Полный CI на интегрированном main commit `c43f9c9` — run 51265788545: на момент обновления job `make check (Node 24)` выполняется. Это не PASS и не заменяет feature-run; закрытие Issue #5 отложено до conclusion `success`.
