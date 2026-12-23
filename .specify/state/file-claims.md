@@ -10,6 +10,12 @@
 | docs/architecture/auto-layout-lg-columns-goal.md | Issue #26: пилотное переоформление открытой цели по стандарту (scope/DoD без изменений) | z.ai агент | 23.12.2026 | одна сессия | активно |
 | scripts/check_sdd.mjs, tests/fixtures/sdd-positive/, tests/fixtures/sdd-negative/goal-marker-without-required-sections/, tests/fixtures/sdd-negative/goal-marker-unknown-status/ | Issue #26: структурные проверки целей + фикстуры selftest | z.ai агент | 23.12.2026 | одна сессия | активно |
 | package.json, src/engine/types.ts, Makefile, Dockerfile, CHANGELOG.md | Issue #26: бамп версии 0.03.02k и запись CHANGELOG | z.ai агент | 23.12.2026 | одна сессия | активно |
+| src/engine/layout.ts | Спека 012 (T-2/T-3/T-4): многоколоночная укладка семей-горлышек — фаза B, выбор K, целостность полос | z.ai агент | 23.12.2026 | одна сессия | взята |
+| tests/unit/layout.test.ts | Спека 012 (T-1/T-4/T-5): тесты T-U-07…T-U-11, пороги T-U-06 (acceptance-first) | z.ai агент | 23.12.2026 | одна сессия | взята |
+| docs/user-guide.md, docs/developer-guide.md | Спека 012 (T-7): документация многоколоночной укладки | z.ai агент | 23.12.2026 | одна сессия | взята |
+| package.json, src/engine/types.ts, Makefile, Dockerfile, CHANGELOG.md | Спека 012 (T-8): бамп версии 0.03.02l и запись CHANGELOG | z.ai агент | 23.12.2026 | одна сессия | взята |
+| .specify/specs/012-autolayout-lg-columns/ (tasks, spec, implementation, review, evidence) | Спека 012 (T-8): статусы задач и трассировки, отчёт реализации, review, evidence | z.ai агент | 23.12.2026 | одна сессия | взята |
+| .specify/state/file-claims.md | Ведение журнала (сеанс реализации 012) | z.ai агент | 23.12.2026 | одна сессия | взята |
 
 | docs/ai-dev-process-improvements-hints.md | SDD-анализ и подсказки (z.ai агент, задача из AGENTS.md §«Правила для агентов») | z.ai агент | 22.12.2026 | одна сессия | освобождена 22.12.2026 |
 | docs/architecture/auto-layout-improvement-goal.md | Постановка цели: доработка автораскладки — компактность периметра (без реализации) | z.ai агент | 22.12.2026 | одна сессия | освобождена 22.12.2026 |
@@ -37,9 +43,6 @@
 | .specify/state/file-claims.md | Ведение журнала (сеанс подготовки 012) | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
 | docs/audits/2026-12-documentation/ (5 отчётных файлов), scripts/docs_inventory_scan.py, scripts/gen_inventory_md.py, scripts/docs-inventory-data.json | P0-инвентаризация и SSOT-карта документации (Issue #12, discovery) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
 | .specify/state/file-claims.md | Ведение журнала (сессия P0 discovery Issue #12) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
-| .specify/specs/014-canvas-model-element-creation/ (spec, plan, readiness, test-plan, tasks, test-checksums) | Пакет подготовки спецификации 014 (Issue #27, создание элементов из канвы): полный цикл подготовки по решению владельца «выполняй», без изменений кода | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | взята |
-| docs/architecture/ssot-registry.md | Регистрация спецификации 014 в SSOT-реестре | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | взята |
-| .specify/state/file-claims.md | Ведение журнала (сеанс подготовки 014) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | взята |
 | src/ui/DomainNode.tsx | Issue #36: перенос названий доменов | ChatGPT | 23.12.2026 | одна сессия | активно |
 | src/ui/GroupFrameNode.tsx | Issue #36: перенос названий ЛГ | ChatGPT | 23.12.2026 | одна сессия | активно |
 | src/store/appearanceStore.ts | Issue #36: режим названий и persistence | ChatGPT | 23.12.2026 | одна сессия | активно |
@@ -48,3 +51,13 @@
 | src/i18n/ru.ts | Issue #36: локализация режима названий | ChatGPT | 23.12.2026 | одна сессия | активно |
 | tests/e2e/toolbars.spec.ts | Issue #36: E2E режимов отображения названий | ChatGPT | 23.12.2026 | одна сессия | активно |
 | tests/e2e/canvas-labels.spec.ts (новый) | Issue #36: acceptance E2E длинных имён и measured-size pipeline | ChatGPT | 23.12.2026 | одна сессия | активно |
+| .specify/specs/014-canvas-model-element-creation/ (spec, plan, readiness, test-plan, tasks, test-checksums) | Пакет подготовки спецификации 014 (Issue #27, создание элементов из канвы): полный цикл подготовки по решению владельца «выполняй», без изменений кода | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (merge PR #34, 3717ee6) |
+| docs/architecture/ssot-registry.md | Регистрация спецификации 014 в SSOT-реестре | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (merge PR #34, 3717ee6) |
+| .specify/state/file-claims.md | Ведение журнала (сеанс подготовки 014) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (merge PR #34, 3717ee6) |
+| src/ui/Canvas.tsx | Реализация #27 (спека 014, T-2): Add-контрол и меню создания на канве | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация 014 завершена, полный make check зелёный) |
+| src/i18n/ru.ts | Реализация #27 (T-3): строки Add-контрола (секция canvas) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация 014 завершена, полный make check зелёный) |
+| tests/e2e/canvas-add.spec.ts (новый) | Реализация #27 (T-1): E2E T-E-01…T-E-06 (acceptance-first) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация 014 завершена, полный make check зелёный) |
+| docs/user-guide.md, docs/developer-guide.md | Реализация #27 (T-5): документация Add-контрола | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация 014 завершена, полный make check зелёный) |
+| CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile | Реализация #27 (T-6): бамп версии 0.03.02k и запись CHANGELOG | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация 014 завершена, полный make check зелёный) |
+| .specify/specs/014-canvas-model-element-creation/ (spec, readiness, tasks, test-plan) | Реализация #27 (T-6): статусы трассировки, readiness-гейт, статусы задач | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация 014 завершена, полный make check зелёный) |
+| .specify/state/file-claims.md | Ведение журнала (сеанс реализации 014) | z.ai агент (оркестратор) | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация 014 завершена, полный make check зелёный) |
