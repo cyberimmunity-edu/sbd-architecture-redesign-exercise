@@ -112,6 +112,7 @@ Head: `afae815` (тесты `fa3317a`, SDD-документы `bb5529d`, рел�
 | 38 | Полный гейт | `make check` на той же рабочей копии (коммит тестов `31a48f7`) | **exit 0**: unit 680/680 (39 файлов); E2E 107 passed (9.0m, вкл. canvas-labels **7/7** — без flaky); perf против production build: импорт 476 мс, свёртывание 315 мс, развёртывание 346 мс, перемещение 385 мс, экспорт 642 мс, **перенос названия 649 мс ≤ 1 с**; check-sdd 11 групп / 0 ошибок |
 | 39 | Lint изменённого теста | `npx tsc --noEmit && npx eslint tests/e2e/canvas-labels.spec.ts` | PASS, ошибок нет |
 | 40 | Синхронизация с main (release 0.03.02o, Issue #48) | `git merge origin/main` → merge-коммит `91f26e9` | Конфликты версий (package.json, Makefile, Dockerfile, types.ts) разрешены в пользу main: 0.03.02o уже выпущен, релиз 016 (0.03.02n) — ниже в CHANGELOG; заодно убраны маркеры незавершённого конфликта в Dockerfile, унаследованные обеими сторонами. `make check` на merge head `91f26e9` — **exit 0**: unit 684/684 (39 файлов, вкл. 4 новых store-теста main), E2E 107 passed (9.0m), perf: импорт 454 мс, свёртывание 299 мс, развёртывание 318 мс, перемещение 277 мс, экспорт 501 мс, **перенос названия 758 мс ≤ 1 с**; check-sdd 11 групп / 0 ошибок |
+| 41 | CI на head `aca1b70` (push `d9af7fc..aca1b70`, включает коммиты тестов `31a48f7`, merge `91f26e9`) | GitHub Actions run 51348862731, job «make check (Node 24)» | **success**; PR mergeable (head `aca1b70`) |
 
 ## Источники и артефакты
 
