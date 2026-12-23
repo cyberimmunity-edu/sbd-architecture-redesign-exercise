@@ -3,11 +3,14 @@
  * The domain test also verifies the existing measured-size -> LG-frame
  * geometry pipeline without changing Canvas.tsx or the layout engine.
  *
- * AC-3 — отсутствие перекрытий узлов и рамок после переноса (тест
- * «перенос не создаёт перекрытий…»); AC-6 — граничные случаи названия
- * (тест «граничные случаи названия не ломают компоновку…»).
+ * AC-3 — отсутствие перекрытий узлов/рамок и привязка связей к своим
+ * source/target после переноса (тест «перенос не создаёт перекрытий…»);
+ * AC-6 — граничные случаи названия (тест «граничные случаи названия не
+ * ломают компоновку…»); переключение wrap → ellipsis → wrap без
+ * перезагрузки (регрессия); AC-5 — accessibility tree и клавиатурная
+ * навигация (тест «полное название в accessibility tree…»).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /** Рамка периметра — узел канвы __perimeter; содержит все узлы (не дефект). */
 const PERIMETER_ID = '__perimeter';
@@ -117,14 +120,18 @@ async function collectEdges(page: Page): Promise<EdgeProbe[]> {
 }
 
 /**
- * AC-3 (связи и маркеры): каждый путь привязан к границам узлов-концов
- * (начало — граница источника с учётом порта ~3px, конец со стрелкой-
- * маркером — граница цели, допуск 5px) и не проходит под ЧУЖИМИ доменами
- * и внешними системами (глубже 1.5px). Рамка периметра содержит всю
- * диаграмму, рамка ЛГ — пути связей своих членов: они исключаются из
+ * AC-3 (связи и маркеры): каждый путь привязан к границам СВОИХ узлов-
+ * концов — ожидаемых source/target из модели проекта (localStorage
+ * skib-lab-state-v1, автосохранение Ф-22): начало пути — граница источника,
+ * конец со стрелкой-маркером — граница цели (допуск 5px на порт ~3px),
+ * состав связей канвы совпадает с моделью; путь не проходит под ЧУЖИМИ
+ * доменами и внешними системами (глубже 1.5px). Рамка периметра содержит
+ * всю диаграмму, рамка ЛГ — пути связей своих членов: они исключаются из
  * проверки прохождения (вложенность по дизайну), их перекрытие с узлами
  * ловит assertNoOverlaps. Конвейер трассировки укладывает конечные точки
  * за несколько кадров после перемера узлов — проверка ждёт стабилизации.
+ * В этих тестах демо-проект полностью развёрнут: ремап концов на рамки
+ * свёрнутых ЛГ (Ф-72) не задействован, концы связей — id блоков модели.
  */
 async function assertEdgesAnchoredAndClear(page: Page): Promise<void> {
   await expect
@@ -143,34 +150,68 @@ async function assertEdgesAnchoredAndClear(page: Page): Promise<void> {
   await checkEdgesAnchoredAndClear(page);
 }
 
+/** Ожидаемые концы связи из модели проекта: {from, to} по id связи. */
+interface ExpectedEdge {
+  from: string;
+  to: string;
+}
+
+/**
+ * Модельные концы связей — из автосохранения (Ф-22, ключ
+ * skib-lab-state-v1): edges {id, from, to}. Отсутствие сохранения —
+ * бросок: assertEdgesAnchoredAndClear перезапустит проверку (poll).
+ */
+async function collectExpectedEdges(page: Page): Promise<Map<string, ExpectedEdge>> {
+  const raw = await page.evaluate(() => window.localStorage.getItem('skib-lab-state-v1'));
+  if (!raw) throw new Error('автосохранение модели отсутствует (skib-lab-state-v1)');
+  const parsed = JSON.parse(raw) as {
+    architecture?: { edges?: Array<ExpectedEdge & { id: string }> };
+  };
+  const map = new Map<string, ExpectedEdge>();
+  for (const e of parsed.architecture?.edges ?? []) map.set(e.id, { from: e.from, to: e.to });
+  return map;
+}
+
 async function checkEdgesAnchoredAndClear(page: Page): Promise<void> {
+  const expected = await collectExpectedEdges(page);
+  expect(expected.size, 'модель проекта без связей').toBeGreaterThan(0);
+  const boxes = await collectBoxes(page);
   const edges = await collectEdges(page);
   expect(edges.length).toBeGreaterThan(0);
-  const boxes = await collectBoxes(page);
+  // Состав связей канвы обязан совпадать с моделью: сверка концов «ближайшим
+  // узлом» (без сверки с source/target) пропускала бы связь, привязанную к
+  // чужой паре узлов; демо-проект развёрнут полностью — все связи видимы.
+  expect(edges.length, 'состав связей канвы не совпадает с моделью проекта (AC-3)').toBe(
+    expected.size,
+  );
   for (const edge of edges) {
     expect(edge.hasMarker, `маркер связи ${edge.id} потерян`).toBe(true);
-    // Якорь конца пути: бокс с минимальным расстоянием до границы, при
-    // равных — не-рамка (член ЛГ ближе к концу пути, чем рамка вокруг).
-    const anchors: Array<string | null> = [];
-    for (const idx of [0, edge.pts.length - 1] as const) {
-      const [px, py] = edge.pts[idx];
-      const near = boxes
-        .filter((b) => distToBoundary(px, py, b) <= 5)
-        .sort((a, b) => distToBoundary(px, py, a) - distToBoundary(px, py, b));
-      const picked =
-        near.find((b) => !b.id.startsWith('lg-') && b.id !== PERIMETER_ID) ?? near[0] ?? null;
-      anchors.push(picked ? picked.id : null);
-    }
-    const [first, last] = anchors;
-    expect(first, `связь ${edge.id}: конец пути не на границе ни одного узла`).not.toBeNull();
-    expect(last, `связь ${edge.id}: конец пути не на границе ни одного узла`).not.toBeNull();
-    expect(first, `связь ${edge.id} соединяет узел сам с собой`).not.toBe(last);
+    const exp = expected.get(edge.id);
+    expect(exp, `связь ${edge.id} отсутствует в модели проекта`).toBeDefined();
+    const sourceBox = boxes.find((b) => b.id === exp!.from);
+    const targetBox = boxes.find((b) => b.id === exp!.to);
+    expect(sourceBox, `узел-источник ${exp!.from} связи ${edge.id} не найден на канве`).toBeDefined();
+    expect(targetBox, `узел-цель ${exp!.to} связи ${edge.id} не найден на канве`).toBeDefined();
+    // Направление: начало пути — граница ИСТОЧНИКА, конец со стрелкой —
+    // граница ЦЕЛИ (допуск 5px — порт-хендл ~3px). Именно сверкой концов с
+    // ожидаемыми source/target закрывается пробел «геометрическое касание
+    // двух разных узлов, но не их семантических endpoint-ов».
+    const [sx, sy] = edge.pts[0];
+    const [tx, ty] = edge.pts[edge.pts.length - 1];
+    expect(
+      distToBoundary(sx, sy, sourceBox!) <= 5,
+      `связь ${edge.id}: начало пути не на границе источника ${exp!.from} (AC-3, source/target)`,
+    ).toBe(true);
+    expect(
+      distToBoundary(tx, ty, targetBox!) <= 5,
+      `связь ${edge.id}: конец пути не на границе цели ${exp!.to} (AC-3, source/target)`,
+    ).toBe(true);
     for (const [px, py] of edge.pts.slice(1, -1)) {
       for (const b of boxes) {
-        if (b.id === first || b.id === last) continue;
+        if (b.id === exp!.from || b.id === exp!.to) continue;
         if (b.id === PERIMETER_ID) continue;
-        if (b.id.startsWith('lg-') && LG1_MEMBERS.includes(first ?? '')) continue;
-        if (b.id.startsWith('lg-') && LG1_MEMBERS.includes(last ?? '')) continue;
+        if (b.id.startsWith('lg-') && LG1_MEMBERS.includes(exp!.from)) continue;
+        if (b.id.startsWith('lg-') && LG1_MEMBERS.includes(exp!.to)) continue;
         const covered =
           px > b.x + 1.5 && px < b.x + b.w - 1.5 && py > b.y + 1.5 && py < b.y + b.h - 1.5;
         expect(covered, `связь ${edge.id} проходит под чужим узлом ${b.id} (AC-3)`).toBe(false);
@@ -365,4 +406,117 @@ test('граничные случаи названия не ломают ком�
 
   // Граничные случаи целиком не создают перекрытий (AC-3 × AC-6).
   await assertNoOverlaps(page);
+});
+
+test('переключение wrap → ellipsis → wrap без перезагрузки восстанавливает геометрию', async ({ page }) => {
+  const node = page.locator('.react-flow__node[data-id="blk-plan"]');
+  const label = page.getByTestId('domain-label-blk-plan');
+  const base = await node.boundingBox();
+  expect(base).not.toBeNull();
+
+  // wrap (по умолчанию): длинное название переносится — высота узла растёт.
+  const typedName = 'ДлинноеНазваниеБезПробелов'.repeat(3);
+  await node.click();
+  await page.locator('#domain-name').fill(typedName);
+  await expect(label).toHaveText(`02. ${typedName}`);
+  await expect(label).toHaveCSS('white-space', 'normal');
+  await expect
+    .poll(async () => (await node.boundingBox())?.height ?? 0, { timeout: 5000 })
+    .toBeGreaterThan(base!.height + 10);
+  const wrapHeight = (await node.boundingBox())!.height;
+
+  // → ellipsis БЕЗ перезагрузки: одна строка, высота возвращается к
+  // однострочной; полный текст сохранён в DOM и в accessibility-имени —
+  // сокращение только визуальное.
+  await page.getByTestId('canvas-label-mode').click();
+  await page.getByTestId('canvas-label-ellipsis').click();
+  await expect(label).toHaveCSS('white-space', 'nowrap');
+  await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+  await expect(label).toHaveText(`02. ${typedName}`);
+  await expect(label).toHaveAttribute('aria-label', `02. ${typedName}`);
+  await expect
+    .poll(async () => (await node.boundingBox())?.height ?? 0, { timeout: 5000 })
+    .toBeLessThanOrEqual(base!.height + 2);
+  await assertNoOverlaps(page);
+
+  // → wrap БЕЗ перезагрузки: перенос восстанавливается, геометрия
+  // возвращается к перенесённому состоянию, наложений и расхождений связей
+  // нет — переключение режима не теряет выбор и состояние канвы.
+  await page.getByTestId('canvas-label-mode').click();
+  await page.getByTestId('canvas-label-wrap').click();
+  await expect(label).toHaveCSS('white-space', 'normal');
+  await expect(label).toHaveText(`02. ${typedName}`);
+  await expect
+    .poll(async () => (await node.boundingBox())?.height ?? 0, { timeout: 5000 })
+    .toBeGreaterThan(base!.height + 10);
+  await expect
+    .poll(async () => Math.abs(((await node.boundingBox())?.height ?? 0) - wrapHeight), {
+      timeout: 5000,
+    })
+    .toBeLessThanOrEqual(2);
+  await assertNoOverlaps(page);
+  await assertEdgesAnchoredAndClear(page);
+});
+
+test('полное название в accessibility tree, контролы достижимы с клавиатуры (AC-5)', async ({ page }) => {
+  const node = page.locator('.react-flow__node[data-id="blk-plan"]');
+  const label = page.getByTestId('domain-label-blk-plan');
+
+  const typedName = 'ДлинноеНазваниеБезПробелов'.repeat(3);
+  await node.click();
+  await page.locator('#domain-name').fill(typedName);
+  const fullName = `02. ${typedName}`;
+  await expect(label).toHaveText(fullName);
+
+  // Accessibility tree канвы: полное длинное имя присутствует как доступное
+  // имя лейбла узла — без выбора элемента и без tooltip (AC-5).
+  const snapshot = await page.locator('.react-flow').ariaSnapshot();
+  expect(snapshot, 'полное название отсутствует в accessibility tree канвы').toContain(fullName);
+
+  // Клавиатурная навигация: фокус достижим по Tab от начала страницы,
+  // проверяется фактической цепочкой Tab, а не только наличием aria-label.
+  const tabUntilFocused = async (target: Locator, maxSteps: number): Promise<number> => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    for (let i = 1; i <= maxSteps; i += 1) {
+      await page.keyboard.press('Tab');
+      if (await target.evaluate((el) => el === document.activeElement)) return i;
+    }
+    return -1;
+  };
+
+  // 1. Настройка «Названия на канве» в тулбаре.
+  const modeBtn = page.getByTestId('canvas-label-mode');
+  const toMode = await tabUntilFocused(modeBtn, 150);
+  expect(toMode, 'кнопка «Названия на канве» недостижима с клавиатуры (AC-5)').toBeGreaterThan(0);
+
+  // 2. Переключение режима ТОЛЬКО с клавиатуры: Enter открывает меню,
+  //    стрелки ведут по пунктам, Enter выбирает.
+  await page.keyboard.press('Enter');
+  const ellipsisItem = page.getByTestId('canvas-label-ellipsis');
+  await expect(ellipsisItem).toBeVisible();
+  for (let i = 0; i < 3; i += 1) {
+    if (await ellipsisItem.evaluate((el) => el === document.activeElement)) break;
+    await page.keyboard.press('ArrowDown');
+  }
+  await expect(ellipsisItem).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(label).toHaveCSS('white-space', 'nowrap');
+
+  // 3. Возврат в wrap с клавиатуры: Radix возвращает фокус на триггер.
+  await expect(modeBtn).toBeFocused();
+  await page.keyboard.press('Enter');
+  const wrapItem = page.getByTestId('canvas-label-wrap');
+  for (let i = 0; i < 3; i += 1) {
+    if (await wrapItem.evaluate((el) => el === document.activeElement)) break;
+    await page.keyboard.press('ArrowDown');
+  }
+  await expect(wrapItem).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(label).toHaveCSS('white-space', 'normal');
+
+  // 4. Кнопка узла «Декомпозировать» тоже в Tab-порядке (AC-5: перенос не
+  //    скрывает кнопки — AC-2 × AC-5, клавиатурная часть issue AC-2).
+  const decompose = node.getByRole('button', { name: 'Декомпозировать' });
+  const toDecompose = await tabUntilFocused(decompose, 300);
+  expect(toDecompose, 'кнопка «Декомпозировать» недостижима с клавиатуры (AC-5)').toBeGreaterThan(0);
 });
