@@ -33,6 +33,7 @@ import {
   computeGroupGeometry,
   computeGroupVisibility,
   groupSubtree,
+  subtreeBlockIds,
   LG_FRAME_PADDING,
   type LgRect,
 } from '../../src/engine/groups';
@@ -1390,13 +1391,15 @@ describe('Обобщённое уплотнение периметра (v0.03.02
   });
 
   it('T-U-06: плотность сэмплов не ниже порогов; метрика детерминирована (AC-6)', () => {
-    // Пороги зафиксированы по факту реализации (22.12.2026) — плотность
-    // автораскладки на сэмплах не должна опускаться ниже при доработках.
-    // Пороги — фактически достигнутая плотность на 22.12.2026 (округление
-    // вниз до третьего знака): снижение плотности доработками запрещено.
+    // Пороги зафиксированы по факту реализации — плотность автораскладки
+    // на сэмплах не должна опускаться ниже при доработках.
+    // Пороги 011 (22.12.2026, округление вниз до третьего знака); для сэмплов,
+    // где семьи — горлышки полос (refinery, refinery-optimized), порог поднят
+    // на фактически достигнутый уровень 012 (23.12.2026): многоколоночная
+    // укладка семьи-горлышка подняла плотность 0.218 → 0.328 и 0.219 → 0.323.
     const samples: Array<[string, string, number]> = [
-      ['refinery', REFINERY_YAML, 0.218],
-      ['refinery-optimized', REFINERY_OPTIMIZED_YAML, 0.219],
+      ['refinery', REFINERY_YAML, 0.328],
+      ['refinery-optimized', REFINERY_OPTIMIZED_YAML, 0.323],
       ['robot', ROBOT_YAML, 0.463],
       ['vessel', VESSEL_YAML, 0.266],
       ['vessel-optimized', VESSEL_OPTIMIZED_YAML, 0.219],
@@ -1413,6 +1416,409 @@ describe('Обобщённое уплотнение периметра (v0.03.02
       expect(JSON.stringify([...positions2.entries()].sort())).toEqual(
         JSON.stringify([...positions.entries()].sort()),
       );
+    }
+  });
+});
+
+/* -------------------------------------------------------------------- */
+/* Многоколоночная укладка логических групп (v0.03.02m, спека 012)       */
+/* -------------------------------------------------------------------- */
+
+describe('Многоколоночная укладка логических групп (v0.03.02m)', () => {
+  /** Архитектура с ЛГ (как в тестах геометрии v0.03.01k). */
+  function groupedArch(
+    blocks: Block[],
+    edges: Edge[],
+    groups: Array<Pick<DomainGroup, 'id'> & Partial<DomainGroup>>,
+  ): Architecture {
+    return {
+      blocks,
+      edges,
+      groups: groups.map((g) => ({ name: g.id, color: '#607D8B', ...g }) as DomainGroup),
+    };
+  }
+
+  /** Рамки ЛГ по результату раскладки (развёрнутое состояние, оценочные габариты). */
+  function expandedFrames(
+    architecture: Pick<Architecture, 'blocks' | 'groups'>,
+    positions: Map<string, LayoutPosition>,
+  ): Map<string, LgRect> {
+    const positioned: Pick<Architecture, 'blocks' | 'groups'> = {
+      ...architecture,
+      blocks: architecture.blocks.map((b) => {
+        const p = positions.get(b.id);
+        return p ? { ...b, position: p } : b;
+      }),
+    };
+    const visibility = computeGroupVisibility(positioned);
+    const geometry = computeGroupGeometry(positioned, null, visibility);
+    const rects = new Map<string, LgRect>();
+    for (const [id, geo] of geometry) rects.set(id, expectRect(geo.rect, id));
+    return rects;
+  }
+
+  /** Число занятых колонок (различных x) среди доменов. */
+  function columnCount(positions: Map<string, LayoutPosition>, ids: string[]): number {
+    return new Set(ids.map((id) => positions.get(id)!.x)).size;
+  }
+
+  /** Семья-горлышко: 6 прямых членов (lg-f) + вложенная ЛГ из 3 членов (lg-n). */
+  function familyBlocks(): Block[] {
+    const blocks: Block[] = [];
+    for (let i = 1; i <= 6; i += 1) blocks.push({ ...block(`f${i}`), groupId: 'lg-f' });
+    for (let i = 1; i <= 3; i += 1) blocks.push({ ...block(`n${i}`), groupId: 'lg-n' });
+    return blocks;
+  }
+
+  function familyGroups(): Array<Pick<DomainGroup, 'id'> & Partial<DomainGroup>> {
+    return [
+      { id: 'lg-f', name: 'Семья', color: '#607D8B' },
+      { id: 'lg-n', name: 'Вложенная', color: '#8E24AA', parentId: 'lg-f' },
+    ];
+  }
+
+  const FAMILY_IDS = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'n1', 'n2', 'n3'];
+
+  /** Одноколоночная высота рамки семьи из 9 членов с вложенной ЛГ:
+   *  прогон членов + рамка вложенной ЛГ у низа + отступы рамки семьи. */
+  const SINGLE_COLUMN_FRAME_HEIGHT =
+    9 * NODE_ESTIMATED_HEIGHT + 8 * ROW_GAP + 3 * LG_FRAME_PADDING;
+
+  /** Фикстура T-U-07: семья в слое 0 на верху полосы, в соседнем слое —
+   *  стек из 6 несгруппированных ДБ (дно полосы ниже дна семьи). */
+  function bottleneckFixture(): Architecture {
+    const blocks = [
+      ...familyBlocks(),
+      block('a1'),
+      block('a2'),
+      block('a3'),
+      block('a4'),
+      block('a5'),
+      block('a6'),
+    ];
+    const edges: Edge[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `e${i}`,
+      from: 'f1',
+      to: `a${i + 1}`,
+    }));
+    return groupedArch(blocks, edges, familyGroups());
+  }
+
+  /** Фикстура T-U-08: дно полосы глубже рамки семьи — семья не горлышко.
+   *  Семья без связей стоит над стеком из 11 несгруппированных ДБ того же
+   *  слоя: дно стека (без связей — без медианной тяги) глубже дна семьи. */
+  function notBottleneckFixture(): Architecture {
+    const blocks = [...familyBlocks()];
+    for (let i = 1; i <= 11; i += 1) blocks.push(block(`z${i}`));
+    return groupedArch(blocks, [], familyGroups());
+  }
+
+  /** Фикстура T-U-09: семья-горлышко с вложенной ЛГ в зеркальной полосе;
+   *  длинная цепь и «эшелоны» из малых семей дают многополосную упаковку,
+   *  внешние системы — читаемые пропорции; стек несемейных ДБ под семьёй
+   *  задаёт дно её полосы. */
+  function mirroredBandsFixture(): Architecture {
+    const blocks: Block[] = [];
+    for (let i = 0; i <= 8; i += 1) blocks.push(block(`z${i}`));
+    for (const id of ['h1', 'h2']) blocks.push({ ...block(id), groupId: 'lg-h' });
+    for (const id of ['i1', 'i2']) blocks.push({ ...block(id), groupId: 'lg-i' });
+    for (const id of ['j1', 'j2']) blocks.push({ ...block(id), groupId: 'lg-j' });
+    blocks.push(...familyBlocks());
+    for (let i = 1; i <= 6; i += 1) blocks.push(block(`t${i}`));
+    blocks.push(block('ext-src', true), block('ext-sink', true));
+    const edges: Edge[] = [];
+    for (let i = 0; i < 8; i += 1) edges.push({ id: `ez${i}`, from: `z${i}`, to: `z${i + 1}` });
+    edges.push({ id: 'eh', from: 'z8', to: 'h1' });
+    edges.push({ id: 'ei', from: 'h1', to: 'i1' });
+    edges.push({ id: 'ej', from: 'i1', to: 'j1' });
+    edges.push({ id: 'eg', from: 'j1', to: 'f1' });
+    for (let i = 1; i <= 6; i += 1) edges.push({ id: `et${i}`, from: 'j1', to: `t${i}` });
+    edges.push({ id: 'es', from: 'ext-src', to: 'z0' });
+    edges.push({ id: 'ek', from: 't6', to: 'ext-sink' });
+    return groupedArch(blocks, edges, [
+      ...familyGroups(),
+      { id: 'lg-h', name: 'Эшелон H', color: '#455A64' },
+      { id: 'lg-i', name: 'Эшелон I', color: '#455A64' },
+      { id: 'lg-j', name: 'Эшелон J', color: '#455A64' },
+    ]);
+  }
+
+  it('T-U-07: семья-горлышко укладывается в K соседних колонках, порядок обхода сохранён (AC-1)', () => {
+    // Семья (9 ДБ, одноколоночная рамка ~2114 px) — горлышко полосы: её дно
+    // ниже дна стека из 6 несгруппированных ДБ (~1340 px). Целевая высота
+    // полосы без семьи вмещает K=2 (оценка ~1178, пропорция ~0.69).
+    const model = bottleneckFixture();
+    const result = computeAutoLayout(model);
+    // Семья стала многоколоночной (K ≥ 2, предел перебора K ≤ 4).
+    const k = columnCount(result, FAMILY_IDS);
+    expect(k, 'семья-горлышко должна укладываться в несколько колонок').toBeGreaterThan(1);
+    expect(k).toBeLessThanOrEqual(4);
+    // Колонки соседние: шаг между x = ширина колонки + COLUMN_GAP (120).
+    const xs = [...new Set(FAMILY_IDS.map((id) => result.get(id)!.x))].sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i += 1) {
+      expect(xs[i] - xs[i - 1]).toBe(NODE_ESTIMATED_WIDTH + 120);
+    }
+    // Вложенная ЛГ — атомарный юнит: целиком в одной колонке.
+    expect(columnCount(result, ['n1', 'n2', 'n3'])).toBe(1);
+    // Колоночное заполнение в порядке обхода дерева (чтение сверху вниз,
+    // слева направо): колонка 0 — первые члены обхода (прямые f1..f5),
+    // колонка 1 — остальные (f6, вложенная ЛГ).
+    const firstColumn = FAMILY_IDS.filter((id) => result.get(id)!.x === xs[0]);
+    const secondColumn = FAMILY_IDS.filter((id) => result.get(id)!.x === xs[1]);
+    expect(firstColumn).toEqual(['f1', 'f2', 'f3', 'f4', 'f5']);
+    expect(secondColumn).toEqual(['f6', 'n1', 'n2', 'n3']);
+    // Члены в своей колонке стоят вплотную (ROW_GAP) в порядке обхода.
+    const yOf = (id: string): number => result.get(id)!.y;
+    for (const column of [firstColumn, secondColumn]) {
+      for (let i = 1; i < column.length; i += 1) {
+        expect(yOf(column[i]) - (yOf(column[i - 1]) + NODE_ESTIMATED_HEIGHT)).toBe(ROW_GAP);
+      }
+    }
+    // Рамка охватывает ровно эти колонки: члены внутри рамки, высота не
+    // превышает одноколоночную, чужие ДБ (стек) вне рамки.
+    const frames = expandedFrames(model, result);
+    const frame = frames.get('lg-f')!;
+    expect(frame.height).toBeLessThanOrEqual(SINGLE_COLUMN_FRAME_HEIGHT);
+    for (const id of FAMILY_IDS) {
+      expect(overlap(frame, rectOf(result, id)), `член ${id} вне рамки семьи`).toBe(true);
+    }
+    for (const id of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6']) {
+      expect(overlap(frame, rectOf(result, id)), `чужой ДБ ${id} в рамке семьи`).toBe(false);
+    }
+  });
+
+  it('T-U-08: семьи не-горлышко остаются одноколоночными; сэмплы robot/vessel/vessel-optimized (AC-2)', () => {
+    // Тот же состав, что в T-U-07, но дно полосы глубже рамки семьи: стек
+    // несемейных ДБ из 11 членов стоит в соседнем слое, семья — не горлышко:
+    // K = 1, результат совпадает с раскладкой без многоколоночной укладки.
+    const model = notBottleneckFixture();
+    const result = computeAutoLayout(model);
+    expect(columnCount(result, FAMILY_IDS), 'семья не-горлышко остаётся одноколоночной').toBe(1);
+    const frames = expandedFrames(model, result);
+    expect(frames.get('lg-f')!.height).toBe(SINGLE_COLUMN_FRAME_HEIGHT);
+    // На сэмплах с малыми семьями все корневые семьи одноколоночные.
+    const samples: Array<[string, string]> = [
+      ['robot', ROBOT_YAML],
+      ['vessel', VESSEL_YAML],
+      ['vessel-optimized', VESSEL_OPTIMIZED_YAML],
+    ];
+    for (const [name, yaml] of samples) {
+      const arch = parseArchitectureYaml(yaml).model!;
+      const positions = computeAutoLayout(arch);
+      const internalIds = new Set(arch.blocks.filter((b) => !b.external).map((b) => b.id));
+      for (const group of arch.groups ?? []) {
+        if (group.parentId) continue;
+        const members = subtreeBlockIds(arch, group.id).filter((id) => internalIds.has(id));
+        expect(columnCount(positions, members), `${name}: семья ${group.id}`).toBe(1);
+      }
+    }
+  });
+
+  it('T-U-09: упаковка полос и зеркалирование с многоколоночной семьёй; целостность семьи (AC-3)', () => {
+    // Семья-горлышко с вложенной ЛГ попадает в зеркальную полосу (длинная
+    // цепь и «эшелоны» из малых семей, внешние системы дают многополосную
+    // упаковку); стек несгруппированных ДБ под семьёй задаёт дно её полосы.
+    // Границы полос не разрезают диапазон колонок семьи; колонки остаются
+    // соседними под зеркалированием.
+    const model = mirroredBandsFixture();
+    const result = computeAutoLayout(model);
+    const k = columnCount(result, FAMILY_IDS);
+    expect(k, 'семья-горлышко многоколоночная').toBeGreaterThan(1);
+    // Колонки семьи соседние: шаг = ширина колонки + COLUMN_GAP — соседство
+    // сохраняется зеркалированием нечётной полосы.
+    const xs = [...new Set(FAMILY_IDS.map((id) => result.get(id)!.x))].sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i += 1) {
+      expect(xs[i] - xs[i - 1]).toBe(NODE_ESTIMATED_WIDTH + 120);
+    }
+    // Семья в одной полосе: если бы граница полосы резала диапазон колонок,
+    // части семьи разнесли бы полосы и вертикальный размах членов превысил
+    // габарит одной полосы (высота двух колонок семьи ~1.3 тыс. px).
+    const ys = FAMILY_IDS.map((id) => result.get(id)!.y);
+    const familySpan = Math.max(...ys) - Math.min(...ys);
+    expect(familySpan, 'семья разрезана границей полосы').toBeLessThan(1500);
+    // Зеркалирование нечётной полосы: базовый слой семьи (колонка 0) стоит
+    // правее вставленной колонки 1 — порядок слоёв зеркален.
+    expect(result.get('f1')!.x).toBeGreaterThan(result.get('f6')!.x);
+    // Колоночное заполнение: колонка 0 — первые члены обхода (в зеркальной
+    // полосе — правая колонка), колонка 1 — остальные.
+    const rightColumn = FAMILY_IDS.filter((id) => result.get(id)!.x === xs[1]);
+    expect(rightColumn).toEqual(['f1', 'f2', 'f3', 'f4', 'f5']);
+  });
+
+  it('T-U-10: гарантии на детерминированных конфигурациях с многоколоночными семьями (AC-4)', () => {
+    // Класс конфигураций (LCG без случайности, как в 011): семьи с вложенной
+    // ЛГ, стеки несемейных ДБ, внешние системы. Проверяются гарантии AC-4:
+    // рамки не накладываются на чужие рамки и ДБ, члены внутри своих рамок
+    // и в порядке обхода, в колонке — вплотную, внешние системы не перекрыты,
+    // уплотнение v0.03.02i доводит до неподвижной точки.
+    const lcg = (seed: number): (() => number) => {
+      let state = seed >>> 0;
+      return () => {
+        state = (state * 1664525 + 1013904223) >>> 0;
+        return state / 4294967296;
+      };
+    };
+    let expandedConfigs = 0;
+    for (let seed = 1; seed <= 24; seed += 1) {
+      const rng = lcg(seed);
+      const blocks: Block[] = [];
+      const groups: DomainGroup[] = [
+        { id: 'lg-big', name: 'Семья', color: '#607D8B' },
+        { id: 'lg-sub', name: 'Вложенная', color: '#8E24AA', parentId: 'lg-big' },
+        { id: 'lg-other', name: 'Малая семья', color: '#455A64' },
+      ];
+      const bigCount = 6 + Math.floor(rng() * 4);
+      for (let i = 1; i <= bigCount; i += 1) blocks.push({ ...block(`g${i}`), groupId: 'lg-big' });
+      const subCount = 2 + Math.floor(rng() * 2);
+      for (let i = 1; i <= subCount; i += 1) blocks.push({ ...block(`s${i}`), groupId: 'lg-sub' });
+      for (const id of ['o1', 'o2']) blocks.push({ ...block(id), groupId: 'lg-other' });
+      const stackCount = 4 + Math.floor(rng() * 6);
+      for (let i = 1; i <= stackCount; i += 1) blocks.push(block(`a${i}`));
+      // Цепь несемейных ДБ создаёт слои; стек и семья привязаны к последнему
+      // звену цепи (общий слой). Стек стоит НАД семьёй (порядок обхода a* < g*),
+      // поэтому дно семьи выступает за дно стека в полосе любой чётности.
+      const chainCount = 2 + Math.floor(rng() * 2);
+      const tail = `c${chainCount - 1}`;
+      for (let i = 0; i < chainCount; i += 1) blocks.push(block(`c${i}`));
+      const edges: Edge[] = [];
+      for (let i = 0; i + 1 < chainCount; i += 1) {
+        edges.push({ id: `ec${i}`, from: `c${i}`, to: `c${i + 1}` });
+      }
+      edges.push({ id: 'eg', from: tail, to: 'g1' });
+      edges.push({ id: 'eo', from: 'c0', to: 'o1' });
+      for (let i = 1; i <= stackCount; i += 1) {
+        edges.push({ id: `ea${i}`, from: tail, to: `a${i}` });
+      }
+      const model: Architecture = {
+        blocks,
+        edges,
+        groups,
+        ...(rng() < 0.5
+          ? {
+              blocks: [
+                ...blocks,
+                { ...block(`ext-${seed}`, true), trusted: rng() < 0.5 },
+              ],
+              edges: [
+                ...edges,
+                { id: `ee${seed}`, from: `ext-${seed}`, to: 'g1' },
+              ],
+            }
+          : {}),
+      } as Architecture;
+      const result = computeAutoLayout(model);
+      // Семья-горлышко (дно стека ниже дна семьи) становится многоколоночной
+      // хотя бы на части конфигураций класса — проверки не вакуумны.
+      const bigIds = blocks.filter((b) => b.groupId === 'lg-big').map((b) => b.id);
+      if (columnCount(result, bigIds) > 1) expandedConfigs += 1;
+      // Рамки: члены внутри своих корневых рамок; корневые рамки и чужие ДБ
+      // не пересекаются.
+      const frames = expandedFrames(model, result);
+      const rootIds = groups.filter((g) => !g.parentId).map((g) => g.id);
+      const internalIds = new Set(model.blocks.filter((b) => !b.external).map((b) => b.id));
+      for (const root of rootIds) {
+        const members = subtreeBlockIds(model, root).filter((id) => internalIds.has(id));
+        const frame = frames.get(root)!;
+        for (const id of members) {
+          expect(
+            overlap(frame, rectOf(result, id)),
+            `seed=${seed}: член ${id} вне рамки ${root}`,
+          ).toBe(true);
+        }
+        for (const other of rootIds) {
+          if (other === root) continue;
+          expect(
+            overlap(frame, frames.get(other)!),
+            `seed=${seed}: рамки ${root} и ${other} пересекаются`,
+          ).toBe(false);
+        }
+        for (const b of model.blocks) {
+          if (b.external) continue;
+          if (members.includes(b.id)) continue;
+          expect(
+            overlap(frame, rectOf(result, b.id)),
+            `seed=${seed}: рамка ${root} накрывает чужой ДБ ${b.id}`,
+          ).toBe(false);
+        }
+      }
+      // Члены семьи в своей колонке: в порядке обхода дерева, без наложений
+      // (зазор не меньше ROW_GAP).
+      for (const root of rootIds) {
+        const members = subtreeBlockIds(model, root).filter((id) => internalIds.has(id));
+        const byColumn = new Map<number, string[]>();
+        for (const id of members) {
+          const x = result.get(id)!.x;
+          const list = byColumn.get(x);
+          if (list) list.push(id);
+          else byColumn.set(x, [id]);
+        }
+        for (const [x, column] of byColumn) {
+          const ordered = [...column].sort((a, b) => result.get(a)!.y - result.get(b)!.y);
+          for (let i = 1; i < ordered.length; i += 1) {
+            const gap =
+              result.get(ordered[i])!.y -
+              (result.get(ordered[i - 1])!.y + NODE_ESTIMATED_HEIGHT);
+            expect(
+              gap,
+              `seed=${seed}: наложение членов ${ordered[i - 1]}→${ordered[i]} в колонке ${x}`,
+            ).toBeGreaterThanOrEqual(ROW_GAP);
+          }
+        }
+      }
+      // Внешние системы не перекрываются содержимым.
+      for (const b of model.blocks) {
+        if (!b.external) continue;
+        const externalRect = rectOf(result, b.id);
+        for (const other of model.blocks) {
+          if (other.external) continue;
+          expect(
+            overlap(externalRect, rectOf(result, other.id)),
+            `seed=${seed}: ДБ ${other.id} перекрывает внешнюю систему ${b.id}`,
+          ).toBe(false);
+        }
+      }
+      // Контракт уплотнения v0.03.02i: применённый результат — неподвижная
+      // точка (повторное уплотнение — null).
+      const withPositions: Architecture = {
+        ...model,
+        blocks: model.blocks.map((b) => {
+          const p = result.get(b.id);
+          return p ? { ...b, position: p } : b;
+        }),
+      };
+      const compacted = compactPerimeter(withPositions, null);
+      if (compacted) {
+        const settled: Architecture = {
+          ...withPositions,
+          blocks: withPositions.blocks.map((b) =>
+            compacted[b.id] ? { ...b, position: compacted[b.id] } : b,
+          ),
+        };
+        expect(compactPerimeter(settled, null), `seed=${seed}: уплотнение не достигло неподвижной точки`).toBeNull();
+      }
+    }
+    expect(expandedConfigs, 'класс конфигураций должен порождать многоколоночные семьи').toBeGreaterThan(0);
+  });
+
+  it('T-U-11: детерминизм — двойной прогон даёт идентичные позиции и выбор K (AC-5)', () => {
+    const fixtures: Array<[string, Architecture]> = [
+      ['семья-горлышко', bottleneckFixture()],
+      ['семья не-горлышко', notBottleneckFixture()],
+      ['зеркальные полосы', mirroredBandsFixture()],
+    ];
+    for (const [label, model] of fixtures) {
+      const first = computeAutoLayout(model);
+      const second = computeAutoLayout(model);
+      expect([...first.entries()], `${label}: позиции`).toEqual([...second.entries()]);
+      // Число колонок каждой корневой семьи идентично (выбор K детерминирован).
+      const internalIds = new Set(model.blocks.filter((b) => !b.external).map((b) => b.id));
+      for (const group of model.groups ?? []) {
+        if (group.parentId) continue;
+        const members = subtreeBlockIds(model, group.id).filter((id) => internalIds.has(id));
+        expect(columnCount(first, members), `${label}: семья ${group.id}`).toBe(
+          columnCount(second, members),
+        );
+      }
     }
   });
 });

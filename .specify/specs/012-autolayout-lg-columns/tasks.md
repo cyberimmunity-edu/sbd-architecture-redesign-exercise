@@ -5,13 +5,13 @@
 
 | ID | Задача | Файл(ы) | AC | Параллельно | Статус |
 |---|---|---|---|---|---|
-| T-1 | Тесты T-U-07…T-U-11 из тест-плана (acceptance-first; фикстура семьи-горлышка с вложенной ЛГ; проверка одноколоночности не-горлышек; класс LCG-конфигураций) — падают (ожидаемо) | tests/unit/layout.test.ts | AC-1…AC-5 | нет | не начата |
-| T-2 | Фаза A/B: отбор семей-горлышек, детерминированный выбор K, переразмещение членов (колоночное заполнение, атомарные вложенные поддеревья), пересборка полос | src/engine/layout.ts | AC-1, AC-2 | нет | не начата |
-| T-3 | Интеграция с упаковкой полос: пересчёт `columnWidth`/`layerBottom`/`bandBounds` после переразмещения; проверка зеркалирования | src/engine/layout.ts | AC-3 | нет | не начата |
-| T-4 | Прогон гарантий и регрессии: `resolveGroupOverlaps`/`shrinkBands`/`compactPerimeter` без правок, тесты свёртывания v0.03.02a/0.03.02i, LCG-класс | src/engine/layout.ts, tests/unit/layout.test.ts | AC-4, AC-5 | нет | не начата |
-| T-5 | Пороги T-U-06: фактическая плотность на 5 сэмплах, новые пороги (не ниже 011), детерминизм метрики | tests/unit/layout.test.ts | AC-6 | нет | не начата |
-| T-6 | Perf-бюджеты: `make test-perf` на большой модели | tests/e2e/perf.spec.ts (прогон) | НФТ | да (после T-2/T-3) | не начата |
-| T-7 | Документация: user-guide (поведение автораскладки), developer-guide (критерий горлышка, схема двух фаз) | docs/user-guide.md, docs/developer-guide.md | НФТ | да (после T-5) | не начата |
-| T-8 | Релиз: CHANGELOG (§5.2), бамп версии (§5.1, `scripts/bump_version.py`), полный `make check`, независимый review, evidence, закрытие спецификации | CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile, .specify/specs/012-autolayout-lg-columns/ | все | нет | не начата |
+| T-1 | Тесты T-U-07…T-U-11 из тест-плана (acceptance-first; фикстура семьи-горлышка с вложенной ЛГ; проверка одноколоночности не-горлышек; класс LCG-конфигураций) — падают (ожидаемо) | tests/unit/layout.test.ts | AC-1…AC-5 | нет | готова (прогон 23.12.2026: 3 падают как ожидалось, 2 проходят тривиально; implementation.md) |
+| T-2 | Фаза A/B: отбор семей-горлышек, детерминированный выбор K, переразмещение членов (колоночное заполнение, атомарные вложенные поддеревья), пересборка полос | src/engine/layout.ts | AC-1, AC-2 | нет | готова (прогон 23.12.2026: T-U-07/T-U-08 PASS) |
+| T-3 | Интеграция с упаковкой полос: пересчёт `columnWidth`/`layerBottom`/`bandBounds` после переразмещения; проверка зеркалирования | src/engine/layout.ts | AC-3 | нет | готова (прогон 23.12.2026: T-U-09 PASS) |
+| T-4 | Прогон гарантий и регрессии: `resolveGroupOverlaps`/`shrinkBands`/`compactPerimeter` без правок, тесты свёртывания v0.03.02a/0.03.02i, LCG-класс | src/engine/layout.ts, tests/unit/layout.test.ts | AC-4, AC-5 | нет | готова (прогон 23.12.2026: T-U-10/T-U-11 PASS, регресс 676/676 без правок ожиданий) |
+| T-5 | Пороги T-U-06: фактическая плотность на 5 сэмплах, новые пороги (не ниже 011), детерминизм метрики | tests/unit/layout.test.ts | AC-6 | нет | готова (прогон 23.12.2026: пороги 0.328/0.323/0.463/0.266/0.219) |
+| T-6 | Perf-бюджеты: `make test-perf` на большой модели | tests/e2e/perf.spec.ts (прогон) | НФТ | да (после T-2/T-3) | готова (прогон 23.12.2026: 1 passed, все шаги в лимитах) |
+| T-7 | Документация: user-guide (поведение автораскладки), developer-guide (критерий горлышка, схема двух фаз) | docs/user-guide.md, docs/developer-guide.md | НФТ | да (после T-5) | готова (23.12.2026) |
+| T-8 | Релиз: CHANGELOG (§5.2), бамп версии (§5.1, `scripts/bump_version.py`), полный `make check`, независимый review, evidence, закрытие спецификации | CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile, .specify/specs/012-autolayout-lg-columns/ | все | нет | готова (прогон 23.12.2026: make quick 676/676, make check в CI run 51296115305 success; review — принято; evidence.md) |
 
 Статусы: не начата / в работе (заявка: <файл, агент, срок>) / готова (прогон) / передана проверяющему / принята (review).
