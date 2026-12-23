@@ -2,8 +2,71 @@
  * Acceptance tests for long canvas labels (Issue #36 / spec 016).
  * The domain test also verifies the existing measured-size -> LG-frame
  * geometry pipeline without changing Canvas.tsx or the layout engine.
+ *
+ * AC-3 — отсутствие перекрытий узлов и рамок после переноса (тест
+ * «перенос не создаёт перекрытий…»); AC-6 — граничные случаи названия
+ * (тест «граничные случаи названия не ломают компоновку…»).
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Рамка периметра — узел канвы __perimeter; содержит все узлы (не дефект). */
+const PERIMETER_ID = '__perimeter';
+/** Члены ЛГ из демо-проекта «Робот» (content.ts): планировщик и привод. */
+const LG1_MEMBERS = ['blk-plan', 'blk-drive'];
+
+interface Box { id: string; x: number; y: number; w: number; h: number }
+
+/** Прямоугольники всех узлов канвы (домены, внешние, рамки ЛГ и периметра). */
+async function collectBoxes(page: Page): Promise<Box[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.react-flow__node')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        id: el.getAttribute('data-id') ?? '',
+        x: r.x,
+        y: r.y,
+        w: r.width,
+        h: r.height,
+      };
+    }),
+  );
+}
+
+/** Содержит ли бокс `outer` бокс `inner` целиком (допуск 1px на субпиксели). */
+function contains(outer: Box, inner: Box): boolean {
+  return (
+    inner.x >= outer.x - 1 &&
+    inner.x + inner.w <= outer.x + outer.w + 1 &&
+    inner.y >= outer.y - 1 &&
+    inner.y + inner.h <= outer.y + outer.h + 1
+  );
+}
+
+/**
+ * AC-3: ни одна пара узлов не пересекается. Исключения — вложенность:
+ * периметр содержит все узлы, рамка ЛГ содержит своих членов. Пересечение
+ * рамки с чужим узлом или рамкой, двух доменов — дефект компоновки.
+ */
+async function assertNoOverlaps(page: Page): Promise<void> {
+  const boxes = await collectBoxes(page);
+  for (let i = 0; i < boxes.length; i += 1) {
+    for (let j = i + 1; j < boxes.length; j += 1) {
+      const a = boxes[i];
+      const b = boxes[j];
+      const intersects =
+        a.x + 1 < b.x + b.w && a.x + a.w - 1 > b.x && a.y + 1 < b.y + b.h && a.y + a.h - 1 > b.y;
+      if (!intersects) continue;
+      if (a.id === PERIMETER_ID && contains(a, b)) continue;
+      if (b.id === PERIMETER_ID && contains(b, a)) continue;
+      if (a.id.startsWith('lg-') && LG1_MEMBERS.includes(b.id) && contains(a, b)) continue;
+      if (b.id.startsWith('lg-') && LG1_MEMBERS.includes(a.id) && contains(b, a)) continue;
+      throw new Error(
+        `перекрытие узлов (AC-3): ${a.id} (${Math.round(a.w)}x${Math.round(a.h)}) × ` +
+          `${b.id} (${Math.round(b.w)}x${Math.round(b.h)})`,
+      );
+    }
+  }
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -104,4 +167,87 @@ test('режим ellipsis сохраняет однострочную геоме
   await page.getByTestId('lg-apply').click();
   await expect(page.getByTestId('lg-label-lg-1')).toHaveCSS('white-space', 'nowrap');
   await expect(page.getByTestId('lg-label-lg-1')).toHaveCSS('text-overflow', 'ellipsis');
+});
+
+test('перенос не создаёт перекрытий узлов и рамок (AC-3)', async ({ page }) => {
+  // Базовая компоновка демо-проекта уже без перекрытий — фиксируем как
+  // предусловие, а не как достижение фичи.
+  await assertNoOverlaps(page);
+
+  const node = page.locator('.react-flow__node[data-id="blk-plan"]');
+  const label = page.getByTestId('domain-label-blk-plan');
+  // Базовая высота — ДО переименования: React Flow применяет измеренный
+  // размер быстрее, чем успевает выполниться проверка текста лейбла.
+  const before = await node.boundingBox();
+  expect(before).not.toBeNull();
+  const typedName = 'ДлинноеНазваниеБезПробелов'.repeat(3);
+  await node.click();
+  await page.locator('#domain-name').fill(typedName);
+  // Перенос применён: высота узла выросла (канонический вид «02. …»).
+  await expect(label).toHaveText(`02. ${typedName}`);
+  await expect
+    .poll(async () => (await node.boundingBox())?.height ?? 0, { timeout: 5000 })
+    .toBeGreaterThan(before!.height + 10);
+
+  // Рост узла внутри рамки ЛГ не выталкивает геометрию на соседей:
+  // рамка ЛГ перемеряется, чужие домены/внешние системы не накрываются.
+  await assertNoOverlaps(page);
+
+  // Внешние системы тоже переносятся (spec AC-1: «обычных и внешних
+  // доменов») — и тоже не создают перекрытий.
+  const external = page.locator('.react-flow__node[data-id="ext-ctrl"]');
+  const externalLabel = page.getByTestId('domain-label-ext-ctrl');
+  await external.click();
+  await page.locator('#domain-name').fill('ВнешняяСистемаСОченьДлиннымНазваниемБезПробеловИПереносом');
+  await expect(externalLabel).toHaveText(
+    'ВнешняяСистемаСОченьДлиннымНазваниемБезПробеловИПереносом',
+  );
+  await assertNoOverlaps(page);
+});
+
+test('граничные случаи названия не ломают компоновку (AC-6)', async ({ page }) => {
+  const node = page.locator('.react-flow__node[data-id="blk-plan"]');
+  const label = page.getByTestId('domain-label-blk-plan');
+  const base = await node.boundingBox();
+  expect(base).not.toBeNull();
+
+  // 1. Пустое имя: канонический префикс перенумерации сохраняется («02. »),
+  //    компоновка стабильна — узел не растёт, канва жива (9 узлов).
+  await node.click();
+  await page.locator('#domain-name').fill('');
+  await expect(label).toHaveText('02.');
+  expect((await node.boundingBox())!.height).toBeLessThanOrEqual(base!.height);
+  await expect(page.locator('.react-flow__node')).toHaveCount(9);
+
+  // 2. URL-подобная строка: перенос по символам, ширина узла неизменна —
+  //    рост только по вертикали (перенос, а не расширение узла).
+  const url = 'https://example.com/very/long/path?query=abcdefghijklmnopqrstuvwxyz';
+  await page.locator('#domain-name').fill(url);
+  await expect(label).toHaveText(`02. ${url}`);
+  await expect(label).toHaveCSS('white-space', 'normal');
+  expect((await node.boundingBox())!.width).toBeCloseTo(base!.width, 0);
+
+  // 3. Максимальная длина инспектора (80 символов): ввод обрезается
+  //    (slice(0, 80)), канонический префикс добавляется, перенос работает.
+  await page.locator('#domain-name').fill('А'.repeat(80));
+  await expect(label).toHaveText(`02. ${'А'.repeat(80)}`);
+  expect((await node.boundingBox())!.width).toBeCloseTo(base!.width, 0);
+  await expect
+    .poll(async () => (await node.boundingBox())?.height ?? 0, { timeout: 5000 })
+    .toBeGreaterThan(base!.height + 10);
+
+  // 4. Узкий чип ЛГ: длинное имя в лимите LG_NAME_LIMIT (60) не шире
+  //    ограничения чипа (maxWidth: min(360px, …)), перенос внутри чипа.
+  const chip = page.getByTestId('lg-chip-lg-1');
+  await chip.dblclick();
+  await page.getByTestId('lg-name-input').fill('Л'.repeat(60));
+  await page.getByTestId('lg-apply').click();
+  await expect(page.getByTestId('lg-label-lg-1')).toHaveText('Л'.repeat(60));
+  const chipBox = await chip.boundingBox();
+  expect(chipBox).not.toBeNull();
+  expect(chipBox!.width).toBeLessThanOrEqual(361);
+  await expect(page.getByTestId('lg-label-lg-1')).toHaveCSS('white-space', 'normal');
+
+  // Граничные случаи целиком не создают перекрытий (AC-3 × AC-6).
+  await assertNoOverlaps(page);
 });
