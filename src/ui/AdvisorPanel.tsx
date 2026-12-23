@@ -16,6 +16,7 @@ import { useSkibStore } from '../store/projectStore';
 import { useViewStore, FOCUS_NODE_EVENT } from '../store/viewStore';
 import { computeAdvice, type Advice } from '../engine/advisor';
 import { ru } from '../i18n/ru';
+import { SectionCollapsible } from './SectionCollapsible';
 
 /** Формулировка совета по виду и адресатам (НФ-8: строки — в i18n). */
 function adviceText(advice: Advice, blockName: (id: string) => string): string {
@@ -63,17 +64,23 @@ export function AdvisorPanel() {
 
   return (
     <section
-      className="shrink-0 border-t border-border bg-card px-4 py-3"
+      className="shrink-0 bg-card"
       aria-label={ru.advisor.title}
       data-testid="advisor-panel"
     >
-      <div className="flex items-center gap-1.5">
-        <Lightbulb className="h-4 w-4 text-amber-500" aria-hidden />
-        <h2 className="text-sm font-semibold text-foreground">{ru.advisor.title}</h2>
-      </div>
-      <p className="mt-0.5 text-xs text-muted-foreground">{ru.advisor.subtitle}</p>
-      {/* Связь с канвой: подсветка и фокус по совету — как в таблице ДВБ. */}
-      <p className="mt-1 text-xs text-muted-foreground">{ru.advisor.interactionHint}</p>
+      {/* v0.03.02l (015): секция сворачивается независимо; список советов —
+          содержимое секции, при сворачивании скрыт, не размонтирован. */}
+      <SectionCollapsible
+        id="advisor"
+        title={ru.advisor.title}
+        testId="advisor-section"
+        headerClassName="border-t border-border px-4 py-3"
+        icon={<Lightbulb className="h-4 w-4 text-amber-500" aria-hidden />}
+      >
+        <div className="px-4 pb-3">
+          <p className="mt-0.5 text-xs text-muted-foreground">{ru.advisor.subtitle}</p>
+          {/* Связь с канвой: подсветка и фокус по совету — как в таблице ДВБ. */}
+          <p className="mt-1 text-xs text-muted-foreground">{ru.advisor.interactionHint}</p>
 
       {advices.length === 0 ? (
         <p
@@ -127,6 +134,8 @@ export function AdvisorPanel() {
           </ul>
         </ScrollArea>
       )}
+        </div>
+      </SectionCollapsible>
     </section>
   );
 }

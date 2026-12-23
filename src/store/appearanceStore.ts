@@ -12,6 +12,11 @@
  *   в узкие рейки и разворачиваются при наведении; выключенное состояние —
  *   фиксированное отображение, как раньше.
  *
+ * v0.03.02l (спецификация 015, Issue #35): свёрнутые секции боковых панелей
+ * (pool, goals, inspector, summary, dvb, advisor) — независимое состояние
+ * каждой секции; по умолчанию все раскрыты. Это настройка рабочего места,
+ * не модели: не пишется в историю операций (ФТ-2), как остальные поля.
+ *
  * Настройки не входят в модель проекта (как настройки вида в viewStore):
  * они не влияют на расчёты и не пишутся в историю операций (Ф-21). В отличие
  * от настроек вида они сохраняются в localStorage (ключ skib-appearance-v1) —
@@ -27,6 +32,12 @@ export type ToolbarId = 'edit' | 'mode' | 'io' | 'validate' | 'settings';
 /** Порядок тулбаров по умолчанию. */
 export const DEFAULT_TOOLBAR_ORDER: ToolbarId[] = ['edit', 'mode', 'io', 'validate', 'settings'];
 
+/** Идентификаторы сворачиваемых секций боковых панелей (v0.03.02l, 015). */
+export type SectionId = 'pool' | 'goals' | 'inspector' | 'summary' | 'dvb' | 'advisor';
+
+/** Полный список секций — для валидации данных хранилища. */
+export const SECTION_IDS: readonly SectionId[] = ['pool', 'goals', 'inspector', 'summary', 'dvb', 'advisor'];
+
 const STORAGE_KEY = 'skib-appearance-v1';
 
 function isToolbarId(value: unknown): value is ToolbarId {
@@ -35,12 +46,17 @@ function isToolbarId(value: unknown): value is ToolbarId {
   );
 }
 
+function isSectionId(value: unknown): value is SectionId {
+  return (SECTION_IDS as readonly string[]).includes(value as string);
+}
+
 function readStored(): Partial<{
   toolbarOrder: ToolbarId[];
   toolbarHidden: ToolbarId[];
   iconOnly: boolean;
   autoHideToolbars: boolean;
   autoHidePanels: boolean;
+  collapsedSections: SectionId[];
 }> | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -53,12 +69,16 @@ function readStored(): Partial<{
     const hidden = Array.isArray(parsed.toolbarHidden)
       ? parsed.toolbarHidden.filter(isToolbarId)
       : undefined;
+    const collapsed = Array.isArray(parsed.collapsedSections)
+      ? parsed.collapsedSections.filter(isSectionId)
+      : undefined;
     return {
       ...(order ? { toolbarOrder: order } : {}),
       ...(hidden ? { toolbarHidden: hidden } : {}),
       ...(typeof parsed.iconOnly === 'boolean' ? { iconOnly: parsed.iconOnly } : {}),
       ...(typeof parsed.autoHideToolbars === 'boolean' ? { autoHideToolbars: parsed.autoHideToolbars } : {}),
       ...(typeof parsed.autoHidePanels === 'boolean' ? { autoHidePanels: parsed.autoHidePanels } : {}),
+      ...(collapsed ? { collapsedSections: collapsed } : {}),
     };
   } catch {
     // Хранилище недоступно или данные повреждены — настройки по умолчанию.
@@ -72,6 +92,7 @@ function writeStored(state: {
   iconOnly: boolean;
   autoHideToolbars: boolean;
   autoHidePanels: boolean;
+  collapsedSections: SectionId[];
 }): void {
   if (typeof window === 'undefined') return;
   try {
@@ -83,6 +104,7 @@ function writeStored(state: {
         iconOnly: state.iconOnly,
         autoHideToolbars: state.autoHideToolbars,
         autoHidePanels: state.autoHidePanels,
+        collapsedSections: state.collapsedSections,
       }),
     );
   } catch {
@@ -101,6 +123,8 @@ export interface AppearanceState {
   autoHideToolbars: boolean;
   /** Автоскрытие боковых панелей: рейки вместо фиксированных панелей. */
   autoHidePanels: boolean;
+  /** Свёрнутые секции боковых панелей (015, v0.03.02l); пусто = все раскрыты. */
+  collapsedSections: SectionId[];
   /** Гидратация из localStorage выполнена (защита от сброса первым set). */
   hydrated: boolean;
   hydrate: () => void;
@@ -111,6 +135,7 @@ export interface AppearanceState {
   toggleIconOnly: () => void;
   toggleAutoHideToolbars: () => void;
   toggleAutoHidePanels: () => void;
+  toggleSection: (id: SectionId) => void;
 }
 
 export const useAppearanceStore = create<AppearanceState>((set, get) => ({
@@ -119,6 +144,7 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   iconOnly: false,
   autoHideToolbars: false,
   autoHidePanels: false,
+  collapsedSections: [],
   hydrated: false,
   hydrate: () => {
     const stored = readStored();
@@ -161,6 +187,16 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   },
   toggleAutoHidePanels: () => {
     set({ autoHidePanels: !get().autoHidePanels });
+    writeStored(get());
+  },
+  toggleSection: (id) => {
+    // Секции независимы (AC-2): меняется только запрошенная.
+    const collapsed = get().collapsedSections;
+    set({
+      collapsedSections: collapsed.includes(id)
+        ? collapsed.filter((s) => s !== id)
+        : [...collapsed, id],
+    });
     writeStored(get());
   },
 }));

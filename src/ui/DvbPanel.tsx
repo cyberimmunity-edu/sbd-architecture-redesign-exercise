@@ -25,6 +25,7 @@ import type { DomainCostResult } from '../engine/cost';
 import type { DomainTrustClass } from '../engine/trust';
 import { TRUST_COLORS } from './status';
 import { ru } from '../i18n/ru';
+import { SectionCollapsible } from './SectionCollapsible';
 
 /** Строка таблицы ДВБ. */
 interface DvbRow {
@@ -66,22 +67,30 @@ export function DvbPanel() {
 
   return (
     <section
-      className="shrink-0 border-t border-border bg-card px-4 py-3"
+      className="shrink-0 bg-card"
       aria-label={ru.dvb.title}
       data-testid="dvb-panel"
     >
-      <h2 className="text-sm font-semibold text-foreground">{ru.dvb.title}</h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">{ru.dvb.subtitle}</p>
-      {/* Связь с канвой (v0.01.04): подсветка и фокус по строке. */}
-      <p className="mt-1 text-xs text-muted-foreground">{ru.dvb.interactionHint}</p>
+      {/* v0.03.02l (015): секция сворачивается независимо; таблица ДВБ —
+          содержимое секции, при сворачивании скрыто, не размонтировано. */}
+      <SectionCollapsible
+        id="dvb"
+        title={ru.dvb.title}
+        testId="dvb-section"
+        headerClassName="border-t border-border px-4 py-3"
+      >
+        <div className="px-4 pb-3">
+          <p className="mt-0.5 text-xs text-muted-foreground">{ru.dvb.subtitle}</p>
+          {/* Связь с канвой (v0.01.04): подсветка и фокус по строке. */}
+          <p className="mt-1 text-xs text-muted-foreground">{ru.dvb.interactionHint}</p>
 
-      {rows.length === 0 ? (
-        <p className="mt-2 rounded-lg border border-dashed border-border bg-background/40 px-3 py-2.5 text-xs text-muted-foreground" data-testid="dvb-empty">
-          {ru.dvb.empty}
-        </p>
-      ) : (
-        <div className="mt-2 rounded-lg border border-border bg-background/40">
-          <table className="w-full text-left text-[11px]" data-testid="dvb-table">
+          {rows.length === 0 ? (
+            <p className="mt-2 rounded-lg border border-dashed border-border bg-background/40 px-3 py-2.5 text-xs text-muted-foreground" data-testid="dvb-empty">
+              {ru.dvb.empty}
+            </p>
+          ) : (
+            <div className="mt-2 rounded-lg border border-border bg-background/40">
+              <table className="w-full text-left text-[11px]" data-testid="dvb-table">
             <thead>
               <tr className="border-b border-border text-muted-foreground">
                 <th className="px-1 py-1 font-medium">{ru.dvb.columnDomain}</th>
@@ -144,6 +153,8 @@ export function DvbPanel() {
           </table>
         </div>
       )}
+        </div>
+      </SectionCollapsible>
     </section>
   );
 }

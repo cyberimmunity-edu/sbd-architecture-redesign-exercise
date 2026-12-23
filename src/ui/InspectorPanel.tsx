@@ -49,6 +49,7 @@ import { groupMemberCount } from '../engine/groups';
 import type { DomainTrustClass } from '../engine/trust';
 import { ru } from '../i18n/ru';
 import { TRUST_COLORS, StatusBadge } from './status';
+import { SectionCollapsible } from './SectionCollapsible';
 
 export function InspectorPanel() {
   const project = useSkibStore((s) => s.project);
@@ -633,12 +634,18 @@ export function InspectorPanel() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="inspector-panel">
-      <div className="border-b border-border px-4 py-3">
-        <h2 className="text-sm font-semibold text-foreground">{ru.inspector.title}</h2>
-      </div>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="p-4">{body}</div>
-      </ScrollArea>
+      {/* v0.03.02l (015): секция сворачивается независимо; тело инспектора —
+          содержимое (скрыто, не размонтировано — выбор и скролл живы). */}
+      <SectionCollapsible
+        id="inspector"
+        title={ru.inspector.title}
+        testId="inspector-section"
+        headerClassName="border-b border-border px-4 py-3"
+      >
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="p-4">{body}</div>
+        </ScrollArea>
+      </SectionCollapsible>
     </div>
   );
 }

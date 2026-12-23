@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { useAppearanceStore, DEFAULT_TOOLBAR_ORDER, type ToolbarId } from '@/store/appearanceStore';
+import { useAppearanceStore, DEFAULT_TOOLBAR_ORDER, SECTION_IDS, type ToolbarId } from '@/store/appearanceStore';
 
 class MemoryStorage {
   private map = new Map<string, string>();
@@ -39,6 +39,7 @@ function resetStore() {
     iconOnly: false,
     autoHideToolbars: false,
     autoHidePanels: false,
+    collapsedSections: [],
     hydrated: false,
   });
 }
@@ -150,5 +151,64 @@ describe('Хранилище настроек оформления (v0.02.02)', 
     expect(useAppearanceStore.getState().toolbarOrder).toEqual(DEFAULT_TOOLBAR_ORDER);
     expect(() => useAppearanceStore.getState().toggleIconOnly()).not.toThrow();
     expect(useAppearanceStore.getState().iconOnly).toBe(true);
+  });
+
+  /* ---- Сворачивание секций боковых панелей (v0.03.02l, спецификация 015, AC-2/AC-4) ---- */
+
+  it('T-U-01: секции независимы — toggleSection меняет только свою секцию', () => {
+    expect(useAppearanceStore.getState().collapsedSections).toEqual([]);
+    // Свернули пул — цели не тронуты.
+    useAppearanceStore.getState().toggleSection('pool');
+    expect(useAppearanceStore.getState().collapsedSections).toEqual(['pool']);
+    // Свернули цели — пул остался свёрнутым, список растёт.
+    useAppearanceStore.getState().toggleSection('goals');
+    expect(useAppearanceStore.getState().collapsedSections).toEqual(['pool', 'goals']);
+    // Правая панель не зависит от левой.
+    useAppearanceStore.getState().toggleSection('advisor');
+    expect(useAppearanceStore.getState().collapsedSections).toEqual(['pool', 'goals', 'advisor']);
+    // Повторный toggle разворачивает только свою секцию.
+    useAppearanceStore.getState().toggleSection('goals');
+    expect(useAppearanceStore.getState().collapsedSections).toEqual(['pool', 'advisor']);
+    useAppearanceStore.getState().toggleSection('pool');
+    useAppearanceStore.getState().toggleSection('advisor');
+    expect(useAppearanceStore.getState().collapsedSections).toEqual([]);
+  });
+
+  it('T-U-02: collapsedSections сохраняется в localStorage и гидратируется', () => {
+    useAppearanceStore.getState().toggleSection('inspector');
+    useAppearanceStore.getState().toggleSection('summary');
+    // Записано в хранилище вместе с остальными настройками.
+    const stored = JSON.parse(
+      (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage.getItem(KEY)!,
+    );
+    expect(stored).toMatchObject({ collapsedSections: ['inspector', 'summary'] });
+    // Гидратация восстанавливает состояние секций.
+    resetStore();
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().collapsedSections).toEqual(['inspector', 'summary']);
+  });
+
+  it('T-U-03: повреждённые/отсутствующие/устаревшие данные — секции раскрыты, ошибок нет', () => {
+    const storage = (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage;
+    // Не-JSON — умолчания, не падает.
+    storage.setItem(KEY, '{broken json');
+    expect(() => useAppearanceStore.getState().hydrate()).not.toThrow();
+    expect(useAppearanceStore.getState().collapsedSections).toEqual([]);
+    // Устаревшая запись без collapsedSections — секции раскрыты, остальные настройки живы.
+    resetStore();
+    storage.setItem(KEY, JSON.stringify({ iconOnly: true }));
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().collapsedSections).toEqual([]);
+    expect(useAppearanceStore.getState().iconOnly).toBe(true);
+    // Неизвестные идентификаторы секций отбрасываются, известные сохраняются.
+    resetStore();
+    storage.setItem(KEY, JSON.stringify({ collapsedSections: ['dvb', 'ghost-section', 42] }));
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().collapsedSections).toEqual(['dvb']);
+    // Не-массив игнорируется.
+    resetStore();
+    storage.setItem(KEY, JSON.stringify({ collapsedSections: 'all' }));
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().collapsedSections).toEqual([]);
   });
 });
