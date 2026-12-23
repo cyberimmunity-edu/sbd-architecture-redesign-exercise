@@ -32,3 +32,9 @@
 - Полный CI на интегрированном main commit `c43f9c9` — **success**, run [51265788545](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51265788545).
 
 - После merge PR #30 текущий main `0a597ee` проходит новый полный `make check` в run [51267834585](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51267834585); на момент обновления он ещё выполняется. Это отдельная интеграционная проверка CI workflow и docs/SSOT reconciliation.
+
+## Закрытие (23.12.2026)
+- PR #28 влит владельцем (cyberimmunity-edu) в main: merge commit 0639f69, 06:20 UTC; приёмка владельца = merge.
+- Полный make check на интегрированном main @ c43f9c9 — success, run 51265788545; CI ветки PR #28 (13aa309) — success, run 51264676674; feature HEAD cba7438 — success, run 51253237236.
+- Интеграционные раны после PR #30 (0a597ee, run 51267834585) и PR #31 отменялись concurrency-группой при следующих docs-only пушах; внутри отменённого рана make check прошёл success. Docs-only CI стабилизирован хотфиксом 855c536 (SSOT-реестр: убрана ссылка на удалённый goal-файл, run 51269348842 был красный из-за 40ec960).
+- Спецификация переведена в статус «закрыта»; цель Issue #5 (v1, ordered-sequence semantics) реализована.
