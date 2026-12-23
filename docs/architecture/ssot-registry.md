@@ -37,6 +37,7 @@
 | Пользовательская и эксплуатационная документация поведения | `docs/user-guide.md`, `docs/developer-guide.md`, `docs/teacher-guide.md`, `docs/testing-guide.md`, `docs/deployment-guide.md`, `docs/github-pages.md` | `docs/img/*` | владелец проекта | review PR (док должен соответствовать фактическому поведению) |
 | Справочник ИИ-агента | `docs/ai-integration.md` | `AGENTS.md` (ссылка) | владелец проекта | review PR |
 | Навыки агентов и шаблоны | `.agents/skills/`, `.agents/templates/` | — | владелец проекта | `make check-sdd` (каталог, 12 навыков, 8 разделов карточки) |
+| Правила постановки и выполнения целей (agent-ready стандарт) | `docs/architecture/goal-standard.md` | `.agents/templates/goal-template.md`, ссылки из AGENTS.md §4.3 и каталогов навыков/шаблонов | владелец проекта | `make check-sdd` (структура стандарта и шаблона, обязательные разделы целей с маркером) |
 | Заявки на файлы (координация) | `.specify/state/file-claims.md` | — | оркестратор | `make check-sdd` (существование журнала) |
 | Исторические и superseded материалы (не нормативные) | Существующие архивные/закрытые материалы: `docs/ai-dev-process-improvements-hints.md`, `docs/architecture/ai-dev-process-agent-goal.md`, `docs/architecture/sdd-agent-remediation-plan.md`, `docs/sdd/archive/` | Ссылки на актуальные спецификации/Issues; архивные материалы не задают требований | владелец проекта | review PR |
 
@@ -64,6 +65,7 @@ Legacy-поставки `docs/ТЗ_Конструктор_СКИБ.{md,pdf}` и 
 - `docs/architecture/adr-process.md` — ADR-процесс
 - `docs/architecture/adr/0001-sdd-adoption.md` — ADR-0001 внедрение SDD
 - `docs/architecture/sdd-agent-remediation-plan.md` — план доработок SDD и таблица соответствия #11/#5–#10
+- `docs/architecture/goal-standard.md` — стандарт agent-ready целей и методики выполнения (Issue #26)
 - `docs/ai-integration.md` — справочник ИИ-агента
 - `docs/user-guide.md` — руководство пользователя
 - `docs/developer-guide.md` — руководство разработчика
