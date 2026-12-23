@@ -10,12 +10,12 @@
 | docs/architecture/auto-layout-lg-columns-goal.md | Issue #26: пилотное переоформление открытой цели по стандарту (scope/DoD без изменений) | z.ai агент | 23.12.2026 | одна сессия | активно |
 | scripts/check_sdd.mjs, tests/fixtures/sdd-positive/, tests/fixtures/sdd-negative/goal-marker-without-required-sections/, tests/fixtures/sdd-negative/goal-marker-unknown-status/ | Issue #26: структурные проверки целей + фикстуры selftest | z.ai агент | 23.12.2026 | одна сессия | активно |
 | package.json, src/engine/types.ts, Makefile, Dockerfile, CHANGELOG.md | Issue #26: бамп версии 0.03.02k и запись CHANGELOG | z.ai агент | 23.12.2026 | одна сессия | активно |
-| src/engine/layout.ts | Спека 012 (T-2/T-3/T-4): многоколоночная укладка семей-горлышек — фаза B, выбор K, целостность полос | z.ai агент | 23.12.2026 | одна сессия | взята |
-| tests/unit/layout.test.ts | Спека 012 (T-1/T-4/T-5): тесты T-U-07…T-U-11, пороги T-U-06 (acceptance-first) | z.ai агент | 23.12.2026 | одна сессия | взята |
-| docs/user-guide.md, docs/developer-guide.md | Спека 012 (T-7): документация многоколоночной укладки | z.ai агент | 23.12.2026 | одна сессия | взята |
-| package.json, src/engine/types.ts, Makefile, Dockerfile, CHANGELOG.md | Спека 012 (T-8): бамп версии 0.03.02l и запись CHANGELOG | z.ai агент | 23.12.2026 | одна сессия | взята |
-| .specify/specs/012-autolayout-lg-columns/ (tasks, spec, implementation, review, evidence) | Спека 012 (T-8): статусы задач и трассировки, отчёт реализации, review, evidence | z.ai агент | 23.12.2026 | одна сессия | взята |
-| .specify/state/file-claims.md | Ведение журнала (сеанс реализации 012) | z.ai агент | 23.12.2026 | одна сессия | взята |
+| src/engine/layout.ts | Спека 012 (T-2/T-3/T-4): многоколоночная укладка семей-горлышек — фаза B, выбор K, целостность полос | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация завершена, review принят) |
+| tests/unit/layout.test.ts | Спека 012 (T-1/T-4/T-5): тесты T-U-07…T-U-11, пороги T-U-06 (acceptance-first) | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация завершена, review принят) |
+| docs/user-guide.md, docs/developer-guide.md | Спека 012 (T-7): документация многоколоночной укладки | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация завершена, review принят) |
+| package.json, src/engine/types.ts, Makefile, Dockerfile, CHANGELOG.md | Спека 012 (T-8): бамп версии 0.03.02m (l занята параллельным релизом 014) и запись CHANGELOG | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация завершена, review принят) |
+| .specify/specs/012-autolayout-lg-columns/ (tasks, spec, implementation, review, evidence) | Спека 012 (T-8): статусы задач и трассировки, отчёт реализации, review, evidence | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (спецификация закрыта) |
+| .specify/state/file-claims.md | Ведение журнала (сеанс реализации 012) | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 |
 
 | docs/ai-dev-process-improvements-hints.md | SDD-анализ и подсказки (z.ai агент, задача из AGENTS.md §«Правила для агентов») | z.ai агент | 22.12.2026 | одна сессия | освобождена 22.12.2026 |
 | docs/architecture/auto-layout-improvement-goal.md | Постановка цели: доработка автораскладки — компактность периметра (без реализации) | z.ai агент | 22.12.2026 | одна сессия | освобождена 22.12.2026 |
