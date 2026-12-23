@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Сворачиваемая секция боковой панели — v0.03.02l, спецификация 015
+ * Сворачиваемая секция боковой панели — v0.03.02p, спецификация 015
  * (Issue #35): заголовок-триггер с доступным toggle-контролом (мышь и
  * клавиатура, aria-expanded) и содержимое, скрытое без размонтирования
  * (forceMount + CSS hidden) — сохраняются фильтры пула, выбор, скролл и
@@ -9,6 +9,12 @@
  * хранится в appearanceStore (ФТ-1, ФТ-2): настройка рабочего места, не
  * модель проекта и не история операций. Radix Collapsible переиспользуется
  * через существующий primitive @/components/ui/collapsible.
+ *
+ * Ревью PR #40: обязательное содержимое секции (включая списки Пула и
+ * Целей) передаётся в children — скрывается ЦЕЛИКОМ (AC-3); для секций,
+ * заполняющих высоту resizable-панели, используются className и
+ * contentClassName («flex min-h-0 flex-1 flex-col»), чтобы прокрутка и
+ * раскладка сохранялись в развёрнутом виде.
  */
 
 import type { ReactNode } from 'react';
@@ -22,6 +28,8 @@ export function SectionCollapsible({
   title,
   testId,
   headerClassName,
+  className,
+  contentClassName,
   icon,
   children,
 }: {
@@ -33,6 +41,11 @@ export function SectionCollapsible({
   testId: string;
   /** Дополнительные классы строки заголовка (padding/border секции). */
   headerClassName?: string;
+  /** Классы корневого контейнера секции (для flex-заполнения панели). */
+  className?: string;
+  /** Классы блока содержимого в развёрнутом виде (например, flex-колонка
+   *  для секций, чьё содержимое растягивается на высоту панели: Пул, Цели). */
+  contentClassName?: string;
   /** Необязательная иконка перед названием (как лампочка советника). */
   icon?: ReactNode;
   /** Содержимое секции; при сворачивании скрывается, но не размонтируется. */
@@ -48,6 +61,7 @@ export function SectionCollapsible({
       data-testid={testId}
       data-section={id}
       data-state={collapsed ? 'collapsed' : 'expanded'}
+      className={className}
     >
       <CollapsibleTrigger
         asChild
@@ -74,7 +88,7 @@ export function SectionCollapsible({
       </CollapsibleTrigger>
       {/* forceMount: содержимое остаётся в DOM (фильтры/выбор/скролл живы),
           но не занимает места — рендер внутри скрыт (AC-3, НФТ-1). */}
-      <CollapsibleContent forceMount className={collapsed ? 'hidden' : 'CollapsibleContent'}>
+      <CollapsibleContent forceMount className={collapsed ? 'hidden' : contentClassName}>
         {children}
       </CollapsibleContent>
     </Collapsible>

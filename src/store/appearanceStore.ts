@@ -123,7 +123,7 @@ export interface AppearanceState {
   autoHideToolbars: boolean;
   /** Автоскрытие боковых панелей: рейки вместо фиксированных панелей. */
   autoHidePanels: boolean;
-  /** Свёрнутые секции боковых панелей (015, v0.03.02l); пусто = все раскрыты. */
+  /** Свёрнутые секции боковых панелей (015, v0.03.02p); пусто = все раскрыты. */
   collapsedSections: SectionId[];
   /** Гидратация из localStorage выполнена (защита от сброса первым set). */
   hydrated: boolean;
@@ -136,6 +136,11 @@ export interface AppearanceState {
   toggleAutoHideToolbars: () => void;
   toggleAutoHidePanels: () => void;
   toggleSection: (id: SectionId) => void;
+  /** Прямая установка состояния секции (v0.03.02p, ревью PR #40): синк
+   *  свёрнутости секции с соответствующей resizable-панелью левой панели
+   *  (перетаскивание разделителя до упора сворачивает панель — секция
+   *  должна следовать за ней). Идемпотентно: запись только при изменении. */
+  setSection: (id: SectionId, collapsed: boolean) => void;
 }
 
 export const useAppearanceStore = create<AppearanceState>((set, get) => ({
@@ -196,6 +201,15 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
       collapsedSections: collapsed.includes(id)
         ? collapsed.filter((s) => s !== id)
         : [...collapsed, id],
+    });
+    writeStored(get());
+  },
+  setSection: (id, collapsed) => {
+    const current = get().collapsedSections;
+    const has = current.includes(id);
+    if (collapsed === has) return; // идемпотентно: без лишних записей
+    set({
+      collapsedSections: collapsed ? [...current, id] : current.filter((s) => s !== id),
     });
     writeStored(get());
   },

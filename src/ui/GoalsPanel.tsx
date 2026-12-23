@@ -67,13 +67,21 @@ export function GoalsPanel() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col border-t border-border" data-testid="goals-panel">
-      {/* v0.03.02l (015): секция сворачивается независимо; счётчик целей —
-          часть заголовка, список — содержимое (скрыто, не размонтировано). */}
-      <SectionCollapsible id="goals" title={ru.goals.title} testId="goals-section" headerClassName="px-4 py-3">
+      {/* v0.03.02p (015, ревью PR #40): секция сворачивается независимо;
+          счётчик целей — часть заголовка, список и предположения —
+          содержимое (children), при сворачивании скрыто, не размонтировано.
+          className/contentClassName держат flex-цепочку высоты панели. */}
+      <SectionCollapsible
+        id="goals"
+        title={ru.goals.title}
+        testId="goals-section"
+        headerClassName="px-4 py-3"
+        className="flex min-h-0 flex-1 flex-col"
+        contentClassName="flex min-h-0 flex-1 flex-col"
+      >
         <span className="text-xs text-muted-foreground">
           {ru.goals.coveredOf(covered, project.security.goals.length)}
         </span>
-      </SectionCollapsible>
       <div className="min-h-0 flex-1" data-testid="goals-content">
         <ScrollArea className="h-full">
         {/* Предположения безопасности (v0.01.05): принимаются как данность
@@ -192,6 +200,7 @@ export function GoalsPanel() {
         </div>
         </ScrollArea>
       </div>
+      </SectionCollapsible>
     </div>
   );
 }

@@ -128,9 +128,19 @@ export function PoolPanel() {
 
   return (
     <aside className="flex min-h-0 flex-1 flex-col" aria-label={ru.pool.title}>
-      {/* v0.03.02l (015): секция сворачивается независимо; фильтры и список —
-          содержимое секции, при сворачивании скрыты, но не размонтированы. */}
-      <SectionCollapsible id="pool" title={ru.pool.title} testId="pool-section" headerClassName="px-4 pt-3 pb-2">
+      {/* v0.03.02p (015, ревью PR #40): секция сворачивается независимо;
+          фильтры, счётчик, список карточек и подсказка — содержимое секции
+          (children), при сворачивании скрыты, но не размонтированы.
+          className/contentClassName держат flex-цепочку высоты, чтобы
+          ScrollArea списка заполнял развёрнутую панель, как раньше. */}
+      <SectionCollapsible
+        id="pool"
+        title={ru.pool.title}
+        testId="pool-section"
+        headerClassName="px-4 pt-3 pb-2"
+        className="flex min-h-0 flex-1 flex-col"
+        contentClassName="flex min-h-0 flex-1 flex-col"
+      >
         <div className="mt-2 flex items-center gap-1" role="tablist">
           {(['all', 'free', 'placed'] as Filter[]).map((value) => (
             <button
@@ -152,32 +162,32 @@ export function PoolPanel() {
         <p className="mt-2 text-xs text-muted-foreground">
           {ru.pool.counter(freeCount, project.security.functions.length)}
         </p>
+        <div className="min-h-0 flex-1" data-testid="pool-content">
+          <ScrollArea className="h-full">
+            <div className="space-y-2 p-3 pt-0">
+              {visible.length === 0 && (
+                <p className="px-1 text-xs italic text-muted-foreground">{ru.pool.empty}</p>
+              )}
+              {visible.map((fn) => {
+                const placementBlockId = placementByFn.get(fn.id);
+                return (
+                  <CardItem
+                    key={fn.id}
+                    fn={fn}
+                    status="neutral"
+                    goalStatuses={goalStatuses}
+                    placementBlockId={placementBlockId}
+                    placementBlockName={
+                      placementBlockId ? (blockNameById.get(placementBlockId) ?? '') : undefined
+                    }
+                  />
+                );
+              })}
+            </div>
+          </ScrollArea>
+        </div>
+        <div className="border-t border-border px-4 py-2 text-xs text-muted-foreground">{ru.pool.dragHint}</div>
       </SectionCollapsible>
-      <div className="min-h-0 flex-1" data-testid="pool-content">
-        <ScrollArea className="h-full">
-          <div className="space-y-2 p-3 pt-0">
-            {visible.length === 0 && (
-              <p className="px-1 text-xs italic text-muted-foreground">{ru.pool.empty}</p>
-            )}
-            {visible.map((fn) => {
-              const placementBlockId = placementByFn.get(fn.id);
-              return (
-                <CardItem
-                  key={fn.id}
-                  fn={fn}
-                  status="neutral"
-                  goalStatuses={goalStatuses}
-                  placementBlockId={placementBlockId}
-                  placementBlockName={
-                    placementBlockId ? (blockNameById.get(placementBlockId) ?? '') : undefined
-                  }
-                />
-              );
-            })}
-          </div>
-        </ScrollArea>
-      </div>
-      <div className="border-t border-border px-4 py-2 text-xs text-muted-foreground">{ru.pool.dragHint}</div>
     </aside>
   );
 }
