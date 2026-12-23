@@ -46,3 +46,4 @@
 | tests/unit/appearanceStore.test.ts | Issue #36: тесты режима названий | ChatGPT | 23.12.2026 | одна сессия | активно |
 | src/ui/TopBar.tsx | Issue #36: переключатель режима названий в Settings | ChatGPT | 23.12.2026 | одна сессия | активно |
 | src/i18n/ru.ts | Issue #36: локализация режима названий | ChatGPT | 23.12.2026 | одна сессия | активно |
+| tests/e2e/toolbars.spec.ts | Issue #36: E2E режимов отображения названий | ChatGPT | 23.12.2026 | одна сессия | активно |
