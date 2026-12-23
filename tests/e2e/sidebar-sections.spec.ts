@@ -25,7 +25,10 @@
  *  - T-E-07: фильтр и ПРОКРУТКА пула живут после сворачивания и
  *    разворачивания Pool (AC-5, НФТ-1: секции не размонтируются);
  *  - T-E-08: регрессия — ресайз панелей, автоскрытие боковых панелей и
- *    переключение ДАП/ДП не ломаются при свёрнутых секциях (AC-6).
+ *    переключение ДАП/ДП не ломаются при свёрнутых секциях (AC-6);
+ *  - T-E-09: UX-блокеры владельца по preview — повторный toggle Goals
+ *    (collapse → expand, дважды, реальная видимость) и заполнение
+ *    раскрытой секцией целей доступной высоты панели.
  */
 
 import { expect, test } from '@playwright/test';
@@ -44,7 +47,7 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => window.localStorage.clear());
   await page.reload();
   // Демо-проект НЕ загружается автоматически: открываем меню и выбираем
-  // robot, чтобы все секции имели реальное содержимое (7 функций, 9 целей).
+  // robot, чтобы все секции имели реальное содержимое (7 функций, 5 целей).
   await page.getByTestId('demo-project').click();
   await page.getByTestId('demo-robot').click();
   await page.locator('[data-testid^="pool-card-"]').first().waitFor({ timeout: 15000 });
@@ -279,6 +282,56 @@ test('T-E-07: фильтр и прокрутка пула сохраняются
   // Прокрутка сохранилась.
   const scrollTopAfter = await viewport.evaluate((el) => el.scrollTop);
   expect(scrollTopAfter).toBe(scrollTopBefore);
+});
+
+test('T-E-09: UX-блокеры владельца — повторный toggle Goals и заполнение доступной высоты', async ({ page }) => {
+  // Прогон preview PR #40 владельцем: (1) collapse → expand секции целей
+  // «не разворачивается нормально»; (2) раскрытая Goals не занимала
+  // доступную высоту. Проверяем реальную видимость содержимого и геометрию,
+  // не только aria-expanded.
+
+  // (1) Повторный цикл collapse → expand, дважды: содержимое реально
+  // скрывается и реально возвращается.
+  const firstGoal = page.locator('[data-testid^="goal-card-"]').first();
+  for (let i = 0; i < 2; i++) {
+    await page.getByTestId('goals-section-toggle').click();
+    await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'collapsed');
+    await expect(page.getByTestId('goals-content')).toBeHidden();
+    await expect(firstGoal).toBeHidden();
+    await page.getByTestId('goals-section-toggle').click();
+    await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'expanded');
+    await expect(page.getByTestId('goals-content')).toBeVisible();
+    await expect(firstGoal).toBeVisible();
+  }
+
+  // (2) Раскрытая Goals занимает доступную высоту боковой панели: при
+  // свёрнутом Пуле панель целей вырастает, и содержимое (список) заполняет
+  // панель, а не пустоту под заголовком.
+  const goalsPanel = page.getByTestId('goals-panel');
+  const goalsContent = page.getByTestId('goals-content');
+  const panelH0 = (await goalsPanel.boundingBox())!.height;
+  const contentH0 = (await goalsContent.boundingBox())!.height;
+  expect(contentH0).toBeGreaterThan(80); // список целей видимо занимает место
+
+  await page.getByTestId('pool-section-toggle').click();
+  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'collapsed');
+  // Панель целей получила место свёрнутого Пула.
+  await expect
+    .poll(async () => (await goalsPanel.boundingBox())!.height)
+    .toBeGreaterThan(panelH0 + 100);
+  // Содержимое выросло вместе с панелью и занимает её существенную часть.
+  const panelH1 = (await goalsPanel.boundingBox())!.height;
+  const contentH1 = (await goalsContent.boundingBox())!.height;
+  expect(contentH1).toBeGreaterThan(contentH0 + 100);
+  expect(contentH1).toBeGreaterThan(panelH1 * 0.8);
+
+  // Возврат: разворачиваем Пул — пропорции восстанавливаются, Goals жива.
+  await page.getByTestId('pool-section-toggle').click();
+  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'expanded');
+  await expect(firstGoal).toBeVisible();
+  await expect
+    .poll(async () => (await goalsPanel.boundingBox())!.height)
+    .toBeLessThan(panelH1 - 100);
 });
 
 test('T-E-08: регрессия — ресайз, автоскрытие панелей и режим ДАП/ДП живы', async ({ page }) => {

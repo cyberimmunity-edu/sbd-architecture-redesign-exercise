@@ -19,6 +19,7 @@
 | AC-5 | E2E | tests/e2e/sidebar-sections.spec.ts | T-E-06: сворачивание всех секций не меняет автосохранение модели (skib-lab-state-v1) и состояние undo (история не растёт) | демо-проект robot | PASS 23.12.2026 (ревью) |
 | AC-5 | E2E | tests/e2e/sidebar-sections.spec.ts | T-E-07: фильтр и прокрутка пула сохраняются после сворачивания/разворачивания Pool (forceMount); фильтр реально влияет на список | демо-проект robot | PASS 23.12.2026 (ревью) |
 | AC-6 | E2E | tests/e2e/sidebar-sections.spec.ts | T-E-08: регрессия — ресайз панелей работает при свёрнутых секциях (секции остаются свёрнутыми); автоскрытие панелей и переключение ДАП/ДП не ломаются | демо-проект robot | PASS 23.12.2026 (ревью) |
+| AC-6 | E2E | tests/e2e/sidebar-sections.spec.ts | T-E-09: UX-блокеры владельца по preview — повторный toggle Goals (collapse→expand дважды, реальная видимость); раскрытая Goals занимает доступную высоту (растёт при свёрнутом Пуле, ≥80% панели) | демо-проект robot | PASS 23.12.2026 (ревью) |
 | AC-7 | E2E | tests/e2e/sidebar-sections.spec.ts | полный сценарий T-E-01…T-E-08 прогоном | демо-проект robot | PASS 23.12.2026 |
 | ФТ-3 | E2E | tests/e2e/sidebar-sections.spec.ts | T-E-01/T-E-02 (aria-expanded, семантическая кнопка) | демо-проект robot | PASS 23.12.2026 |
 

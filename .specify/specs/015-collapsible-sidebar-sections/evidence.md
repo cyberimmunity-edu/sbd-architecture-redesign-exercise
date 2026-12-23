@@ -30,7 +30,9 @@
 Прогоны после доработки: смоук-сценарии живого стенда — 18/18 (контент
 скрыт, место отдано соседу, 4 комбинации, скролл 240→240, фильтр,
 клавиатура, persistence); `npx playwright test
-tests/e2e/sidebar-sections.spec.ts` — 8/8 PASS (35.6s);
+tests/e2e/sidebar-sections.spec.ts` — 9/9 PASS (1.1m; T-E-09 — UX-блокеры
+владельца по preview: повторный toggle Goals и заполнение доступной
+высоты, реальная видимость и геометрия);
 `npx vitest run tests/unit/appearanceStore.test.ts` — 10/10 (добавлен
 T-U-04 на идемпотентность setSection); `npx tsc --noEmit` — чисто.
 Условия изменённых тестов перефиксированы в `test-checksums.txt` (К-02).
@@ -55,6 +57,7 @@ T-U-04 на идемпотентность setSection); `npx tsc --noEmit` — �
 | AC-4 | T-U-02, T-U-03, T-U-04, T-E-05 | vitest 10/10; playwright | PASS |
 | AC-5 | T-E-06, T-E-07 (фильтр + прокрутка) | playwright | PASS |
 | AC-6 | T-E-08 | playwright | PASS |
+| UX-блокеры владельца (preview) | T-E-09: повторный toggle Goals, заполнение высоты | playwright | PASS |
 | AC-7 | весь набор + регрессия | см. ниже | PASS |
 
 ## Полный quality gate (локально, после сведения с main и доработки — exit 0)
