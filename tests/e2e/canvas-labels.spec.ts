@@ -41,14 +41,18 @@ test('длинное имя домена переносится, узел и р�
   await expect.poll(async () => (await frame.boundingBox())?.height ?? 0).toBeGreaterThan(
     beforeFrame!.height + 16,
   );
-  await expect(page.getByRole('button', { name: 'Декомпозировать' })).toBeVisible();
+  // Кнопка «Декомпозировать» есть в каждом доменном узле — проверяем её
+  // внутри выбранного узла, иначе strict mode Playwright видит 4 элемента.
+  await expect(node.getByRole('button', { name: 'Декомпозировать' })).toBeVisible();
 });
 
 test('длинное имя ЛГ переносится внутри чипа, кнопка сворачивания остаётся доступной', async ({ page }) => {
   const chip = page.getByTestId('lg-chip-lg-1');
   const label = page.getByTestId('lg-label-lg-1');
-  const before = await chip.boundingBox();
-  expect(before).not.toBeNull();
+  const beforeChip = await chip.boundingBox();
+  const beforeLabel = await label.boundingBox();
+  expect(beforeChip).not.toBeNull();
+  expect(beforeLabel).not.toBeNull();
 
   await chip.dblclick();
   await expect(page.getByTestId('lg-name-input')).toBeVisible();
@@ -61,9 +65,17 @@ test('длинное имя ЛГ переносится внутри чипа, �
   await expect(label).toHaveText(longName);
   await expect(label).toHaveAttribute('aria-label', longName);
   await expect(label).toHaveCSS('white-space', 'normal');
-  await expect.poll(async () => (await chip.boundingBox())?.height ?? 0).toBeGreaterThan(
-    before!.height + 8,
+  // Перенос состоялся: высота лейбла как минимум удвоилась (вторая строка).
+  // Замер на стенде: одна строка text-xs ≈ 6px, после переноса ≈ 12px;
+  // сама высота чипа менее показательна — её минимум задают контролы
+  // (счётчик, кнопка сворачивания), поэтому проверяем лейбл, а не чип.
+  await expect.poll(async () => (await label.boundingBox())?.height ?? 0).toBeGreaterThan(
+    beforeLabel!.height * 1.8,
   );
+  await expect.poll(async () => (await chip.boundingBox())?.height ?? 0).toBeGreaterThan(
+    beforeChip!.height,
+  );
+  // Кнопка сворачивания ЛГ остаётся видимой и доступной (AC-2).
   await expect(page.getByTestId('lg-toggle-lg-1')).toBeVisible();
 });
 
