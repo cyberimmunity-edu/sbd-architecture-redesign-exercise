@@ -143,6 +143,7 @@ export const GroupFrameNode = memo(function GroupFrameNode({
               : 'min-w-0 flex-1 truncate text-xs font-semibold'}
             title={data.name}
             aria-label={data.name}
+            data-testid={`lg-label-${data.groupId}`}
           >
             {data.name}
           </span>
