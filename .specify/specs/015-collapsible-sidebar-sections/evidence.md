@@ -57,10 +57,10 @@ T-U-04 на идемпотентность setSection); `npx tsc --noEmit` — �
 | AC-6 | T-E-08 | playwright | PASS |
 | AC-7 | весь набор + регрессия | см. ниже | PASS |
 
-## Полный quality gate (локально, этот коммит)
+## Полный quality gate (локально, после сведения с main и доработки — exit 0)
 
-- `make quick` — зелёный: Makefile dry-run, SDD checker, lint (tsc + eslint), CLI smoke, unit-тесты.
-- `make check` (полный, после сведения с main и доработки) — результат в конце этого раздела.
+- `make quick` — зелёный: Makefile dry-run, SDD-проверки (11 групп, 0 ошибок), lint (tsc --noEmit + eslint), CLI smoke (контроль 486/943).
+- `make check` (полный) — **exit 0**: unit **684/684** (39 файлов); E2E Playwright **107 passed (9.0m)**; perf-E2E против production build **1 passed (9.0s)** — импорт 430 мс, свёртывание 299 мс, развёртывание 354 мс, перемещение ЛГ 503 мс, экспорт 799 мс (бюджеты: ≤ 2 с / ≤ 1 с — в норме).
 - `node scripts/check_sdd.mjs --selftest` — 0 ошибок.
 - Контрольные суммы условий тестов: `test-checksums.txt` (первичная фиксация до реализации; повторная фиксация изменённых условий — 23.12.2026, ревью PR #40, записана в файле).
 
