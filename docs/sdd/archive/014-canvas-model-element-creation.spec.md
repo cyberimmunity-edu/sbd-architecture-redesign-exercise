@@ -1,5 +1,7 @@
 # Canvas model-element creation entry points
 
+<!-- Архивировано 23.12.2026: UX-набросок вне SDD-конвейера (не по шаблону .agents/templates/spec-template.md). Контент сохранён без изменений. Для реализации — переоформить по SDD-шаблону со статусом из словаря жизненного цикла и трассировкой AC/ФТ, затем вернуть в .specify/specs/. Причина переноса: check_sdd проверяет каждый каталог в .specify/specs/ как SDD-спецификацию, набросок ломал CI на main (11 ошибок). -->
+
 **Status:** Proposed  
 **Type:** UX specification  
 **Scope:** Architecture diagram editor (ДАП)
