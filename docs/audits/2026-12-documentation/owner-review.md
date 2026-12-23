@@ -2,7 +2,7 @@
 
 > **Назначение:** краткая сводка для решения владельца: подтверждённое, UNKNOWN, требуемые решения, рекомендуемые следующие этапы. Отчётный артефакт Discovery.
 > **Статус документа:** draft / non-normative.
-> **Baseline:** `main` @ `0af56d2`, 2026-12-23; 110 файлов в исходной инвентаризации. **Delta checked through:** `main` @ `c43f9c9`. Количественные таблицы относятся к baseline, см. обновление в `inventory.md` §8.
+> **Baseline:** `main` @ `0af56d2`, 2026-12-23; 110 файлов в исходной инвентаризации. **Delta checked through:** `main` @ `0a597ee`. Количественные таблицы относятся к baseline, см. обновление в `inventory.md` §8.
 > **Автор:** z.ai агент (исполнитель P0 discovery, [цель](../../sprints/2026-12-23-docs-p0-inventory-goal.md), Issue #12).
 > **Связанные артефакты:** [inventory.md](inventory.md) — полный инвентарь · [ssot-map.md](ssot-map.md) — карта классов · [contradictions.md](contradictions.md) — доказательства · [cleanup-proposals.md](cleanup-proposals.md) — предложения.
 
@@ -13,7 +13,7 @@
 3. **Карта SSOT-классов построена** (14 классов): конкурирующих источников истины не обнаружено; действующий [ssot-registry.md](../../architecture/ssot-registry.md) покрывает ядро классов корректно.
 4. **Устаревшие факты и статусы пересмотрены**: README «Текущая версия» обновляется до 0.03.02j (C-01); testing-guide «607 unit» остаётся открытым (C-02; evidence #5 фиксирует 676 на feature CI); deployment-guide (C-04) и github-pages.md (C-05) требуют отдельной сверки; remediation-план #5 синхронизирован в этом PR (C-09).
 5. **CI trigger:** исходная находка C-03 устарела — актуальный `.github/workflows/ci.yml` содержит `branches: [main]`. Полный CI на текущем main @ c43f9c9 выполняется; docs-only сценарий ещё требует отдельного подтверждения.
-6. **Пробелы регистрации реестра**: D-01 и историческая часть D-03 обновляются в этом PR; D-02 (roadmap/каталоги целей) и D-04 (регистрация цели 23.12 в checker) остаются открытыми. `docs/k3-goals.md` остаётся ненормативным историческим материалом.
+6. **Пробелы регистрации реестра**: D-01 и историческая часть D-03 обновлены в merged PR #30; D-02 (roadmap/каталоги целей) и D-04 (регистрация цели 23.12 в checker) остаются открытыми. `docs/k3-goals.md` остаётся ненормативным историческим материалом.
 7. **Дублирование задокументировано**: тройная раскладка контрольных примеров (`samples/` ↔ `src/samples/` ↔ `tests/fixtures/`) — намеренная, автосинк тестом; README-релизные заметки дублируют CHANGELOG (известный пункт Issue #12); два каталога целей (`docs/sprints/` и `docs/sprint-planning/`).
 
 ## 2. UNKNOWN (требует проверки или решения)
@@ -68,17 +68,17 @@
 
 ## 6. P0 stabilization update — main @ c43f9c9 (23.12.2026)
 
-1. **CI:** веточные фильтры исправны (`branches: [main]`). Полный `make check` для `c43f9c9` выполняется в run [51265788545](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51265788545); финальное заключение в этом отчёте не выставляется до завершения.
-2. **SSOT/удалённые источники:** четыре legacy MD/PDF удалены из рабочего дерева; реестр и README обновляются в отдельном PR. История Git остаётся способом доступа к старой поставке, но не текущей ссылкой/источником.
+1. **CI:** веточные фильтры исправны (`branches: [main]`). Полный `make check` для `c43f9c9` завершился success в run [51265788545](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51265788545). После merge PR #30 полный CI для `0a597ee` выполняется в run [51267834585](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51267834585); закрытие #5 ждёт его результата и merge этого status-sync PR.
+2. **SSOT/удалённые источники:** четыре legacy MD/PDF удалены из рабочего дерева; реестр и README обновлены в merged PR #30. История Git остаётся способом доступа к старой поставке, но не текущей ссылкой/источником.
 3. **Аудит:** старый inventory сохраняет baseline 0af56d2, а §8 и обновления связанных файлов фиксируют delta до c43f9c9. Точные текущие количественные суммы не заявляются без повторной генерации сканером.
 4. **Issue #5:** реализация PR #28 влита. Issue будет закрыта как completed только после зелёного полного CI на актуальном main и синхронизации ссылок на spec/review/evidence.
 
 ### Итог P0
 
-- P0-1 CI trigger: исправлен ранее; текущий main CI ещё выполняется.
-- P0-2 SSOT после удаления legacy docs: включено в этот PR.
+- P0-1 CI trigger/classifier: исправлен и merged в PR #30; текущий main CI выполняется.
+- P0-2 SSOT после удаления legacy docs: выполнено и merged в PR #30.
 - P0-3 audit refresh: delta до c43f9c9 внесена; полная регенерация inventory остаётся ограничением и не маскируется текущими числами.
-- P0-4 Issue #5: merge подтверждён; закрытие ожидает финальный main CI.
+- P0-4 Issue #5: feature merge и main CI на c43f9c9 подтверждены; закрытие ожидает полного CI на 0a597ee и публикации финального spec/evidence.
 
 
 ### Дополнение к P0-1 — docs-only CI routing
