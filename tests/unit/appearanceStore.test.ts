@@ -153,7 +153,7 @@ describe('Хранилище настроек оформления (v0.02.02)', 
     expect(useAppearanceStore.getState().iconOnly).toBe(true);
   });
 
-  /* ---- Сворачивание секций боковых панелей (v0.03.02l, спецификация 015, AC-2/AC-4) ---- */
+  /* ---- Сворачивание секций боковых панелей (v0.03.02p, спецификация 015, AC-2/AC-4) ---- */
 
   it('T-U-01: секции независимы — toggleSection меняет только свою секцию', () => {
     expect(useAppearanceStore.getState().collapsedSections).toEqual([]);
@@ -210,5 +210,26 @@ describe('Хранилище настроек оформления (v0.02.02)', 
     storage.setItem(KEY, JSON.stringify({ collapsedSections: 'all' }));
     useAppearanceStore.getState().hydrate();
     expect(useAppearanceStore.getState().collapsedSections).toEqual([]);
+  });
+
+  it('T-U-04: setSection — прямая установка для синка с resizable-панелями (идемпотентна)', () => {
+    // Установка уже совпадающего состояния не меняет ни стор, ни хранилище.
+    useAppearanceStore.getState().setSection('pool', false);
+    expect(useAppearanceStore.getState().collapsedSections).toEqual([]);
+    // Свернули панель целей перетаскиванием разделителя — секция следует за ней.
+    useAppearanceStore.getState().setSection('goals', true);
+    expect(useAppearanceStore.getState().collapsedSections).toEqual(['goals']);
+    // Повторная установка того же состояния — без дублирования и записи.
+    useAppearanceStore.getState().setSection('goals', true);
+    expect(useAppearanceStore.getState().collapsedSections).toEqual(['goals']);
+    // Разворачивание панели — секция разворачивается, соседи не тронуты.
+    useAppearanceStore.getState().setSection('pool', true);
+    useAppearanceStore.getState().setSection('goals', false);
+    expect(useAppearanceStore.getState().collapsedSections).toEqual(['pool']);
+    // Запись прошла в localStorage (persistence, как у toggleSection).
+    const stored = JSON.parse(
+      (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage.getItem(KEY)!,
+    );
+    expect(stored).toMatchObject({ collapsedSections: ['pool'] });
   });
 });
