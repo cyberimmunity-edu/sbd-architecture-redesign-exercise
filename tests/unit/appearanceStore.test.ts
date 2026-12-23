@@ -39,6 +39,7 @@ function resetStore() {
     iconOnly: false,
     autoHideToolbars: false,
     autoHidePanels: false,
+    canvasLabelMode: 'wrap',
     hydrated: false,
   });
 }
@@ -96,6 +97,16 @@ describe('Хранилище настроек оформления (v0.02.02)', 
     expect(stored).toMatchObject({ iconOnly: true, autoHideToolbars: true, autoHidePanels: true });
   });
 
+  it('Режим названий канвы: wrap по умолчанию, выбор сохраняется и восстанавливается', () => {
+    expect(useAppearanceStore.getState().canvasLabelMode).toBe('wrap');
+    useAppearanceStore.getState().setCanvasLabelMode('ellipsis');
+    const storage = (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage;
+    expect(JSON.parse(storage.getItem(KEY)!)).toMatchObject({ canvasLabelMode: 'ellipsis' });
+    resetStore();
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().canvasLabelMode).toBe('ellipsis');
+  });
+
   it('Гидратация: настройки восстанавливаются из localStorage', () => {
     const storage = (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage;
     storage.setItem(
@@ -106,6 +117,7 @@ describe('Хранилище настроек оформления (v0.02.02)', 
         iconOnly: true,
         autoHideToolbars: true,
         autoHidePanels: true,
+        canvasLabelMode: 'ellipsis',
       }),
     );
     useAppearanceStore.getState().hydrate();
@@ -116,6 +128,7 @@ describe('Хранилище настроек оформления (v0.02.02)', 
     expect(state.iconOnly).toBe(true);
     expect(state.autoHideToolbars).toBe(true);
     expect(state.autoHidePanels).toBe(true);
+    expect(state.canvasLabelMode).toBe('ellipsis');
   });
 
   it('Гидратация: повреждённые данные и неизвестные тулбары отбрасываются', () => {
@@ -142,6 +155,32 @@ describe('Хранилище настроек оформления (v0.02.02)', 
     expect(state.toolbarHidden).toEqual(['mode']);
     expect(state.iconOnly).toBe(false);
     expect(state.autoHidePanels).toBe(false);
+  });
+
+  it('Старая запись без canvasLabelMode сохраняет режим wrap по умолчанию', () => {
+    const storage = (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage;
+    storage.setItem(KEY, JSON.stringify({ iconOnly: true, autoHidePanels: true }));
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().canvasLabelMode).toBe('wrap');
+    expect(useAppearanceStore.getState().iconOnly).toBe(true);
+  });
+
+  it('Неизвестный режим названий из старой/повреждённой записи безопасно заменяется значением по умолчанию', () => {
+    const storage = (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage;
+    storage.setItem(KEY, JSON.stringify({ canvasLabelMode: 'multiline-always' }));
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().canvasLabelMode).toBe('wrap');
+  });
+
+  it('Недоступный localStorage не блокирует гидратацию и изменение режима', () => {
+    const brokenStorage = {
+      getItem: () => { throw new Error('storage denied'); },
+      setItem: () => { throw new Error('storage denied'); },
+    } as unknown as MemoryStorage;
+    installWindow(brokenStorage);
+    expect(() => useAppearanceStore.getState().hydrate()).not.toThrow();
+    expect(() => useAppearanceStore.getState().setCanvasLabelMode('ellipsis')).not.toThrow();
+    expect(useAppearanceStore.getState().canvasLabelMode).toBe('ellipsis');
   });
 
   it('Без window (SSR/тестовая среда): хранилище не падает и отдаёт умолчания', () => {

@@ -31,6 +31,7 @@ import { Handle, Position } from '@xyflow/react';
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useViewStore } from '../store/viewStore';
+import { useAppearanceStore } from '../store/appearanceStore';
 import { ru } from '../i18n/ru';
 import type { SecurityFunction, Status } from '../engine/types';
 import type { DomainCostResult } from '../engine/cost';
@@ -86,6 +87,7 @@ export const DomainNode = memo(function DomainNode({
   selected,
 }: NodeProps<DomainFlowNode>) {
   const [dropHint, setDropHint] = useState(false);
+  const canvasLabelMode = useAppearanceStore((s) => s.canvasLabelMode);
   const isDropTarget = dropHint && !data.external;
   // Свёртка стрелок порта (v0.01.03): состояние — в хранилище вида.
   const collapsedPorts = useViewStore((s) => s.collapsedPorts);
@@ -221,9 +223,16 @@ export const DomainNode = memo(function DomainNode({
 
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">
-          <div className="flex min-w-0 items-center gap-2">
-            <StatusDot status={data.status} />
-            <span className="truncate text-sm font-semibold" title={data.name}>
+          <div className="flex min-w-0 items-start gap-2">
+            <span className="mt-1 shrink-0"><StatusDot status={data.status} /></span>
+            <span
+              className={canvasLabelMode === 'wrap'
+                ? 'min-w-0 whitespace-normal break-words text-sm font-semibold [overflow-wrap:anywhere]'
+                : 'min-w-0 truncate text-sm font-semibold'}
+              title={data.name}
+              aria-label={data.name}
+              data-testid={`domain-label-${data.blockId}`}
+            >
               {data.name}
             </span>
           </div>

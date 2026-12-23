@@ -24,6 +24,9 @@ import { create } from 'zustand';
 /** Идентификаторы тулбаров верхней зоны (v0.02.02). */
 export type ToolbarId = 'edit' | 'mode' | 'io' | 'validate' | 'settings';
 
+/** Режим отображения длинных названий на канве. */
+export type CanvasLabelMode = 'wrap' | 'ellipsis';
+
 /** Порядок тулбаров по умолчанию. */
 export const DEFAULT_TOOLBAR_ORDER: ToolbarId[] = ['edit', 'mode', 'io', 'validate', 'settings'];
 
@@ -41,6 +44,7 @@ function readStored(): Partial<{
   iconOnly: boolean;
   autoHideToolbars: boolean;
   autoHidePanels: boolean;
+  canvasLabelMode: CanvasLabelMode;
 }> | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -59,6 +63,9 @@ function readStored(): Partial<{
       ...(typeof parsed.iconOnly === 'boolean' ? { iconOnly: parsed.iconOnly } : {}),
       ...(typeof parsed.autoHideToolbars === 'boolean' ? { autoHideToolbars: parsed.autoHideToolbars } : {}),
       ...(typeof parsed.autoHidePanels === 'boolean' ? { autoHidePanels: parsed.autoHidePanels } : {}),
+      ...(parsed.canvasLabelMode === 'wrap' || parsed.canvasLabelMode === 'ellipsis'
+        ? { canvasLabelMode: parsed.canvasLabelMode }
+        : {}),
     };
   } catch {
     // Хранилище недоступно или данные повреждены — настройки по умолчанию.
@@ -72,6 +79,7 @@ function writeStored(state: {
   iconOnly: boolean;
   autoHideToolbars: boolean;
   autoHidePanels: boolean;
+  canvasLabelMode: CanvasLabelMode;
 }): void {
   if (typeof window === 'undefined') return;
   try {
@@ -83,6 +91,7 @@ function writeStored(state: {
         iconOnly: state.iconOnly,
         autoHideToolbars: state.autoHideToolbars,
         autoHidePanels: state.autoHidePanels,
+        canvasLabelMode: state.canvasLabelMode,
       }),
     );
   } catch {
@@ -101,6 +110,8 @@ export interface AppearanceState {
   autoHideToolbars: boolean;
   /** Автоскрытие боковых панелей: рейки вместо фиксированных панелей. */
   autoHidePanels: boolean;
+  /** Перенос полных названий или однострочное сокращение на канве. */
+  canvasLabelMode: CanvasLabelMode;
   /** Гидратация из localStorage выполнена (защита от сброса первым set). */
   hydrated: boolean;
   hydrate: () => void;
@@ -111,6 +122,7 @@ export interface AppearanceState {
   toggleIconOnly: () => void;
   toggleAutoHideToolbars: () => void;
   toggleAutoHidePanels: () => void;
+  setCanvasLabelMode: (mode: CanvasLabelMode) => void;
 }
 
 export const useAppearanceStore = create<AppearanceState>((set, get) => ({
@@ -119,6 +131,7 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   iconOnly: false,
   autoHideToolbars: false,
   autoHidePanels: false,
+  canvasLabelMode: 'wrap',
   hydrated: false,
   hydrate: () => {
     const stored = readStored();
@@ -161,6 +174,10 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   },
   toggleAutoHidePanels: () => {
     set({ autoHidePanels: !get().autoHidePanels });
+    writeStored(get());
+  },
+  setCanvasLabelMode: (mode) => {
+    set({ canvasLabelMode: mode });
     writeStored(get());
   },
 }));

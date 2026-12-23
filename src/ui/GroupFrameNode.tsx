@@ -22,6 +22,7 @@ import type { Node, NodeProps } from '@xyflow/react';
 import { Handle, Position } from '@xyflow/react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useSkibStore } from '../store/projectStore';
+import { useAppearanceStore } from '../store/appearanceStore';
 import { ru } from '../i18n/ru';
 
 export interface GroupFrameNodeData extends Record<string, unknown> {
@@ -64,6 +65,7 @@ export const GroupFrameNode = memo(function GroupFrameNode({
   data,
 }: NodeProps<GroupFrameFlowNode>) {
   const interactive = data.collapsed || data.empty;
+  const canvasLabelMode = useAppearanceStore((s) => s.canvasLabelMode);
   const alpha = (hex: string, a: string) => `${hex}${a}`;
   // Выделение читается подпиской на хранилище (v0.03.02a): смена выделения
   // не пересобирает узлы канвы (data.selected раньше вызывал замену объектов
@@ -106,12 +108,13 @@ export const GroupFrameNode = memo(function GroupFrameNode({
             свёртывание кнопкой, контекстное меню правым кликом,
             перетаскивание — ЛГ целиком (v0.02.03b, Ф-78). */}
         <div
-          className="nopan absolute left-4 top-0 flex max-w-[calc(100%-56px)] -translate-y-1/2 items-center gap-1.5 rounded-md border px-2 py-0.5 shadow-sm"
+          className="nopan absolute left-4 top-0 flex -translate-y-1/2 items-center gap-1.5 rounded-md border px-2 py-0.5 shadow-sm"
           data-testid={`lg-chip-${data.groupId}`}
           style={{
             borderColor: alpha(data.color, '99'),
             background: alpha(data.color, '2E'),
             backdropFilter: 'blur(2px)',
+            maxWidth: 'min(360px, calc(100% - 56px))',
             pointerEvents: 'auto',
             cursor: 'grab',
           }}
@@ -135,7 +138,14 @@ export const GroupFrameNode = memo(function GroupFrameNode({
             style={{ background: data.color }}
             aria-hidden
           />
-          <span className="truncate text-xs font-semibold" title={data.name}>
+          <span
+            className={canvasLabelMode === 'wrap'
+              ? 'min-w-0 flex-1 whitespace-normal break-words text-xs font-semibold [overflow-wrap:anywhere]'
+              : 'min-w-0 flex-1 truncate text-xs font-semibold'}
+            title={data.name}
+            aria-label={data.name}
+            data-testid={`lg-label-${data.groupId}`}
+          >
             {data.name}
           </span>
           {!data.empty && (

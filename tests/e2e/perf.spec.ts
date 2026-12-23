@@ -7,6 +7,8 @@
  *     скрытые ДБ исчезают из React Flow, стрелки переносятся на рамку);
  *   - развёртывание ЛГ — не более 1 секунды;
  *   - перемещение ЛГ с ДБ — не более 1 секунды;
+ *   - перенос длинного названия домена (wrap, AC-7 spec 016) — не более
+ *     1 секунды (переименование → измерение → перемер рамок ЛГ);
  *   - экспорт state.yaml — не более 1 секунды.
  * Узлов канвы: 55 доменов + 20 рамок ЛГ + рамка периметра = 76.
  *
@@ -225,4 +227,40 @@ test('производительность ДАП: импорт ≤ 2 с, ЛГ �
   console.log('[perf] экспорт:', exportMs, 'мс');
   expect(download.suggestedFilename()).toBe('state.yaml');
   expect(exportMs).toBeLessThanOrEqual(1000);
+
+  /* 6. Перенос длинного названия домена (spec 016, AC-7) — не более 1
+   *    секунды: переименование через инспектор → React Flow перемеряет
+   *    узел → viewStore.measuredSizes → геометрия 20 рамок ЛГ. Домен
+   *    выбирается по фактической кликабельности (панели перекрывают края). */
+  const target = await page.evaluate(() => {
+    for (const el of document.querySelectorAll('.react-flow__node[data-id^="blk-"]')) {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (hit && el.contains(hit)) return el.getAttribute('data-id');
+    }
+    return null;
+  });
+  expect(target).not.toBeNull();
+  const perfNode = page.locator(`.react-flow__node[data-id="${target}"]`);
+  const perfLabel = perfNode.locator(`[data-testid="domain-label-${target}"]`);
+  // Текущий канонический префикс «NN. » — из фактического текста лейбла.
+  const currentText = (await perfLabel.textContent()) ?? '';
+  const prefix = /^((?:\d{2,3})\. )/.exec(currentText)?.[1] ?? '';
+  const beforeHeight = (await perfNode.boundingBox())?.height ?? 0;
+  expect(beforeHeight).toBeGreaterThan(0);
+
+  const renameStart = Date.now();
+  await perfNode.click();
+  // Инспектор ограничивает ввод 80 символами (slice(0, 80)).
+  const typed = 'ДлинноеНазваниеБезПробелов'.repeat(3).slice(0, 80);
+  await page.locator('#domain-name').fill(typed);
+  // Канонический вид применён в лейбле и измеренный размер дошёл до узла
+  // (высота выросла — перенос на две+ строки при той же ширине).
+  await expect(perfLabel).toHaveText(`${prefix}${typed}`, { timeout: 5000 });
+  await expect
+    .poll(async () => (await perfNode.boundingBox())?.height ?? 0, { timeout: 5000 })
+    .toBeGreaterThan(beforeHeight + 10);
+  const renameMs = Date.now() - renameStart;
+  console.log('[perf] перенос названия:', target, renameMs, 'мс');
+  expect(renameMs).toBeLessThanOrEqual(1000);
 });
