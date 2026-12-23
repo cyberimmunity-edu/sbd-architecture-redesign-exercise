@@ -38,7 +38,7 @@ test('длинное имя домена переносится, узел и р�
   await expect.poll(async () => (await frame.boundingBox())?.height ?? 0).toBeGreaterThan(
     beforeFrame!.height + 16,
   );
-  await expect(page.getByTestId('inspector-decompose')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Декомпозировать' })).toBeVisible();
 });
 
 test('длинное имя ЛГ переносится внутри чипа, кнопка сворачивания остаётся доступной', async ({ page }) => {
