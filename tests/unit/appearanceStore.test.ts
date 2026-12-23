@@ -157,6 +157,13 @@ describe('Хранилище настроек оформления (v0.02.02)', 
     expect(state.autoHidePanels).toBe(false);
   });
 
+  it('Неизвестный режим названий из старой/повреждённой записи безопасно заменяется значением по умолчанию', () => {
+    const storage = (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage;
+    storage.setItem(KEY, JSON.stringify({ canvasLabelMode: 'multiline-always' }));
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().canvasLabelMode).toBe('wrap');
+  });
+
   it('Без window (SSR/тестовая среда): хранилище не падает и отдаёт умолчания', () => {
     installWindow(null);
     expect(() => useAppearanceStore.getState().hydrate()).not.toThrow();
