@@ -54,10 +54,10 @@
 | AC | Требование (ФТ) | Тест (файл, имя) | Статус |
 |---|---|---|---|
 | AC-1 | ФТ-3 | tests/e2e/sidebar-sections.spec.ts — toggle каждой секции | PASS 23.12.2026 |
-| AC-2 | ФТ-1 | tests/e2e/sidebar-sections.spec.ts — независимость состояний | PASS 23.12.2026 |
-| AC-3 | ФТ-3 | tests/e2e/sidebar-sections.spec.ts — компактный заголовок и повторное раскрытие | PASS 23.12.2026 |
-| AC-4 | ФТ-1, ФТ-2 | tests/unit/appearanceStore.test.ts — hydrate/persist/invalid storage | PASS 23.12.2026 |
-| AC-5 | ФТ-2 | tests/e2e/sidebar-sections.spec.ts — отсутствие мутаций модели и selection | PASS 23.12.2026 |
+| AC-2 | ФТ-1 | tests/e2e/sidebar-sections.spec.ts — независимость состояний, все четыре комбинации Pool×Goals | PASS 23.12.2026 (ревью PR #40) |
+| AC-3 | ФТ-3 | tests/e2e/sidebar-sections.spec.ts — компактный заголовок, содержимое скрыто (все шесть секций, демо-проект; отдача места соседу в левой панели) | PASS 23.12.2026 (ревью PR #40) |
+| AC-4 | ФТ-1, ФТ-2 | tests/unit/appearanceStore.test.ts — hydrate/persist/invalid storage/setSection; E2E T-E-05 — левая панель после reload | PASS 23.12.2026 (ревью PR #40) |
+| AC-5 | ФТ-2 | tests/e2e/sidebar-sections.spec.ts — отсутствие мутаций модели, сохранение фильтра и прокрутки | PASS 23.12.2026 (ревью PR #40) |
 | AC-6 | НФТ | tests/e2e/sidebar-sections.spec.ts — resize, auto-hide, modes, viewport | PASS 23.12.2026 |
 | AC-7 | НФТ | tests/e2e/sidebar-sections.spec.ts — полный сценарий секций | PASS 23.12.2026 |
 

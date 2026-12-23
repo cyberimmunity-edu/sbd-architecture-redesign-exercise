@@ -634,7 +634,7 @@ export function InspectorPanel() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="inspector-panel">
-      {/* v0.03.02l (015): секция сворачивается независимо; тело инспектора —
+      {/* v0.03.02p (015): секция сворачивается независимо; тело инспектора —
           содержимое (скрыто, не размонтировано — выбор и скролл живы). */}
       <SectionCollapsible
         id="inspector"

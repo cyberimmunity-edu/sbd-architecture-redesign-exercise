@@ -68,7 +68,7 @@ export function AdvisorPanel() {
       aria-label={ru.advisor.title}
       data-testid="advisor-panel"
     >
-      {/* v0.03.02l (015): секция сворачивается независимо; список советов —
+      {/* v0.03.02p (015): секция сворачивается независимо; список советов —
           содержимое секции, при сворачивании скрыт, не размонтирован. */}
       <SectionCollapsible
         id="advisor"

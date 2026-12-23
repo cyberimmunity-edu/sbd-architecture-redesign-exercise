@@ -78,7 +78,7 @@ export function SummaryPanel() {
       aria-label={ru.summary.title}
       data-testid="summary-bar"
     >
-      {/* v0.03.02l (015): секция сворачивается независимо; все метрики —
+      {/* v0.03.02p (015): секция сворачивается независимо; все метрики —
           содержимое секции, при сворачивании скрыты, не размонтированы. */}
       <SectionCollapsible
         id="summary"
