@@ -2,11 +2,14 @@
  * E2E-тесты сворачивания секций боковых панелей (v0.03.02p, спецификация
  * 015, Issue #35, AC-1…AC-7).
  *
- * Ревью PR #40: тесты выполняются на ДЕМО-ПРОЕКТЕ robot (панели наполнены
- * реальным содержимым). Прежний прогон шёл на пустом проекте —
- * data-testid="demo-project" это кнопка МЕНЮ демо, а не признак загрузки —
- * поэтому «содержимое скрыто» не проверялось вовсе (T-E-04 тестировал
- * только Summary), а «список тот же» сравнивало пустые списки (0 == 0).
+ * Ревью PR #40: тесты выполняются на ДЕМО-ПРОЕКТЕ — ПРИМЕР 5
+ * (demo-refinery-optimized, пятый пункт меню «Примеры»; директива
+ * владельца) — панели наполнены реальным содержимым (10 функций,
+ * все размещены; 7 целей; 3 предположения). Прежний прогон шёл на пустом
+ * проекте — data-testid="demo-project" это кнопка МЕНЮ демо, а не признак
+ * загрузки — поэтому «содержимое скрыто» не проверялось вовсе (T-E-04
+ * тестировал только Summary), а «список тот же» сравнивал пустые списки
+ * (0 == 0).
  *
  * Проверки:
  *  - T-E-01: каждая из 6 секций (Pool, Goals, Inspector, Summary, Dvb,
@@ -20,12 +23,15 @@
  *    реальным содержимым; свёрнутый Пул отдаёт высоту панели целей (AC-3);
  *  - T-E-05: состояние восстанавливается после перезагрузки, включая обе
  *    секции левой панели (AC-4);
- *  - T-E-06: сворачивание не мутирует модель — автосохранение
- *    skib-lab-state-v1 не меняется, undo-стек пуст (AC-5, ФТ-2);
+ *  - T-E-06: сворачивание/раскрытие Pool и Goals не влияет на модель:
+ *    автосохранение байт-идентично, undo/redo в тех же состояниях, первый
+ *    Ctrl+Z отменяет ИМЕННО загрузку примера (не сворачивание), Ctrl+Y
+ *    возвращает модель байт-в-байт — история не росла (AC-5, ФТ-2);
  *  - T-E-07: фильтр и ПРОКРУТКА пула живут после сворачивания и
  *    разворачивания Pool (AC-5, НФТ-1: секции не размонтируются);
- *  - T-E-08: регрессия — ресайз панелей, автоскрытие боковых панелей и
- *    переключение ДАП/ДП не ломаются при свёрнутых секциях (AC-6);
+ *  - T-E-08: регрессия — ресайз РЕАЛЬНО меняет геометрию панелей (drag с
+ *    замером DOM-размеров до/после), секции остаются независимыми после
+ *    resize, автоскрытие боковых панелей и переключение ДАП/ДП живы (AC-6);
  *  - T-E-09: UX-блокеры владельца по preview — повторный toggle Goals
  *    (collapse → expand, дважды, реальная видимость) и заполнение
  *    раскрытой секцией целей доступной высоты панели.
@@ -46,11 +52,20 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.clear());
   await page.reload();
-  // Демо-проект НЕ загружается автоматически: открываем меню и выбираем
-  // robot, чтобы все секции имели реальное содержимое (7 функций, 5 целей).
+  // Директива владельца: UI/UX-проверки — на ПРИМЕРЕ 5 (demo-refinery-
+  // optimized, пятый пункт меню «Примеры»). data-testid="demo-project" —
+  // это КНОПКА меню, а не признак загруженного проекта.
   await page.getByTestId('demo-project').click();
-  await page.getByTestId('demo-robot').click();
-  await page.locator('[data-testid^="pool-card-"]').first().waitFor({ timeout: 15000 });
+  await page.getByTestId('demo-refinery-optimized').click();
+  // Проект действительно загружен: реальное содержимое ОБЕИХ панелей —
+  // карточки пула, карточки целей, предположения — ненулевое и видимое.
+  const cards = page.locator('[data-testid^="pool-card-"]');
+  await cards.first().waitFor({ timeout: 15000 });
+  await expect(cards.first()).toBeVisible();
+  await expect(page.locator('[data-testid^="goal-card-"]').first()).toBeVisible();
+  await expect(page.getByTestId('assumptions-panel')).toBeVisible();
+  expect(await cards.count()).toBeGreaterThan(0);
+  expect(await page.locator('[data-testid^="goal-card-"]').count()).toBeGreaterThan(0);
   // Даём интерфейсу осесть: Radix после закрытия меню демо отложенно
   // возвращает фокус на триггер тулбара — иначе клавиатурные проверки
   // поймают чужой фокус, а панели — пересборку раскладки.
@@ -208,56 +223,84 @@ test('T-E-05: состояние секций сохраняется между 
   await expect(page.getByTestId('advisor-section')).toHaveAttribute('data-state', 'expanded');
 });
 
-test('T-E-06: сворачивание всех секций не мутирует модель и историю', async ({ page }) => {
-  const stateBefore = await page.evaluate(
-    () => window.localStorage.getItem('skib-lab-state-v1'),
-  );
-  // Загрузка демо — сама по себе операция истории: undo доступен ДО
-  // сворачиваний; сворачивания не должны ничего добавить (состояние undo
-  // не меняется, стек не растёт).
-  const undoEnabledBefore = await page.getByTestId('undo').isEnabled();
-  for (const section of SECTIONS) {
-    const toggle = page.getByTestId(`${section.testId}-toggle`);
-    if ((await page.getByTestId(section.testId).getAttribute('data-state')) === 'expanded') {
-      await toggle.click();
+test('T-E-06: collapse/expand Pool/Goals не влияет на модель, историю и сохранение', async ({ page }) => {
+  // Снимки состояния ДО вмешательства.
+  const readAutosave = () =>
+    page.evaluate(() => window.localStorage.getItem('skib-lab-state-v1'));
+  const readUndoRedo = async () => ({
+    undo: await page.getByTestId('undo').isEnabled(),
+    redo: await page.getByTestId('redo').isEnabled(),
+  });
+  const stateBefore = await readAutosave();
+  const undoRedoBefore = await readUndoRedo();
+  // Пример 5 загружен одной операцией истории (loadState → commitHistory):
+  // undo доступен, redo нет — это базовая точка отсчёта.
+  expect(undoRedoBefore).toEqual({ undo: true, redo: false });
+  const cardsBefore = await page.locator('[data-testid^="pool-card-"]').count();
+  expect(cardsBefore).toBeGreaterThan(0);
+
+  // Вмешательство: несколько циклов collapse/expand Pool и Goals
+  // (секция за секцией, независимо) + остальные секции.
+  const toggleAll = async (collapse: boolean) => {
+    for (const section of SECTIONS) {
+      const el = page.getByTestId(section.testId);
+      if ((await el.getAttribute('data-state')) === (collapse ? 'expanded' : 'collapsed')) {
+        await page.getByTestId(`${section.testId}-toggle`).click();
+      }
     }
-  }
+  };
+  await toggleAll(true); // свернуть всё
+  await toggleAll(false); // развернуть всё
+  await toggleAll(true); // свернуть всё снова
   for (const section of SECTIONS) {
     await expect(page.getByTestId(section.testId)).toHaveAttribute('data-state', 'collapsed');
   }
-  // Автосохранение модели не изменилось: сворачивание — не операция истории.
-  const stateAfter = await page.evaluate(
-    () => window.localStorage.getItem('skib-lab-state-v1'),
-  );
-  expect(stateAfter).toBe(stateBefore);
-  // История не выросла: undo остался ровно в том же состоянии, что и до
-  // сворачиваний (демо могло оставить записи — свернуть их нельзя).
-  if (undoEnabledBefore) {
-    await expect(page.getByTestId('undo')).toBeEnabled();
-  } else {
-    await expect(page.getByTestId('undo')).toBeDisabled();
-  }
+
+  // 1) Содержимое модели не изменилось: автосохранение байт-идентично.
+  expect(await readAutosave()).toBe(stateBefore);
+  // 2) Новых записей истории нет: undo/redo ровно в тех же состояниях.
+  expect(await readUndoRedo()).toEqual(undoRedoBefore);
+
+  // 3) Поведенческое доказательство отсутствия записей: первый Ctrl+Z
+  // ОБЯЗАН отменить загрузку примера (последнюю реальную операцию), а не
+  // «съесть» сворачивание. Если бы collapse/expand писали историю, демо
+  // осталось бы на канве после этого undo.
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(600); // дебаунс автосохранения — 300 мс
+  expect(await page.locator('[data-testid^="pool-card-"]').count()).toBe(0);
+  expect(await readUndoRedo()).toEqual({ undo: false, redo: true });
+  const stateAfterUndo = await readAutosave();
+  expect(stateAfterUndo).not.toBe(stateBefore); // модель действительно вернулась
+
+  // 4) Ctrl+Y возвращает пример: карточек столько же, автосохранение
+  // байт-в-байт совпадает с исходным (сохранение проекта не искажено).
+  await page.keyboard.press('Control+y');
+  await page.waitForTimeout(600);
+  expect(await page.locator('[data-testid^="pool-card-"]').count()).toBe(cardsBefore);
+  expect(await readAutosave()).toBe(stateBefore);
+  expect(await readUndoRedo()).toEqual(undoRedoBefore);
 });
 
 test('T-E-07: фильтр и прокрутка пула сохраняются после сворачивания/разворачивания (forceMount)', async ({ page }) => {
-  // Демо-проект: карточки есть.
+  // Пример 5: карточки есть, ВСЕ функции размещены (итог оптимизации).
   const cardsAll = await page.locator('[data-testid^="pool-card-"]').count();
   expect(cardsAll).toBeGreaterThan(0);
 
-  // Фильтр реально влияет на список: в robot нет размещений — фильтр
-  // «размещённые» даёт пустой список (0 карточек против cardsAll).
+  // Фильтр реально влияет на список: «свободные» на примере 5 пуст
+  // (0 карточек против cardsAll — все размещения из фикстуры).
+  await page.getByRole('tab', { name: 'свободные' }).click();
+  await expect(page.getByRole('tab', { name: 'свободные' })).toHaveAttribute('aria-selected', 'true');
+  expect(await page.locator('[data-testid^="pool-card-"]').count()).toBe(0);
+
+  // Фильтр «размещённые» возвращает полный список — его и проверяем на
+  // сохранение (на примере 5 это все карточки).
   await page.getByRole('tab', { name: 'размещённые' }).click();
   await expect(page.getByRole('tab', { name: 'размещённые' })).toHaveAttribute('aria-selected', 'true');
   const cardsPlaced = await page.locator('[data-testid^="pool-card-"]').count();
-  expect(cardsPlaced).toBe(0);
+  expect(cardsPlaced).toBe(cardsAll);
 
-  // Включаем фильтр «свободные» — все карточки robot на месте.
-  await page.getByRole('tab', { name: 'свободные' }).click();
-  await expect(page.getByRole('tab', { name: 'свободные' })).toHaveAttribute('aria-selected', 'true');
-  const cardsFree = await page.locator('[data-testid^="pool-card-"]').count();
-  expect(cardsFree).toBe(cardsAll);
-
-  // Прокручиваем список пула (демо-проект: список выше области прокрутки).
+  // Прокручиваем список пула (пример 5: 10 карточек — список выше
+  // области прокрутки).
   const viewport = page.locator('[data-testid="pool-content"] [data-radix-scroll-area-viewport]');
   const scrollable = await viewport.evaluate((el) => el.scrollHeight - el.clientHeight);
   expect(scrollable).toBeGreaterThan(40);
@@ -276,9 +319,9 @@ test('T-E-07: фильтр и прокрутка пула сохраняются
   await expect(page.locator('[data-testid^="pool-card-"]').first()).toBeVisible();
 
   // Фильтр сохранился: вкладка выбрана, список тот же.
-  await expect(page.getByRole('tab', { name: 'свободные' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'размещённые' })).toHaveAttribute('aria-selected', 'true');
   const cardsAfter = await page.locator('[data-testid^="pool-card-"]').count();
-  expect(cardsAfter).toBe(cardsFree);
+  expect(cardsAfter).toBe(cardsPlaced);
   // Прокрутка сохранилась.
   const scrollTopAfter = await viewport.evaluate((el) => el.scrollTop);
   expect(scrollTopAfter).toBe(scrollTopBefore);
@@ -334,38 +377,90 @@ test('T-E-09: UX-блокеры владельца — повторный toggle
     .toBeLessThan(panelH1 - 100);
 });
 
-test('T-E-08: регрессия — ресайз, автоскрытие панелей и режим ДАП/ДП живы', async ({ page }) => {
-  // Сворачиваем секции в обеих панелях.
+test('T-E-08: ресайз реально меняет геометрию; секции независимы после resize; режимы живы', async ({ page }) => {
+  // Замер исходной геометрии левой панели (обе секции раскрыты).
+  const poolSection = page.getByTestId('pool-section');
+  const goalsPanel = page.getByTestId('goals-panel');
+  const poolH0 = (await poolSection.boundingBox())!.height;
+  const goalsH0 = (await goalsPanel.boundingBox())!.height;
+
+  // Разделитель «высота области целей» — по доступному имени (AC-6).
+  const goalsHandle = page.locator(
+    '[data-panel-resize-handle-id][aria-label*="Цели безопасности"]',
+  );
+  await expect(goalsHandle).toBeVisible();
+  const box = await goalsHandle.boundingBox();
+  expect(box).toBeTruthy();
+  // Drag ВВЕРХ на 80px: пул сжимается, цели растут.
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2 - 80, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+
+  // Фактическое изменение размера (DOM-геометрия, не только наличие handle):
+  // пул потерял высоту, цели её получили (сумма ~константа).
+  const poolH1 = (await poolSection.boundingBox())!.height;
+  const goalsH1 = (await goalsPanel.boundingBox())!.height;
+  expect(poolH0 - poolH1).toBeGreaterThanOrEqual(40);
+  expect(goalsH1 - goalsH0).toBeGreaterThanOrEqual(40);
+
+  // Независимость Pool/Goals сохраняется после resize: сворачивание пула
+  // по-прежнему отдаёт место целям, разворачивание возвращает.
   await page.getByTestId('pool-section-toggle').click();
+  await expect(poolSection).toHaveAttribute('data-state', 'collapsed');
+  await expect
+    .poll(async () => (await goalsPanel.boundingBox())!.height)
+    .toBeGreaterThan(goalsH1 + 100);
+  await page.getByTestId('pool-section-toggle').click();
+  await expect(poolSection).toHaveAttribute('data-state', 'expanded');
+  await expect
+    .poll(async () => (await goalsPanel.boundingBox())!.height)
+    .toBeLessThan(goalsH1 + 100);
+  // Пул сохранил уменьшенный размер (resize не откатился разворотом секции).
+  expect(poolH1).toBeLessThan(poolH0);
+
+  // Сворачивание/раскрытие целей после resize работает: содержимое
+  // реально скрывается и возвращается.
+  await page.getByTestId('goals-section-toggle').click();
+  await expect(page.getByTestId('goals-content')).toBeHidden();
+  await page.getByTestId('goals-section-toggle').click();
+  await expect(page.locator('[data-testid^="goal-card-"]').first()).toBeVisible();
+
+  // Правая панель: вертикальный ресайз «Расчёт и статус» тоже реально
+  // работает — граница (разделитель) смещается на фактическое расстояние;
+  // секции остаются в своих состояниях.
   await page.getByTestId('inspector-section-toggle').click();
-  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'collapsed');
   await expect(page.getByTestId('inspector-section')).toHaveAttribute('data-state', 'collapsed');
-  // Вертикальный ресайз правой панели: разделители доступны (AC-6).
-  const handles = page.locator('[data-panel-resize-handle-id]');
-  const handleCount = await handles.count();
-  expect(handleCount).toBeGreaterThan(0);
-  const handle = handles.nth(1);
-  await expect(handle).toBeVisible();
-  const box = await handle.boundingBox();
-  if (box) {
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 40, { steps: 4 });
-    await page.mouse.up();
-  }
-  // Секции остаются свёрнутыми: ресайз соседней панели не «отскакивает»
-  // состояние (первый колбэк укладки отрабатывает до hydrate).
-  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'collapsed');
+  const summaryHandle = page.locator(
+    '[data-panel-resize-handle-id][aria-label*="Расчёт и статус системы"]',
+  );
+  await expect(summaryHandle).toBeVisible();
+  const sbox = await summaryHandle.boundingBox();
+  const handleY0 = sbox!.y + sbox!.height / 2;
+  await page.mouse.move(sbox!.x + sbox!.width / 2, sbox!.y + sbox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(sbox!.x + sbox!.width / 2, sbox!.y + sbox!.height / 2 - 50, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const sbox1 = await summaryHandle.boundingBox();
+  const handleY1 = sbox1!.y + sbox1!.height / 2;
+  // Граница реально сместилась вверх на ~50px (layout применил drag).
+  expect(handleY0 - handleY1).toBeGreaterThanOrEqual(30);
+  // Свёрнутый Inspector остался свёрнутым: ресайз не «отскакивает»
+  // состояние секции.
+  await expect(page.getByTestId('inspector-section')).toHaveAttribute('data-state', 'collapsed');
 
   // Переключение в режим ДП и обратно — панель ДАП в порядке.
   await page.getByTestId('mode-sequence').click();
-  // Панель ДАП-режима скрыта, левые панели ДП видимы — режим переключился.
+  // Панель ДАП-режима скрыта в ДП — режим переключился.
   await expect(page.getByTestId('pool-section')).toBeHidden();
   await expect(page.getByTestId('inspector-section')).toBeHidden();
   await page.getByTestId('mode-architecture').click();
   await expect(page.getByTestId('pool-section')).toBeVisible();
-  // Состояние секции пережило переключение режимов.
-  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'collapsed');
+  // Состояния секций пережили переключение режимов.
+  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'expanded');
+  await expect(page.getByTestId('inspector-section')).toHaveAttribute('data-state', 'collapsed');
 
   // Автоскрытие боковых панелей: включаем и панель превращается в рейку,
   // секции внутри не ломают этот механизм.
@@ -378,10 +473,11 @@ test('T-E-08: регрессия — ресайз, автоскрытие пан
   await page.reload();
   // Автоскрытие работает: панель свёрнута в рейку до наведения — секции
   // внутри неё не ломают механизм (AC-6). Наведение разворачивает панель,
-  // и свёрнутый Pool виден как компактный заголовок.
+  // и секции видны в прежних состояниях.
   const rail = page.getByRole('button', { name: /Панели слева/ });
   await expect(rail).toBeVisible();
   await rail.hover();
   await expect(page.getByTestId('pool-section')).toBeVisible();
-  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'collapsed');
+  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'expanded');
+  await expect(page.locator('[data-testid^="pool-card-"]').first()).toBeVisible();
 });
