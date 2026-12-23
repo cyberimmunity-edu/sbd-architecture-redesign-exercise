@@ -19,6 +19,7 @@ concurrency:
 jobs:
   changes:
     name: Classify changed files
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       full: ${{ steps.filter.outputs.full }}
@@ -40,7 +41,7 @@ jobs:
   make-check:
     name: make check (Node 24)
     needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.full == 'true'
+    if: always() && (github.event_name == 'workflow_dispatch' || (needs.changes.result == 'success' && needs.changes.outputs.full == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -65,7 +66,7 @@ jobs:
   docs-check:
     name: docs-only validation (SDD)
     needs: changes
-    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.full != 'true'
+    if: always() && github.event_name != 'workflow_dispatch' && needs.changes.result == 'success' && needs.changes.outputs.full != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
