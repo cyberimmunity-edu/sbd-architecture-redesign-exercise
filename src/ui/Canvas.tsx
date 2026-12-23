@@ -508,6 +508,8 @@ function CanvasInner() {
   const deleteEdge = useSkibStore((s) => s.deleteEdge);
   const updatePositions = useSkibStore((s) => s.updatePositions);
   const applyAutoLayout = useSkibStore((s) => s.applyAutoLayout);
+  // Команда «Уплотнить» (v0.03.02i, спецификация 011): обобщённое уплотнение.
+  const compactPerimeterNow = useSkibStore((s) => s.compactPerimeterNow);
   // Логические группы (v0.02.03, Ф-70…Ф-76).
   const updateGroup = useSkibStore((s) => s.updateGroup);
   const deleteGroup = useSkibStore((s) => s.deleteGroup);
@@ -2039,6 +2041,16 @@ function CanvasInner() {
     toast({ title: ru.canvas.layoutApplied });
   }, [applyAutoLayout, expandAllPorts, toast, getNodes]);
 
+  // Команда «Уплотнить» (v0.03.02i, спецификация 011): обобщённое уплотнение
+  // периметра compactPerimeter — стягивание видимых юнитов (семьи ЛГ целиком,
+  // несгруппированные ДБ) вверх/влево с многопроходным чередованием осей;
+  // работает на любой диаграмме, не требует свёрнутых ЛГ. Одна операция
+  // истории; плотный периметр — только сообщение, без записи в историю (AC-2).
+  const handleCompactPerimeter = useCallback(() => {
+    const changed = compactPerimeterNow(liveRects);
+    toast({ title: changed ? ru.canvas.compactApplied : ru.canvas.compactNoop });
+  }, [compactPerimeterNow, liveRects, toast]);
+
   // Delete удаляет выбранную стрелку (НФ-10) или выбранную ЛГ (Ф-73: ДБ
   // остаются, становятся несгруппированными); домены удаляются из инспектора (Ф-15).
   // Пакетные операции (v0.03.02a): Ctrl+X/C — вырезать выделенные ДБ
@@ -2410,6 +2422,20 @@ function CanvasInner() {
           >
             <Network className="mr-1 h-3.5 w-3.5" aria-hidden />
             {ru.canvas.labelLayout}
+          </Button>
+          {/* Команда «Уплотнить» (v0.03.02i, спецификация 011): стягивание
+              видимых юнитов вверх/влево на любой диаграмме; одна операция
+              истории; пустоты нет — сообщение без записи в историю. */}
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 bg-popover/95 shadow-sm"
+            data-testid="compact-perimeter"
+            title={ru.canvas.compactTitle}
+            onClick={handleCompactPerimeter}
+          >
+            <Shrink className="mr-1 h-3.5 w-3.5" aria-hidden />
+            {ru.canvas.labelCompactPerimeter}
           </Button>
           {/* Свернуть/развернуть все ЛГ на канве (v0.03.01h, Ф-72):
               одна операция истории, накрывает вложенные ЛГ; уплотнение
