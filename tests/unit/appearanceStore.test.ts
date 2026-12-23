@@ -157,11 +157,30 @@ describe('Хранилище настроек оформления (v0.02.02)', 
     expect(state.autoHidePanels).toBe(false);
   });
 
+  it('Старая запись без canvasLabelMode сохраняет режим wrap по умолчанию', () => {
+    const storage = (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage;
+    storage.setItem(KEY, JSON.stringify({ iconOnly: true, autoHidePanels: true }));
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().canvasLabelMode).toBe('wrap');
+    expect(useAppearanceStore.getState().iconOnly).toBe(true);
+  });
+
   it('Неизвестный режим названий из старой/повреждённой записи безопасно заменяется значением по умолчанию', () => {
     const storage = (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage;
     storage.setItem(KEY, JSON.stringify({ canvasLabelMode: 'multiline-always' }));
     useAppearanceStore.getState().hydrate();
     expect(useAppearanceStore.getState().canvasLabelMode).toBe('wrap');
+  });
+
+  it('Недоступный localStorage не блокирует гидратацию и изменение режима', () => {
+    const brokenStorage = {
+      getItem: () => { throw new Error('storage denied'); },
+      setItem: () => { throw new Error('storage denied'); },
+    } as unknown as MemoryStorage;
+    installWindow(brokenStorage);
+    expect(() => useAppearanceStore.getState().hydrate()).not.toThrow();
+    expect(() => useAppearanceStore.getState().setCanvasLabelMode('ellipsis')).not.toThrow();
+    expect(useAppearanceStore.getState().canvasLabelMode).toBe('ellipsis');
   });
 
   it('Без window (SSR/тестовая среда): хранилище не падает и отдаёт умолчания', () => {
