@@ -130,11 +130,11 @@
 
 | Путь | Формат, размер | Назначение | Аудитория | Статус | Canonical/зависимость | Посл. коммит | Ссылки вх/исх | Дублирование | Риск |
 |---|---|---|---|---|---|---|---|---|---|
-| `.specify/specs/001-dp-scenario-preservation/plan.md` | md, 9.4 KB | техплан фазы 03: Пилотная фича #5 «сохранение сценариев ДП» | агенты, владелец | SDD-артефакт фичи (In Progress) | spec.md фичи, GitHub Issue | 2026-12-23 | 0/0 | — | В |
-| `.specify/specs/001-dp-scenario-preservation/readiness.md` | md, 5.5 KB | readiness-гейт фазы 04: Пилотная фича #5 «сохранение сценариев ДП» | агенты, владелец | SDD-артефакт фичи (In Progress) | spec.md фичи, GitHub Issue | 2026-12-23 | 0/0 | — | В |
-| `.specify/specs/001-dp-scenario-preservation/spec.md` | md, 25.4 KB | спецификация: AC/ФТ/трассировка: Пилотная фича #5 «сохранение сценариев ДП» | агенты, владелец | SDD-артефакт фичи (In Progress) | spec.md фичи, GitHub Issue | 2026-12-23 | 0/0 | — | В |
-| `.specify/specs/001-dp-scenario-preservation/tasks.md` | md, 4.5 KB | задачи реализации T-xx: Пилотная фича #5 «сохранение сценариев ДП» | агенты, владелец | SDD-артефакт фичи (In Progress) | spec.md фичи, GitHub Issue | 2026-12-23 | 0/0 | — | В |
-| `.specify/specs/001-dp-scenario-preservation/test-plan.md` | md, 5.5 KB | тест-план/матрица фазы 05: Пилотная фича #5 «сохранение сценариев ДП» | агенты, владелец | SDD-артефакт фичи (In Progress) | spec.md фичи, GitHub Issue | 2026-12-23 | 0/0 | — | В |
+| `.specify/specs/001-dp-scenario-preservation/plan.md` | md, 9.4 KB | техплан фазы 03: Пилотная фича #5 «сохранение сценариев ДП» | агенты, владелец | SDD-артефакт фичи (закрыта 23.12.2026) | spec.md фичи, GitHub Issue | 2026-12-23 | 0/0 | — | В |
+| `.specify/specs/001-dp-scenario-preservation/readiness.md` | md, 5.5 KB | readiness-гейт фазы 04: Пилотная фича #5 «сохранение сценариев ДП» | агенты, владелец | SDD-артефакт фичи (закрыта 23.12.2026) | spec.md фичи, GitHub Issue | 2026-12-23 | 0/0 | — | В |
+| `.specify/specs/001-dp-scenario-preservation/spec.md` | md, 25.4 KB | спецификация: AC/ФТ/трассировка: Пилотная фича #5 «сохранение сценариев ДП» | агенты, владелец | SDD-артефакт фичи (закрыта 23.12.2026) | spec.md фичи, GitHub Issue | 2026-12-23 | 0/0 | — | В |
+| `.specify/specs/001-dp-scenario-preservation/tasks.md` | md, 4.5 KB | задачи реализации T-xx: Пилотная фича #5 «сохранение сценариев ДП» | агенты, владелец | SDD-артефакт фичи (закрыта 23.12.2026) | spec.md фичи, GitHub Issue | 2026-12-23 | 0/0 | — | В |
+| `.specify/specs/001-dp-scenario-preservation/test-plan.md` | md, 5.5 KB | тест-план/матрица фазы 05: Пилотная фича #5 «сохранение сценариев ДП» | агенты, владелец | SDD-артефакт фичи (закрыта 23.12.2026) | spec.md фичи, GitHub Issue | 2026-12-23 | 0/0 | — | В |
 
 
 ### 9.3 Спецификации 006–010 (Issue #6–#10, Draft)
