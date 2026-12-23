@@ -1,8 +1,10 @@
 /**
- * Хранилище проекта — раздел 8.2 ТЗ (zustand 5). Все мутации проходят через
- * commit() с сохранением снимка в историю операций (Ф-21, глубина 100).
- * Автосохранение в localStorage (Ф-22, ключ skib-lab-state-v1).
- * Слой store не выполняет бизнес-расчётов — они в src/engine.
+ * Хранилище проекта — раздел 8.2 ТЗ (zustand 5). Значимые действия модели
+ * фиксируются локальной обёрткой commitHistory(): снимок прежнего состояния
+ * в историю операций (Ф-21, глубина HISTORY_LIMIT), очистка redo-стека и
+ * автосохранение в localStorage (Ф-22, ключ skib-lab-state-v1). Перемещения
+ * и подсветка — silent-мутации без записи в историю. Слой store не
+ * выполняет бизнес-расчётов — они в src/engine.
  */
 
 import { create } from 'zustand';
@@ -333,18 +335,16 @@ function updateSequence(
   seqId: string,
   mutate: (seq: SequenceDiagram) => SequenceDiagram | null,
 ): void {
-  const { project, past } = get();
+  const { project } = get();
   const sequences = project.sequences ?? [];
   const seq = sequences.find((s) => s.id === seqId);
   if (!seq) return;
   const next = mutate(seq);
   if (!next) return;
-  set({
-    past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-    future: [],
-    project: { ...project, sequences: sequences.map((s) => (s.id === seqId ? next : s)) },
+  commitHistory(set, get, {
+    ...project,
+    sequences: sequences.map((s) => (s.id === seqId ? next : s)),
   });
-  scheduleSave(get().project);
 }
 
 /** Тот же хелпер без записи в историю (перемещения, П-7). */
@@ -393,6 +393,36 @@ function scheduleSave(project: Project): void {
   }, 300);
 }
 
+/** Дополнительные поля состояния, применяемые в той же операции
+ *  (например, сброс или установка выделения). */
+interface CommitOptions {
+  selection?: Selection | null;
+}
+
+/**
+ * Единая точка инварианта К-07/Ф-21 «значимое действие — одна операция
+ * истории» (Issue #48, кандидат К-5 аудита): снимок текущего проекта в
+ * past (глубина HISTORY_LIMIT), очистка redo-стека future, применение
+ * новой версии проекта и отложенное автосохранение (Ф-22). Дополнительные
+ * поля состояния — в opts. Немутационные операции (undo/redo) и
+ * silent-правки (перемещения, подсветка, П-7) обёрткой не пользуются.
+ */
+function commitHistory(
+  set: (state: Partial<SkibStore>) => void,
+  get: () => SkibStore,
+  next: Project,
+  opts?: CommitOptions,
+): void {
+  const { project, past } = get();
+  set({
+    past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
+    future: [],
+    project: next,
+    ...(opts?.selection !== undefined ? { selection: opts.selection } : {}),
+  });
+  scheduleSave(get().project);
+}
+
 export const useSkibStore = create<SkibStore>((set, get) => ({
   project: emptyProject(),
   selection: null,
@@ -439,46 +469,44 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  v0.02.01: внутренние домены перенумеровываются (Ф-34); ДП каскадируются
    *  по новой архитектуре (5.6) — счётчики для W-009 возвращаются вызывающему. */
   loadArchitecture: (architecture, source) => {
-    const { project, past } = get();
+    const { project } = get();
     const renumbered = renumberArchitecture(snapExternalsOutside(architecture));
     const blockIds = new Set(renumbered.blocks.map((b) => b.id));
     const cascade = cascadeSequences(project.sequences ?? [], blockIds);
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
+    commitHistory(
+      set,
+      get,
+      {
         architecture: renumbered,
         security: project.security,
         assignments: [],
         meta: { ...project.meta, source: source ?? project.meta.source },
         sequences: cascade.sequences,
       },
-      selection: null,
-    });
-    scheduleSave(get().project);
+      { selection: null },
+    );
     return { removedLifelines: cascade.removedLifelines, removedArrows: cascade.removedArrows };
   },
 
   /** Загрузка security.yaml (Ф-2): пул перечитывается, совместимые размещения сохраняются. */
   loadSecurity: (security, source) => {
-    const { project, past } = get();
+    const { project } = get();
     const functionIds = new Set(security.functions.map((fn) => fn.id));
     const blockIds = new Set(project.architecture.blocks.map((b) => b.id));
     const assignments = project.assignments.filter(
       (a) => functionIds.has(a.function) && blockIds.has(a.block),
     );
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
+    commitHistory(
+      set,
+      get,
+      {
         architecture: project.architecture,
         security,
         assignments,
         meta: { ...project.meta, source: source ?? project.meta.source },
       },
-      selection: null,
-    });
-    scheduleSave(get().project);
+      { selection: null },
+    );
   },
 
   /** Полная замена проекта из state.yaml (Ф-4, Ф-25).
@@ -486,26 +514,19 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  v0.02.01: внутренние домены перенумеровываются (Ф-34); sequences
    *  заменяются данными файла (7.4, уже согласованы с его архитектурой). */
   loadState: (project) => {
-    const { past } = get();
     const normalized = {
       ...project,
       architecture: renumberArchitecture(snapExternalsOutside(project.architecture)),
       sequences: project.sequences ?? [],
     };
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(get().project)],
-      future: [],
-      project: normalized,
-      selection: null,
-    });
-    scheduleSave(normalized);
+    commitHistory(set, get, normalized, { selection: null });
   },
 
   /** Размещение или перемещение функции — всегда перемещение, не копирование (3.2).
    *  Функции размещаются только во внутренних доменах: внешние системы
    *  не входят в ДВБ (3.5 v0.01.01) — попытка игнорируется. */
   placeFunction: (functionId, blockId) => {
-    const { project, past } = get();
+    const { project } = get();
     if (!project.security.functions.some((fn) => fn.id === functionId)) return;
     const target = project.architecture.blocks.find((b) => b.id === blockId);
     if (!target || target.external) return;
@@ -513,31 +534,21 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       ...project.assignments.filter((a) => a.function !== functionId),
       { function: functionId, block: blockId },
     ];
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, assignments },
-    });
-    scheduleSave(get().project);
+    commitHistory(set, get, { ...project, assignments });
   },
 
   /** Кнопка «Убрать» — возврат функции в пул (Ф-10). */
   unplaceFunction: (functionId) => {
-    const { project, past } = get();
+    const { project } = get();
     const assignments = project.assignments.filter((a) => a.function !== functionId);
     if (assignments.length === project.assignments.length) return;
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, assignments },
-    });
-    scheduleSave(get().project);
+    commitHistory(set, get, { ...project, assignments });
   },
 
   /** «+ Домен» (Ф-13): C_блока по умолчанию 1; добавляется в конец списка
    *  и получает очередной номер — «NN. Новый домен» (Ф-31, v0.02.01). */
   addDomain: (position) => {
-    const { project, past } = get();
+    const { project } = get();
     if (project.architecture.blocks.length >= MAX_DOMAINS) return null;
     const ids = new Set(project.architecture.blocks.map((b) => b.id));
     const id = nextId('dom-', ids);
@@ -547,23 +558,22 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       cost: 1,
       position: position ?? { x: 120, y: 120 },
     };
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
+    commitHistory(
+      set,
+      get,
+      {
         ...project,
         architecture: { ...project.architecture, blocks: [...project.architecture.blocks, block] },
       },
-      selection: { kind: 'domain', id },
-    });
-    scheduleSave(get().project);
+      { selection: { kind: 'domain', id } },
+    );
     return id;
   },
 
   /** «+ Внешняя система» (3.5 v0.01.01): недоверенная по умолчанию, C_блока = 0
    *  (стоимость внешних систем не определяется и не отображается). */
   addExternalDomain: (position) => {
-    const { project, past } = get();
+    const { project } = get();
     if (project.architecture.blocks.length >= MAX_DOMAINS) return null;
     const ids = new Set(project.architecture.blocks.map((b) => b.id));
     const id = nextId('ext-', ids);
@@ -575,16 +585,15 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       trusted: false,
       position: position ?? { x: 120, y: 120 },
     };
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
+    commitHistory(
+      set,
+      get,
+      {
         ...project,
         architecture: { ...project.architecture, blocks: [...project.architecture.blocks, block] },
       },
-      selection: { kind: 'domain', id },
-    });
-    scheduleSave(get().project);
+      { selection: { kind: 'domain', id } },
+    );
     return id;
   },
 
@@ -594,7 +603,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  Размещать функции во внешние системы нельзя (3.5 v0.01.01) — внешние
    *  системы отсекаются на уровне канвы до вызова действия. */
   dropFunctionAsNewDomain: (functionId, position) => {
-    const { project, past } = get();
+    const { project } = get();
     const fn = project.security.functions.find((f) => f.id === functionId);
     if (!fn) return null;
     if (project.architecture.blocks.length >= MAX_DOMAINS) return null;
@@ -606,17 +615,16 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       cost: 1,
       position: position ?? { x: 120, y: 120 },
     };
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
+    commitHistory(
+      set,
+      get,
+      {
         ...project,
         architecture: { ...project.architecture, blocks: [...project.architecture.blocks, block] },
         assignments: [...project.assignments, { function: functionId, block: id }],
       },
-      selection: { kind: 'domain', id },
-    });
-    scheduleSave(get().project);
+      { selection: { kind: 'domain', id } },
+    );
     return id;
   },
 
@@ -626,7 +634,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  префикс своей позиции (введённый пользователем «NN. » заменяется);
    *  у внешней системы префикс удаляется (Ф-31…Ф-35). */
   updateDomain: (id, patch) => {
-    const { project, past } = get();
+    const { project } = get();
     if (!project.architecture.blocks.some((b) => b.id === id)) return;
     const normalizedPatch = { ...patch };
     if (patch.name !== undefined) {
@@ -645,12 +653,10 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
     const blocks = project.architecture.blocks.map((b) =>
       b.id === id ? { ...b, ...normalizedPatch } : b,
     );
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, architecture: { ...project.architecture, blocks } },
+    commitHistory(set, get, {
+      ...project,
+      architecture: { ...project.architecture, blocks },
     });
-    scheduleSave(get().project);
   },
 
   /** Удаление домена (Ф-15): стрелки удаляются, функции возвращаются в пул.
@@ -660,7 +666,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  v0.02.03: опустевшая от удаления ЛГ получает якорь position — пустая
    *  рамка остаётся на прежнем месте. */
   deleteDomain: (id) => {
-    const { project, past } = get();
+    const { project } = get();
     if (!project.architecture.blocks.some((b) => b.id === id)) return;
     // Якорь для опустевшей ЛГ: охват членов до удаления.
     const formerGroupId = project.architecture.blocks.find((b) => b.id === id)?.groupId;
@@ -685,23 +691,22 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       formerGroupId && emptyAnchor
         ? groups.map((g) => (g.id === formerGroupId ? { ...g, position: emptyAnchor! } : g))
         : groups;
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
+    commitHistory(
+      set,
+      get,
+      {
         ...project,
         architecture: { blocks, edges, groups: nextGroups },
         assignments,
         sequences: cascade.sequences,
       },
-      selection: null,
-    });
-    scheduleSave(get().project);
+      { selection: null },
+    );
   },
 
   /** Новая стрелка из порта в порт (Ф-14). */
   addEdge: (from, to) => {
-    const { project, past } = get();
+    const { project } = get();
     if (from === to) return null;
     if (
       !project.architecture.blocks.some((b) => b.id === from) ||
@@ -717,45 +722,44 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
     const ids = new Set(project.architecture.edges.map((e) => e.id));
     const id = nextId('e-', ids);
     const edge: Edge = { id, from, to };
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
+    commitHistory(
+      set,
+      get,
+      {
         ...project,
         architecture: { ...project.architecture, edges: [...project.architecture.edges, edge] },
       },
-      selection: { kind: 'edge', id },
-    });
-    scheduleSave(get().project);
+      { selection: { kind: 'edge', id } },
+    );
     return id;
   },
 
   /** Правка подписи стрелки (Ф-14, Ф-21). */
   updateEdge: (id, patch) => {
-    const { project, past } = get();
+    const { project } = get();
     const edges = project.architecture.edges.map((e) =>
       e.id === id ? { ...e, ...patch } : e,
     );
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, architecture: { ...project.architecture, edges } },
+    commitHistory(set, get, {
+      ...project,
+      architecture: { ...project.architecture, edges },
     });
-    scheduleSave(get().project);
   },
 
   /** Удаление стрелки: Delete или инспектор (Ф-14). */
   deleteEdge: (id) => {
-    const { project, past } = get();
+    const { project } = get();
     const edges = project.architecture.edges.filter((e) => e.id !== id);
     if (edges.length === project.architecture.edges.length) return;
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, architecture: { ...project.architecture, edges } },
-      selection: null,
-    });
-    scheduleSave(get().project);
+    commitHistory(
+      set,
+      get,
+      {
+        ...project,
+        architecture: { ...project.architecture, edges },
+      },
+      { selection: null },
+    );
   },
 
   /** Декомпозиция (Ф-16): транзакционная — при отказе модель не меняется.
@@ -763,7 +767,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  следующего номера; затем инвариант восстанавливается полной
    *  перенумерацией (Ф-33). */
   decomposeBlock: (input) => {
-    const { project, past } = get();
+    const { project } = get();
     if (project.architecture.blocks.length + input.children.length > MAX_DOMAINS) {
       return { ok: false, errors: [`Достигнут лимит доменов (${MAX_DOMAINS})`] };
     }
@@ -775,13 +779,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       ...result.project,
       architecture: renumberArchitecture(result.project.architecture),
     };
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: renumbered,
-      selection: null,
-    });
-    scheduleSave(renumbered);
+    commitHistory(set, get, renumbered, { selection: null });
     return { ok: true };
   },
 
@@ -800,16 +798,14 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  Позиции попадают в автосохранение (Ф-22) и восстанавливаются
    *  при следующем открытии — ручная конфигурация не теряется. */
   applyAutoLayout: (positions) => {
-    const { project, past } = get();
+    const { project } = get();
     const blocks = project.architecture.blocks.map((b) =>
       positions[b.id] ? { ...b, position: positions[b.id] } : b,
     );
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, architecture: { ...project.architecture, blocks } },
+    commitHistory(set, get, {
+      ...project,
+      architecture: { ...project.architecture, blocks },
     });
-    scheduleSave(get().project);
   },
 
   /** Команда «Уплотнить» (v0.03.02i, спецификация 011): обобщённое
@@ -818,18 +814,16 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  периметр (двигать нечего) — false без записи в историю: история
    *  не растёт пустыми шагами (AC-2), Ctrl+Z не делает холостой ход. */
   compactPerimeterNow: (liveRects = null) => {
-    const { project, past } = get();
+    const { project } = get();
     const compacted = compactPerimeter(project.architecture, liveRects);
     if (!compacted) return false;
     const blocks = project.architecture.blocks.map((b) =>
       compacted[b.id] ? { ...b, position: compacted[b.id] } : b,
     );
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, architecture: { ...project.architecture, blocks } },
+    commitHistory(set, get, {
+      ...project,
+      architecture: { ...project.architecture, blocks },
     });
-    scheduleSave(get().project);
     return true;
   },
 
@@ -889,7 +883,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  MAX_LG_DEPTH (П-71). Опустевшие от переноса членов ЛГ получают якорь
    *  position. Одна операция истории. */
   createGroup: (input) => {
-    const { project, past } = get();
+    const { project } = get();
     const groups = project.architecture.groups ?? [];
     if (groups.length >= MAX_DOMAIN_GROUPS) return null;
     const existingIds = new Set(project.architecture.blocks.map((b) => b.id));
@@ -919,16 +913,15 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
     const blocks = project.architecture.blocks.map((b) =>
       memberIds.includes(b.id) ? { ...b, groupId: id } : b,
     );
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
+    commitHistory(
+      set,
+      get,
+      {
         ...project,
         architecture: { ...project.architecture, blocks, groups: [...groups, group] },
       },
-      selection: { kind: 'group', id },
-    });
-    scheduleSave(get().project);
+      { selection: { kind: 'group', id } },
+    );
     return id;
   },
 
@@ -940,7 +933,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  «Уплотнение» канвы; по умолчанию выключено — ручное размещение
    *  блоков сохраняется). Одна операция истории. */
   setGroupCollapsed: (id, collapsed, liveRects = null, opts) => {
-    const { project, past } = get();
+    const { project } = get();
     const groups = project.architecture.groups ?? [];
     const current = groups.find((g) => g.id === id);
     if (!current) return;
@@ -964,20 +957,15 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
           positions[b.id] ? { ...b, position: positions[b.id] } : b,
         )
       : project.architecture.blocks;
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
-        ...project,
-        architecture: { ...project.architecture, groups: nextGroups, blocks },
-      },
+    commitHistory(set, get, {
+      ...project,
+      architecture: { ...project.architecture, groups: nextGroups, blocks },
     });
-    scheduleSave(get().project);
   },
 
   /** Правка имени/цвета/свёрнутости ЛГ (Ф-70, Ф-72). Одна операция истории. */
   updateGroup: (id, patch) => {
-    const { project, past } = get();
+    const { project } = get();
     const groups = project.architecture.groups ?? [];
     if (!groups.some((g) => g.id === id)) return;
     const nextGroups = groups.map((g) => {
@@ -992,18 +980,16 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       if (patch.position !== undefined) next.position = patch.position;
       return next;
     });
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, architecture: { ...project.architecture, groups: nextGroups } },
+    commitHistory(set, get, {
+      ...project,
+      architecture: { ...project.architecture, groups: nextGroups },
     });
-    scheduleSave(get().project);
   },
 
   /** Удаление ЛГ (Ф-73): поддерево ЛГ удаляется, все его ДБ становятся
    *  несгруппированными; ДБ не удаляются. Одна операция истории. */
   deleteGroup: (id) => {
-    const { project, past } = get();
+    const { project } = get();
     const groups = project.architecture.groups ?? [];
     if (!groups.some((g) => g.id === id)) return;
     const removed = new Set(groupSubtree(groups, id));
@@ -1014,13 +1000,15 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
         return rest;
       })() : b,
     );
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, architecture: { ...project.architecture, blocks, groups: nextGroups } },
-      selection: null,
-    });
-    scheduleSave(get().project);
+    commitHistory(
+      set,
+      get,
+      {
+        ...project,
+        architecture: { ...project.architecture, blocks, groups: nextGroups },
+      },
+      { selection: null },
+    );
   },
 
   /** Включение/исключение ДБ (Ф-74): пакетная правка groupId. Опустевшая
@@ -1028,7 +1016,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  истории. Якорь хранится и у непустой ЛГ, но геометрией не используется,
    *  пока у ЛГ есть члены. */
   setDomainsGroup: (blockIds, groupId) => {
-    const { project, past } = get();
+    const { project } = get();
     const groups = project.architecture.groups ?? [];
     if (groupId !== null && !groups.some((g) => g.id === groupId)) return;
     const wanted = new Set(blockIds);
@@ -1055,15 +1043,10 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       }
       return { ...b, groupId };
     });
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
-        ...project,
-        architecture: { ...project.architecture, blocks, groups: nextGroups },
-      },
+    commitHistory(set, get, {
+      ...project,
+      architecture: { ...project.architecture, blocks, groups: nextGroups },
     });
-    scheduleSave(get().project);
   },
 
   /** Свернуть/развернуть все ЛГ (Ф-72) — одна операция истории.
@@ -1074,7 +1057,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  только по opts.compact (переключатель «Уплотнение»; по умолчанию
    *  выключено — ручное размещение блоков сохраняется). */
   setAllGroupsCollapsed: (collapsed, opts) => {
-    const { project, past } = get();
+    const { project } = get();
     const groups = project.architecture.groups ?? [];
     if (groups.length === 0) return;
     if (groups.every((g) => (g.collapsed ?? false) === collapsed)) return;
@@ -1122,22 +1105,17 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
     const blocks = positions
       ? architecture.blocks.map((b) => (positions![b.id] ? { ...b, position: positions![b.id] } : b))
       : architecture.blocks;
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
-        ...project,
-        architecture: { ...architecture, groups: nextGroups, blocks },
-      },
+    commitHistory(set, get, {
+      ...project,
+      architecture: { ...architecture, groups: nextGroups, blocks },
     });
-    scheduleSave(get().project);
   },
 
   /** Название целевой системы (v0.03.02a): плашка в правом верхнем углу
    *  рамки периметра. Пустое название — плашка-заполнитель; описание
    *  сохраняется. Одна операция истории (Ctrl+Z возвращает прежнее). */
   setSystemName: (name) => {
-    const { project, past } = get();
+    const { project } = get();
     const trimmed = name.trim().slice(0, SYSTEM_NAME_LIMIT);
     const description = project.architecture.system?.description;
     if (trimmed === (project.architecture.system?.name ?? '')) return;
@@ -1148,15 +1126,10 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
             ...(description ? { description } : {}),
           }
         : undefined;
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: {
-        ...project,
-        architecture: { ...project.architecture, ...(system ? { system } : { system: undefined }) },
-      },
+    commitHistory(set, get, {
+      ...project,
+      architecture: { ...project.architecture, ...(system ? { system } : { system: undefined }) },
     });
-    scheduleSave(get().project);
   },
 
   /** Раскрытие свёрнутых ЛГ-предков перечисленных ДБ (Ф-76): подсветка ДБ
@@ -1188,7 +1161,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  Позиции не меняются: рамка родителя охватывает потомка по построению
    *  (computeGroupGeometry). Одна операция истории. */
   reparentGroup: (id, parentId) => {
-    const { project, past } = get();
+    const { project } = get();
     const groups = project.architecture.groups ?? [];
     if (!canReparentGroup(groups, id, parentId)) return false;
     const nextGroups = groups.map((g) => {
@@ -1196,13 +1169,15 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       const { parentId: _dropped, ...rest } = g;
       return parentId ? { ...rest, parentId } : rest;
     });
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, architecture: { ...project.architecture, groups: nextGroups } },
-      selection: { kind: 'group', id },
-    });
-    scheduleSave(get().project);
+    commitHistory(
+      set,
+      get,
+      {
+        ...project,
+        architecture: { ...project.architecture, groups: nextGroups },
+      },
+      { selection: { kind: 'group', id } },
+    );
     return true;
   },
 
@@ -1213,7 +1188,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
   /** «Создать ДП» (Ф-39, Ф-65): имя по умолчанию «Новая ДП» или заданное
    *  (например, имя ЦБ) с уникализацией; лимит 20 ДП (Ф-58). */
   createSequence: (name) => {
-    const { project, past } = get();
+    const { project } = get();
     const sequences = project.sequences ?? [];
     if (sequences.length >= MAX_SEQUENCES) return null;
     const id = nextId('seq-', new Set(sequences.map((s) => s.id)));
@@ -1226,12 +1201,10 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       arrows: [],
       blocks: [],
     };
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, sequences: [...sequences, diagram] },
+    commitHistory(set, get, {
+      ...project,
+      sequences: [...sequences, diagram],
     });
-    scheduleSave(get().project);
     return id;
   },
 
@@ -1250,7 +1223,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  именем ЦБ и критичными доменами; один шаг истории (Ctrl+Z отменяет
    *  целиком); лимиты ДП и линий жизни соблюдаются. */
   createSequenceFromGoal: (goalId) => {
-    const { project, past } = get();
+    const { project } = get();
     const sequences = project.sequences ?? [];
     if (sequences.length >= MAX_SEQUENCES) {
       return { ok: false, error: `Достигнут лимит ДП (${MAX_SEQUENCES})` };
@@ -1269,12 +1242,10 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       arrows: [],
       blocks: [],
     };
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, sequences: [...sequences, diagram] },
+    commitHistory(set, get, {
+      ...project,
+      sequences: [...sequences, diagram],
     });
-    scheduleSave(get().project);
     return { ok: true, seqId: id, added: critical.length };
   },
 
@@ -1304,15 +1275,13 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
 
   /** «Удалить ДП» (Ф-39) — одна операция истории. */
   deleteSequence: (id) => {
-    const { project, past } = get();
+    const { project } = get();
     const sequences = project.sequences ?? [];
     if (!sequences.some((s) => s.id === id)) return;
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, sequences: sequences.filter((s) => s.id !== id) },
+    commitHistory(set, get, {
+      ...project,
+      sequences: sequences.filter((s) => s.id !== id),
     });
-    scheduleSave(get().project);
   },
 
   /** Переименование ДП (до 60 символов, Ф-58). */
@@ -1673,30 +1642,23 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
 
   /** Замена всех ДП данными sequences.yaml (7.1) — одна операция истории. */
   replaceSequences: (sequences) => {
-    const { project, past } = get();
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, sequences },
-    });
-    scheduleSave(get().project);
+    const { project } = get();
+    commitHistory(set, get, { ...project, sequences });
   },
 
   /** Добавление одной ДП из PlantUML (7.2) — одна операция истории; лимит 20. */
   addSequenceFromPuml: (diagram) => {
-    const { project, past } = get();
+    const { project } = get();
     const sequences = project.sequences ?? [];
     if (sequences.length >= MAX_SEQUENCES) return null;
     if (diagram.lifelines.length > MAX_LIFELINES || diagram.arrows.length > MAX_SEQ_ARROWS) {
       return null;
     }
     const id = nextId('seq-', new Set(sequences.map((s) => s.id)));
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, sequences: [...sequences, { ...diagram, id }] },
+    commitHistory(set, get, {
+      ...project,
+      sequences: [...sequences, { ...diagram, id }],
     });
-    scheduleSave(get().project);
     return id;
   },
 
@@ -1705,7 +1667,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  уникализируются; лимит ДП проверяется до применения — при нехватке
    *  операция отклоняется целиком. */
   addSequencesFromPuml: (diagrams) => {
-    const { project, past } = get();
+    const { project } = get();
     const sequences = project.sequences ?? [];
     if (diagrams.length === 0) return [];
     if (sequences.length + diagrams.length > MAX_SEQUENCES) return null;
@@ -1726,12 +1688,10 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       names = [...names, { ...diagram, id, name }];
       added.push({ ...diagram, id, name });
     }
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, sequences: [...sequences, ...added] },
+    commitHistory(set, get, {
+      ...project,
+      sequences: [...sequences, ...added],
     });
-    scheduleSave(get().project);
     return added.map((d) => d.id);
   },
 
@@ -1739,7 +1699,7 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
    *  по всем ДП глобально; дубликаты пропускаются; атомарно при нехватке
    *  MAX_EDGES; одна операция истории (Ctrl+Z отменяет все добавленные связи). */
   addMissingEdgesToDap: () => {
-    const { project, past } = get();
+    const { project } = get();
     const sequences = project.sequences ?? [];
     const edgeSet = new Set(project.architecture.edges.map((e) => `${e.from}>${e.to}`));
     const pairs: Array<{ from: string; to: string }> = [];
@@ -1763,12 +1723,10 @@ export const useSkibStore = create<SkibStore>((set, get) => ({
       ids.add(id);
       edges.push({ id, from: pair.from, to: pair.to });
     }
-    set({
-      past: [...past.slice(-HISTORY_LIMIT + 1), snapshot(project)],
-      future: [],
-      project: { ...project, architecture: { ...project.architecture, edges } },
+    commitHistory(set, get, {
+      ...project,
+      architecture: { ...project.architecture, edges },
     });
-    scheduleSave(get().project);
     return { ok: true, added: pairs.length };
   },
 }));
