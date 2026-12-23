@@ -61,3 +61,30 @@ test('длинное имя ЛГ переносится внутри чипа, �
   );
   await expect(page.getByTestId('lg-toggle-lg-1')).toBeVisible();
 });
+
+test('режим ellipsis сохраняет однострочную геометрию для длинных названий', async ({ page }) => {
+  await page.getByTestId('canvas-label-mode').click();
+  await page.getByTestId('canvas-label-ellipsis').click();
+
+  const node = page.locator('.react-flow__node[data-id="blk-plan"]');
+  const label = page.getByTestId('domain-label-blk-plan');
+  const beforeNode = await node.boundingBox();
+  expect(beforeNode).not.toBeNull();
+
+  await node.click();
+  const longName = 'ДлинноеНазваниеБезПробелов'.repeat(3);
+  await page.locator('#domain-name').fill(longName);
+  await expect(label).toHaveText(longName);
+  await expect(label).toHaveCSS('white-space', 'nowrap');
+  await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+  await expect.poll(async () => (await node.boundingBox())?.height ?? 0).toBeLessThanOrEqual(
+    beforeNode!.height + 2,
+  );
+
+  const chip = page.getByTestId('lg-chip-lg-1');
+  await chip.dblclick();
+  await page.getByTestId('lg-name-input').fill('ЛогическаяГруппаСОченьДлиннымНазванием'.repeat(2));
+  await page.getByTestId('lg-apply').click();
+  await expect(page.getByTestId('lg-label-lg-1')).toHaveCSS('white-space', 'nowrap');
+  await expect(page.getByTestId('lg-label-lg-1')).toHaveCSS('text-overflow', 'ellipsis');
+});
