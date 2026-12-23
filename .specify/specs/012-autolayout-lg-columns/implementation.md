@@ -14,7 +14,7 @@
 | T-5 | tests/unit/layout.test.ts (пороги T-U-06) | AC-6 | замер плотности 5 сэмплов → пороги 0.328/0.323 (refinery/refinery-optimized), robot/vessel/vessel-optimized — пороги 011 | готова |
 | T-6 | tests/e2e/perf.spec.ts (прогон) | НФТ | `make test-perf` → 1 passed (свертывание 305 мс, развертывание 348 мс, перемещение 497 мс, экспорт 787 мс — лимиты ≤ 1 с, импорт ≤ 2 с) | готова |
 | T-7 | docs/user-guide.md, docs/developer-guide.md | НФТ | review PR | готова |
-| T-8 | CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile (бамп 0.03.02m: буква l занята релизом 014, вышедшим параллельно), .specify/specs/012-autolayout-lg-columns/ (статусы, implementation, review, evidence) | все | `make check` в CI (после merge) | в работе |
+| T-8 | CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile (бамп: сначала 0.03.02l, перевыпущен 0.03.02m — буква l занята релизом 014, вышедшим параллельно; версии синхронно в 4 источниках), .specify/specs/012-autolayout-lg-columns/ (статусы, implementation, review, evidence) | все | `make check` в CI (после merge) | в работе |
 
 ## Прогоны
 
@@ -35,7 +35,7 @@ make check → в GitHub CI после merge (обязателен перед з
 - Распределение юнитов по колонкам — балансировка границами по кумулятивной высоте (цель total/K), а не жадный набор до цели: жадный вариант отдавал хвост из крупных вложенных юнитов одной колонке (перекос 1340 px против 627 цели на refinery) и валил выбор K.
 - Зеркальные полосы: низ юнита в зеркальной полосе = C0 − raw (C0 = bandTop + bandHeight + ORIGIN) — критерий горлышка и цели K выражены в raw-координатах; высоты/ширины рамок инвариантны к зеркалированию.
 - Одна расширяющаяся семья на базовый слой (первая по id): колонки второй семьи из того же слоя разорвали бы соседство колонок первой (допущение зафиксировано в planFamilyColumns и справочнике разработчика).
-- Объем: src/engine/layout.ts +164 строки (счет по diff), tests/unit/layout.test.ts +~380 строк; store/UI/i18n не затронуты (ФТ-6).
+- Объем: src/engine/layout.ts +522/−68 строк, tests/unit/layout.test.ts +412/−6 строк (numstat 0bafb05); store/UI/i18n не затронуты (ФТ-6).
 
 ## Границы изменения
 
