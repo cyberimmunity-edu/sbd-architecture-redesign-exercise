@@ -1,6 +1,6 @@
 # Цель: доработка автоматической раскладки — компактность периметра целевой системы
 
-**Статус:** постановка цели; реализация не заявляется и не начата. Настоящий документ — цель и правила выполнения, не спецификация фичи: до реализации создаётся спецификация `.specify/specs/NNN-автораскладка-компактность/spec.md` по SDD-процессу (AGENTS.md §4.2).
+**Статус:** цель реализована (23.12.2026). Спецификация — [`.specify/specs/011-autolayout-compactness/spec.md`](../../.specify/specs/011-autolayout-compactness/spec.md) (закрыта по жизненному циклу с review и evidence); реализация — `0.03.02i` (команда «Уплотнить», многопроходное стягивание, усадка полос, метрика плотности в unit-тестах), CHANGELOG по §5.2; полный гейт `make check` — зелёный CI на main (run 51148075626). До реализации настоящий документ был только постановкой цели (утверждена владельцем 22.12.2026, ответ «делай» — старт спецификации и реализации).
 **Область (ожидаемая):** `src/engine/layout.ts` (`computeAutoLayout`, `resolveGroupOverlaps`, `compactAfterCollapse`), `src/ui/Canvas.tsx` (`handleAutoLayout`, видимая рамка периметра), `src/store/projectStore.ts` (`applyAutoLayout`, `setGroupCollapsed`, `setAllGroupsCollapsed`), `src/i18n/ru.ts`, `tests/unit/layout.test.ts`, `docs/user-guide.md`.
 **Регламент:** AGENTS.md, Конституция К-01…К-09, SSOT-реестр, `docs/ai-integration.md`.
 
