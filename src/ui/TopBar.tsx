@@ -614,20 +614,20 @@ export function TopBar(props: TopBarProps) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuItem
+            <DropdownMenuCheckboxItem
               data-testid="canvas-label-wrap"
-              onSelect={() => setCanvasLabelMode('wrap')}
-              aria-checked={canvasLabelMode === 'wrap'}
+              checked={canvasLabelMode === 'wrap'}
+              onCheckedChange={(checked) => { if (checked) setCanvasLabelMode('wrap'); }}
             >
               {ru.topBar.canvasLabelsWrap}
-            </DropdownMenuItem>
-            <DropdownMenuItem
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
               data-testid="canvas-label-ellipsis"
-              onSelect={() => setCanvasLabelMode('ellipsis')}
-              aria-checked={canvasLabelMode === 'ellipsis'}
+              checked={canvasLabelMode === 'ellipsis'}
+              onCheckedChange={(checked) => { if (checked) setCanvasLabelMode('ellipsis'); }}
             >
               {ru.topBar.canvasLabelsEllipsis}
-            </DropdownMenuItem>
+            </DropdownMenuCheckboxItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <Button
