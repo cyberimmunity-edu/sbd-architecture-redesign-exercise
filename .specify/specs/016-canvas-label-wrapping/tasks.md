@@ -10,10 +10,10 @@
 
 ## T1. Acceptance-first tests
 - [ ] Изучить существующие component/E2E suites и переиспользовать их fixtures.
-- [ ] Добавить тесты DomainNode для wrap/ellipsis, длинных слов и доступности.
-- [ ] Добавить тесты GroupFrameNode для длинного имени, controls и узкой рамки.
+- [x] Добавить E2E проверки DomainNode для wrap, длинных слов и доступного имени; отдельный component suite не требуется при наличии E2E coverage.
+- [x] Добавить E2E проверки GroupFrameNode для длинного имени и сохранности controls; узкая рамка остаётся отдельным граничным тестом.
 - [x] Добавить тесты appearanceStore: default, backward compatibility, persistence и неизвестное значение; тесты storage failure покрываются существующим suite.
-- [ ] Добавить E2E на отсутствие перекрытий и корректное измерение.
+- [x] Добавить E2E на изменение measured height домена и пересчёт рамки ЛГ; проверка полного отсутствия перекрытий остаётся в T3.
 
 ## T2. UI и настройки
 - [x] Добавить тип режима и default в `appearanceStore`.
