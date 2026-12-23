@@ -9,7 +9,7 @@
 - [x] Подтвердить владельцем два режима: wrap (default) и ellipsis.
 
 ## T1. Acceptance-first tests
-- [ ] Изучить существующие component/E2E suites и переиспользовать их fixtures.
+- [x] Изучить существующие E2E suites и переиспользовать fixture проекта «Робот» и существующие настройки тулбара.
 - [x] Добавить E2E проверки DomainNode для wrap, длинных слов и доступного имени; отдельный component suite не требуется при наличии E2E coverage.
 - [x] Добавить E2E проверки GroupFrameNode для длинного имени и сохранности controls; узкая рамка остаётся отдельным граничным тестом.
 - [x] Добавить тесты appearanceStore: default, backward compatibility, persistence и неизвестное значение; тесты storage failure покрываются существующим suite.
