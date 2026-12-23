@@ -103,6 +103,7 @@ import {
   ChevronsUpDown,
   Crosshair,
   Network,
+  Plus,
   Scaling,
   Shrink,
   Waypoints,
@@ -151,6 +152,7 @@ import {
   type GroupFrameFlowNode,
   type GroupFrameNodeData,
 } from './GroupFrameNode';
+import { LG_DIALOG_EVENT } from './GroupDialog';
 import { CanvasContextMenu, type ContextMenuEntry } from './CanvasContextMenu';
 import { CanvasControls } from './CanvasControls';
 import { RoutingEdge, type RoutingEdgeData } from './RoutingEdge';
@@ -503,6 +505,10 @@ function CanvasInner() {
   const setSelection = useSkibStore((s) => s.setSelection);
   const placeFunction = useSkibStore((s) => s.placeFunction);
   const unplaceFunction = useSkibStore((s) => s.unplaceFunction);
+  // Создание элементов из канвы (v0.03.02k, спецификация 014, Issue #27):
+  // те же store-команды, что и тулбар «Правка» — новых мутаций нет (ФТ-5).
+  const addDomain = useSkibStore((s) => s.addDomain);
+  const addExternalDomain = useSkibStore((s) => s.addExternalDomain);
   const dropFunctionAsNewDomain = useSkibStore((s) => s.dropFunctionAsNewDomain);
   const addEdgeToStore = useSkibStore((s) => s.addEdge);
   const deleteEdge = useSkibStore((s) => s.deleteEdge);
@@ -510,6 +516,16 @@ function CanvasInner() {
   const applyAutoLayout = useSkibStore((s) => s.applyAutoLayout);
   // Команда «Уплотнить» (v0.03.02i, спецификация 011): обобщённое уплотнение.
   const compactPerimeterNow = useSkibStore((s) => s.compactPerimeterNow);
+  /** «+ Внешняя система» из канвы (v0.03.02k, спецификация 014): позиция за
+   *  правой границей периметра — конвенция ToolApp.handleAddExternal (3.5);
+   *  без периметра — позиция по умолчанию. */
+  const handleCanvasAddExternal = useCallback(() => {
+    const frame = frameBounds(useSkibStore.getState().project.architecture);
+    const position = frame
+      ? { x: frame.x + frame.width + 80, y: frame.y + 40 }
+      : { x: 200, y: 160 };
+    addExternalDomain(position);
+  }, [addExternalDomain]);
   // Логические группы (v0.02.03, Ф-70…Ф-76).
   const updateGroup = useSkibStore((s) => s.updateGroup);
   const deleteGroup = useSkibStore((s) => s.deleteGroup);
@@ -569,6 +585,12 @@ function CanvasInner() {
     x: number;
     y: number;
   } | null>(null);
+  // Add-контрол создания элементов из канвы (v0.03.02k, спецификация 014,
+  // Issue #27): позиция меню — под кнопкой «+» (координаты клика); меню —
+  // существующий CanvasContextMenu (конвенция меню канвы, повторное открытие
+  // надёжное — Radix DropdownMenu отклонён: не переоткрывается после выбора
+  // пункта, замечание прогона T-E-01/03/06).
+  const [addMenu, setAddMenu] = useState<{ x: number; y: number } | null>(null);
   // Цель перетаскивания домена (подсветка рамки ЛГ при drag — Ф-74).
   const [dropGroup, setDropGroup] = useState<string | null>(null);
   // Переносимая ЛГ целиком (v0.02.03b, Ф-78): state вместо ref — слияние рамок
@@ -2514,6 +2536,28 @@ function CanvasInner() {
             <Scaling className="mr-1 h-3.5 w-3.5" aria-hidden />
             {ru.canvas.labelSize}: {ru.canvas.sizeModeLabel(sizeMode)}
           </Button>
+          {/* Add-контрол создания элементов из канвы (v0.03.02k, спецификация
+              014, Issue #27): одна компактная кнопка «+» в панели команд канвы,
+              типы — только в меню (AC-2); переиспользует существующие команды
+              создания и конвенции позиций тулбара «Правка» (ФТ-2…ФТ-4).
+              Меню — CanvasContextMenu: клавиатура (Enter открывает, автофокус
+              первого пункта, Tab — навигация), Escape и клик вне закрывают,
+              закрытие после выбора (AC-6); в режиме ДП контрол недоступен
+              вместе с канвой (ФТ-7). */}
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 w-8 shrink-0 bg-popover/95 px-0 shadow-sm"
+            data-testid="canvas-add"
+            title={ru.canvas.addMenuTitle}
+            aria-label={ru.canvas.addMenuTitle}
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              setAddMenu({ x: rect.left, y: rect.bottom + 4 });
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+          </Button>
         </Panel>
       </ReactFlow>
       {/* Контекстное меню канвы (v0.02.03): команды ЛГ для домена, рамки, канвы. */}
@@ -2523,6 +2567,39 @@ function CanvasInner() {
           y={ctxMenu.y}
           entries={ctxEntries}
           onClose={() => setCtxMenu(null)}
+        />
+      )}
+      {/* Меню Add-контрола (v0.03.02k, спецификация 014): типы создаваемых
+          элементов; autoFocus — фокус на первом пункте при клавиатурном
+          открытии; закрытие — выбор пункта, Escape, клик вне (AC-6). */}
+      {addMenu && (
+        <CanvasContextMenu
+          x={addMenu.x}
+          y={addMenu.y}
+          autoFocus
+          entries={[
+            {
+              label: ru.canvas.addDomain,
+              testId: 'canvas-add-domain',
+              onSelect: () => addDomain({ x: 200, y: 160 }),
+            },
+            {
+              label: ru.canvas.addExternal,
+              testId: 'canvas-add-external',
+              onSelect: handleCanvasAddExternal,
+            },
+            {
+              label: ru.canvas.addLg,
+              testId: 'canvas-add-lg',
+              onSelect: () =>
+                window.dispatchEvent(
+                  new CustomEvent(LG_DIALOG_EVENT, {
+                    detail: { mode: 'create', memberIds: [] },
+                  }),
+                ),
+            },
+          ]}
+          onClose={() => setAddMenu(null)}
         />
       )}
       {project.architecture.blocks.length === 0 && (
