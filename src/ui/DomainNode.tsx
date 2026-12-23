@@ -231,6 +231,7 @@ export const DomainNode = memo(function DomainNode({
                 : 'min-w-0 truncate text-sm font-semibold'}
               title={data.name}
               aria-label={data.name}
+              data-testid={`domain-label-${data.blockId}`}
             >
               {data.name}
             </span>
