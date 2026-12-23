@@ -4,6 +4,10 @@
 
 | Файл | Фича/задача | Исполнитель | Взято | Срок | Статус |
 |---|---|---|---|---|---|
+| src/store/projectStore.ts | Issue #48: централизация фиксации истории (К-5 аудита) — обёртка commitHistory, перевод мутирующих действий | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация завершена, make quick/check зелёные, PR #50) |
+| tests/unit/store.test.ts | Issue #48: тесты инварианта — redo-invalidation, silent-обновления, автосохранение | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (реализация завершена, make quick/check зелёные, PR #50) |
+| CHANGELOG.md, Makefile, Dockerfile, package.json, src/engine/types.ts | Issue #48: бамп версии 0.03.02o (n занята параллельным релизом 016) и запись CHANGELOG | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (бамп и запись выполнены, PR #50) |
+| .specify/state/file-claims.md | Issue #48: ведение журнала (сеанс рефакторинга projectStore) | z.ai агент | 23.12.2026 | одна сессия | освобождена 23.12.2026 (сеанс завершён) |
 | docs/architecture/goal-standard.md (новый), .agents/templates/goal-template.md (новый) | Issue #26: стандарт оформления целей и методики выполнения | z.ai агент | 23.12.2026 | одна сессия | активно |
 | .agents/templates/README.md, .agents/skills/skills.md | Issue #26: каталоги шаблонов и навыков — строка goal-template, ссылка на стандарт | z.ai агент | 23.12.2026 | одна сессия | активно |
 | AGENTS.md, docs/architecture/ssot-registry.md | Issue #26: ссылка из §4.3, регистрация стандарта и шаблона в SSOT-реестре | z.ai агент | 23.12.2026 | одна сессия | активно |

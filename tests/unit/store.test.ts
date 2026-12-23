@@ -4,9 +4,9 @@
  * отмена декомпозиции (T-D-04), ограничения внешних систем (3.5 v0.01.01).
  */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSkibStore } from '@/store/projectStore';
-import { MAX_DOMAINS } from '@/engine/types';
+import { MAX_DOMAINS, STORAGE_KEY } from '@/engine/types';
 import { computeTrust } from '@/engine/trust';
 import { parseArchitectureYaml } from '@/io/archYaml';
 import { parseSecurityYaml } from '@/io/securityYaml';
@@ -366,5 +366,97 @@ describe('Название целевой системы (v0.03.02a)', () => {
   it('название ограничено SYSTEM_NAME_LIMIT символами', () => {
     useSkibStore.getState().setSystemName('С'.repeat(300));
     expect(useSkibStore.getState().project.architecture.system?.name).toHaveLength(120);
+  });
+});
+
+describe('Инвариант фиксации истории commitHistory (Issue #48, К-5)', () => {
+  beforeEach(() => {
+    useSkibStore.getState().resetProject();
+    useSkibStore.setState({ past: [], future: [], validation: null, selection: null });
+  });
+
+  it('Каждое значимое действие — ровно одна запись истории (Ф-21, К-07)', () => {
+    const { arch, security } = loadRobot();
+    useSkibStore.getState().loadState({ architecture: arch, security, assignments: [], meta: {} });
+    const base = useSkibStore.getState().past.length; // loadState
+    // Добавление домена (с выбором) — один шаг, включая каскад удаления.
+    useSkibStore.getState().addDomain({ x: 5, y: 5 });
+    expect(useSkibStore.getState().past).toHaveLength(base + 1);
+    useSkibStore.getState().deleteDomain('dom-1');
+    expect(useSkibStore.getState().past).toHaveLength(base + 2);
+    useSkibStore.getState().setSystemName('Система');
+    expect(useSkibStore.getState().past).toHaveLength(base + 3);
+    // Отмена откатывает действия по одному — последний шаг снимается первым.
+    useSkibStore.getState().undo();
+    expect(useSkibStore.getState().project.architecture.system?.name).toBeUndefined();
+  });
+
+  it('Новое значимое действие после undo очищает redo-стек (К-07)', () => {
+    const { arch, security } = loadRobot();
+    useSkibStore.getState().loadState({ architecture: arch, security, assignments: [], meta: {} });
+    useSkibStore.getState().placeFunction('fn-auth', 'blk-link');
+    useSkibStore.getState().placeFunction('fn-auth', 'blk-plan');
+    useSkibStore.getState().undo();
+    expect(useSkibStore.getState().future).toHaveLength(1);
+    // Новая операция закрывает отменённую ветку: redo далее ничего не делает.
+    useSkibStore.getState().unplaceFunction('fn-auth');
+    expect(useSkibStore.getState().future).toHaveLength(0);
+    useSkibStore.getState().redo();
+    expect(useSkibStore.getState().project.assignments).toHaveLength(0);
+  });
+
+  it('Silent-обновления не пишут историю: updatePositions и reorderLifelines (П-7)', () => {
+    const { arch, security } = loadRobot();
+    useSkibStore.getState().loadState({ architecture: arch, security, assignments: [], meta: {} });
+    useSkibStore.getState().placeFunction('fn-auth', 'blk-link');
+    const afterPlace = useSkibStore.getState().past.length;
+    // Перемещение узла — не операция истории (Ф-21).
+    useSkibStore.getState().updatePositions({ 'blk-link': { x: 999, y: 999 } });
+    expect(
+      useSkibStore.getState().project.architecture.blocks.find((b) => b.id === 'blk-link')!.position,
+    ).toEqual({ x: 999, y: 999 });
+    expect(useSkibStore.getState().past).toHaveLength(afterPlace);
+    // Подготовка ДП: две линии жизни (значимые действия), затем silent-перестановка.
+    const seqId = useSkibStore.getState().createSequence()!;
+    useSkibStore.getState().addLifeline(seqId, 'blk-link');
+    useSkibStore.getState().addLifeline(seqId, 'blk-perc');
+    const afterLifelines = useSkibStore.getState().past.length;
+    useSkibStore.getState().reorderLifelines(seqId, 1, 0);
+    expect(
+      useSkibStore.getState().project.sequences!.find((s) => s.id === seqId)!.lifelines,
+    ).toEqual(['blk-perc', 'blk-link']);
+    expect(useSkibStore.getState().past).toHaveLength(afterLifelines);
+    expect(useSkibStore.getState().future).toHaveLength(0);
+  });
+
+  it('Автосохранение (Ф-22): значимое действие отложенно пишет проект в localStorage', () => {
+    vi.useFakeTimers();
+    const storage = new Map<string, string>();
+    const original = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => void storage.set(key, value),
+        removeItem: (key: string) => void storage.delete(key),
+      },
+    };
+    try {
+      const { arch, security } = loadRobot();
+      useSkibStore.getState().loadState({ architecture: arch, security, assignments: [], meta: {} });
+      useSkibStore.getState().placeFunction('fn-auth', 'blk-link');
+      // Дебаунс: до истечения задержки записи нет.
+      expect(storage.has(STORAGE_KEY)).toBe(false);
+      vi.advanceTimersByTime(300);
+      const saved = JSON.parse(storage.get(STORAGE_KEY)!) as { assignments: unknown[] };
+      expect(saved.assignments).toEqual([{ function: 'fn-auth', block: 'blk-link' }]);
+      // Undo тоже автосохраняется — запись обновляется отложенно.
+      useSkibStore.getState().undo();
+      vi.advanceTimersByTime(300);
+      const afterUndo = JSON.parse(storage.get(STORAGE_KEY)!) as { assignments: unknown[] };
+      expect(afterUndo.assignments).toHaveLength(0);
+    } finally {
+      (globalThis as { window?: unknown }).window = original;
+      vi.useRealTimers();
+    }
   });
 });
