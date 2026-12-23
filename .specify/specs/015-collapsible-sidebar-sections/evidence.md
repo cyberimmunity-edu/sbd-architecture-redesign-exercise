@@ -102,7 +102,8 @@ tests/e2e/sidebar-sections.spec.ts` — 9/9 PASS дважды подряд (54.1
 
 - `make quick` — зелёный: Makefile dry-run, SDD-проверки (11 групп, 0 ошибок), lint (tsc --noEmit + eslint), CLI smoke (контроль 486/943).
 - `make check` (полный, итоговый SHA be9c979 — после влития в main PR #39) — **exit 0**: unit **688/688** (40 файлов; +4 кейса canvasLabelMode из 016); E2E Playwright **116 passed (9.8m)** (+8 кейсов 016); perf-E2E против production build **1 passed (8.7s)** — бюджеты в норме.
-- Промежуточный полный прогон (SHA 2db82d9, до сведения с #39) — тоже exit 0: unit 684/684, E2E 107, perf 1 (9.0s).
+- Промежуточные полные прогоны — тоже exit 0: SHA 2db82d9 (unit 684/684, E2E 107, perf 9.0s), SHA be9c979 (unit 688/688, E2E 116, perf 8.7s).
+- Финальный полный прогон на SHA 826c95f (после финальной доработки) — **exit 0**: unit **688/688**, E2E Playwright **116 passed (10.0m)** (включая 9 кейсов sidebar-sections на примере 5), perf-E2E против production build **1 passed (9.6s)**; SDD-проверки 11 групп / 0 ошибок; CLI smoke 486/943.
 - `node scripts/check_sdd.mjs --selftest` — 0 ошибок.
 - Контрольные суммы условий тестов: `test-checksums.txt` (первичная фиксация до реализации; повторная фиксация изменённых условий — 23.12.2026, ревью PR #40, записана в файле).
 
