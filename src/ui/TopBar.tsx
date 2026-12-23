@@ -221,6 +221,8 @@ export function TopBar(props: TopBarProps) {
   const toggleAutoHideToolbars = useAppearanceStore((s) => s.toggleAutoHideToolbars);
   const toggleAutoHidePanels = useAppearanceStore((s) => s.toggleAutoHidePanels);
   const autoHidePanels = useAppearanceStore((s) => s.autoHidePanels);
+  const canvasLabelMode = useAppearanceStore((s) => s.canvasLabelMode);
+  const setCanvasLabelMode = useAppearanceStore((s) => s.setCanvasLabelMode);
   // Меню «ЛГ» (v0.02.03, Ф-70…Ф-74): группы, мультивыбор и действия.
   // Селектор без «?? []»: новый массив при каждом вызове ломает кэш снапшота.
   const lgGroups = useSkibStore((s) => s.project.architecture.groups) ?? EMPTY_GROUPS;
@@ -598,6 +600,36 @@ export function TopBar(props: TopBarProps) {
         >
           {autoHidePanels ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeft className="h-3.5 w-3.5" />}
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 max-w-48 px-2 text-xs"
+              data-testid="canvas-label-mode"
+              aria-label={ru.topBar.canvasLabels}
+              title={ru.topBar.canvasLabelsHint}
+            >
+              {canvasLabelMode === 'wrap' ? ru.topBar.canvasLabelsWrap : ru.topBar.canvasLabelsEllipsis}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem
+              data-testid="canvas-label-wrap"
+              onSelect={() => setCanvasLabelMode('wrap')}
+              aria-checked={canvasLabelMode === 'wrap'}
+            >
+              {ru.topBar.canvasLabelsWrap}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              data-testid="canvas-label-ellipsis"
+              onSelect={() => setCanvasLabelMode('ellipsis')}
+              aria-checked={canvasLabelMode === 'ellipsis'}
+            >
+              {ru.topBar.canvasLabelsEllipsis}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button
           size="sm"
           variant={iconOnly ? 'secondary' : 'outline'}
@@ -620,7 +652,7 @@ export function TopBar(props: TopBarProps) {
         />
       </>
     ),
-  }), [props, iconOnly, theme, setTheme, autoHideToolbars, autoHidePanels, toggleAutoHideToolbars, toggleAutoHidePanels, toggleIconOnly, validationChip, lgGroups, domainSelection, setDomainsGroup, setAllGroupsCollapsed]);
+  }), [props, iconOnly, theme, setTheme, autoHideToolbars, autoHidePanels, toggleAutoHideToolbars, toggleAutoHidePanels, toggleIconOnly, validationChip, lgGroups, domainSelection, setDomainsGroup, setAllGroupsCollapsed, canvasLabelMode, setCanvasLabelMode]);
 
   const titles: Record<ToolbarId, string> = {
     edit: ru.topBar.toolbarEdit,
