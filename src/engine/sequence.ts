@@ -32,6 +32,7 @@ import type {
 } from './types';
 import { ID_PATTERN, SEQ_BLOCK_COLORS, SEQ_TEXT_LIMIT } from './types';
 import { computeTrust } from './trust';
+import { blockStructureProblem } from './dp-scenario';
 
 /* ------------------------------------------------------------------ */
 /* Автонумерация доменов (Ф-30…Ф-36)                                   */
@@ -218,19 +219,13 @@ export function validateSequencesRows(project: Project): SeqValidationRow[] {
     }
     // E-605 (v0.03.01e): состав блока — подряд идущие стрелки массива,
     // блоки не пересекаются (П-13, П-14); проверка дублирует импорт,
-    // чтобы невалидное состояние было видно до экспорта.
+    // чтобы невалидное состояние было видно до экспорта. Общая
+    // структурная проверка вынесена в dp-scenario (ФТ-6 spec 001:
+    // сценарный check и legacy-валидация используют один helper).
     const order = diagram.arrows.map((a) => a.id);
     const occupied = new Set<string>();
     for (const block of diagram.blocks) {
-      const positions = block.arrows.map((id) => order.indexOf(id));
-      const known = positions.every((p) => p >= 0);
-      const sorted = [...positions].sort((a, b) => a - b);
-      const contiguous =
-        known &&
-        sorted.length > 0 &&
-        sorted.every((v, k) => k === 0 || v === sorted[k - 1] + 1);
-      const disjoint = block.arrows.every((id) => !occupied.has(id));
-      if (!contiguous || !disjoint) {
+      if (blockStructureProblem(block, order, occupied) !== null) {
         rows.push({
           code: 'E-605',
           diagram: diagram.name,

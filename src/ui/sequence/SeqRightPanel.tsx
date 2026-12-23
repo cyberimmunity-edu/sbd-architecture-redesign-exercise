@@ -57,6 +57,8 @@ import { useViewStore } from '../../store/viewStore';
 import { seqDndPayload } from './seqDnd';
 import { validateSequencesRows } from '../../engine/sequence';
 import type { SeqValidationRow } from '../../engine/sequence';
+import { checkDpScenarios } from '../../engine/dp-scenario';
+import type { DpScenarioCheckResult } from '../../engine/dp-scenario';
 import { SEQ_BLOCK_COLORS, SEQ_TEXT_LIMIT } from '../../engine/types';
 import { ru } from '../../i18n/ru';
 import { useToast } from '@/hooks/use-toast';
@@ -518,12 +520,27 @@ function SeqValidation() {
   const addMissingEdgesToDap = useSkibStore((s) => s.addMissingEdgesToDap);
   const { toast } = useToast();
   const [rows, setRows] = useState<SeqValidationRow[] | null>(null);
+  const [scenarioResults, setScenarioResults] = useState<DpScenarioCheckResult[] | null>(null);
+  const [openScenarios, setOpenScenarios] = useState<ReadonlySet<string>>(new Set());
 
   const errors = rows?.filter((r) => r.code.startsWith('E-')) ?? [];
   const warnings = rows?.filter((r) => r.code === 'W-008') ?? [];
 
   const runCheck = () => {
     setRows(validateSequencesRows(project));
+    // Сценарный check (спецификация 001, Issue #5): статусы PASS/FAIL/UNKNOWN
+    // по каждой ДП. Результат только читается — модель не изменяется (К-07);
+    // UNKNOWN не триггерит addMissingEdgesToDap.
+    setScenarioResults(checkDpScenarios(project));
+  };
+
+  const toggleScenario = (diagramId: string) => {
+    setOpenScenarios((prev) => {
+      const next = new Set(prev);
+      if (next.has(diagramId)) next.delete(diagramId);
+      else next.add(diagramId);
+      return next;
+    });
   };
 
   const applyFix = () => {
@@ -585,6 +602,75 @@ function SeqValidation() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {scenarioResults !== null && scenarioResults.length > 0 && (
+            <div className="mb-2" data-testid="seq-scenario-block">
+              <p className="px-1 py-1 text-xs font-semibold text-muted-foreground">{ru.seq.sectionScenarios}</p>
+              <ul className="space-y-1">
+                {scenarioResults.map((result) => {
+                  const open = openScenarios.has(result.diagramId);
+                  const statusText =
+                    result.status === 'PASS'
+                      ? ru.seq.scenarioStatusPass
+                      : result.status === 'FAIL'
+                        ? ru.seq.scenarioStatusFail
+                        : ru.seq.scenarioStatusUnknown;
+                  const statusClass =
+                    result.status === 'PASS'
+                      ? 'text-green-600 dark:text-green-400'
+                      : result.status === 'FAIL'
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-amber-600 dark:text-amber-400';
+                  return (
+                    <li key={`sc-${result.diagramId}`} className="px-1 text-xs">
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between gap-1 rounded px-1 py-0.5 text-left hover:bg-accent"
+                        data-testid={`seq-scenario-${result.status}`}
+                        onClick={() => toggleScenario(result.diagramId)}
+                      >
+                        <span className="truncate font-medium">{result.diagramName}</span>
+                        <span className={`font-mono font-semibold ${statusClass}`}>{statusText}</span>
+                      </button>
+                      {open && (
+                        <div className="mt-0.5 border-l border-border pl-2">
+                          <p className="py-0.5 text-muted-foreground">{result.reason}</p>
+                          {result.blockFindings.map((f) => (
+                            <p key={`bf-${f.blockId}`} className="py-0.5 text-red-600 dark:text-red-400">
+                              {f.reason}
+                            </p>
+                          ))}
+                          {result.steps.length > 0 && (
+                            <details className="py-0.5">
+                              <summary className="cursor-pointer text-muted-foreground">
+                                {ru.seq.scenarioStepsToggle(result.steps.length)}
+                              </summary>
+                              <ul className="mt-0.5 space-y-0.5">
+                                {result.steps.map((step) => (
+                                  <li
+                                    key={`st-${step.arrowId}`}
+                                    className={
+                                      step.status === 'PASS'
+                                        ? 'text-green-600 dark:text-green-400'
+                                        : step.status === 'FAIL'
+                                          ? 'text-red-600 dark:text-red-400'
+                                          : 'text-amber-600 dark:text-amber-400'
+                                    }
+                                  >
+                                    <span className="font-mono font-semibold">{step.status}</span>
+                                    <span> — {step.reason}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
           {warnings.length > 0 && (

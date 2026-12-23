@@ -705,3 +705,42 @@ test('мини-навигатор ДП следует теме оформлен�
   await page.getByTestId('theme-toggle').click();
   await expect.poll(async () => minimapBg(), { timeout: 3000 }).toBe('rgb(28, 28, 33)');
 });
+
+test('T-E-01 (спецификация 001, Issue #5): сценарный check — статусы PASS/FAIL/UNKNOWN и немутативность', async ({ page }) => {
+  // Сценарный check сохранения сценариев при редизайне ДАП: блок «Сценарии»
+  // в панели валидации (AC-3/AC-4), результат только читается — модель
+  // не изменяется (AC-5, К-07), UNKNOWN не триггерит «Добавить связи».
+  await loadDap22(page);
+  await page.getByTestId('seq-create').click();
+  // Две стрелки: radio→ota (связь есть на ДАП — PASS) и ota→radio
+  // (обратного ребра нет — FAIL по строгому направлению, AC-2).
+  await dragDomain(page, 'blk-radio', 0.35);
+  await dragDomain(page, 'blk-ota', 0.6);
+  await gestureArrow(page, 'blk-radio', 'blk-ota');
+  await gestureArrow(page, 'blk-ota', 'blk-radio');
+  await page.getByTestId('seq-check').click();
+  await page.waitForTimeout(300);
+
+  // Блок «Сценарии» появился, у ДП агрегированный FAIL (AC-2),
+  // и результат читается: статусы и причина видны (К-03).
+  await expect(page.getByTestId('seq-scenario-block')).toBeVisible();
+  await expect(page.locator('[data-testid="seq-scenario-FAIL"]')).toContainText('FAIL');
+  // Пошаговая детализация раскрывается кликом.
+  await page.locator('[data-testid="seq-scenario-FAIL"]').click();
+  await expect(page.locator('[data-testid="seq-scenario-block"]')).toContainText('PASS');
+  await expect(page.locator('[data-testid="seq-scenario-block"]')).toContainText('нет направленной связи');
+
+  // Немутативность (AC-5): persisted-состояние (SSOT store,
+  // ключ skib-lab-state-v1) до и после просмотра результата идентично —
+  // check не изменил ни ДАП, ни ДП.
+  const before = await page.evaluate(() => window.localStorage.getItem('skib-lab-state-v1'));
+  await page.getByTestId('seq-check').click();
+  await page.waitForTimeout(300);
+  await page.locator('[data-testid="seq-scenario-FAIL"]').click();
+  const after = await page.evaluate(() => window.localStorage.getItem('skib-lab-state-v1'));
+  expect(after).toBe(before);
+
+  // Кнопка «Добавить недостающие связи» осталась (E-601), но UNKNOWN-статусы
+  // её не триггерят автоматически — она появляется только от ошибок E-601.
+  await expect(page.getByTestId('seq-add-missing-edges')).toBeVisible();
+});
