@@ -68,6 +68,117 @@ async function assertNoOverlaps(page: Page): Promise<void> {
   }
 }
 
+/** Расстояние точки до ГРАНИЦЫ бокса: снаружи — отступ, внутри — глубина. */
+function distToBoundary(px: number, py: number, b: Box): number {
+  const dx = Math.max(b.x - px, px - (b.x + b.w), 0);
+  const dy = Math.max(b.y - py, py - (b.y + b.h), 0);
+  const outside = Math.max(dx, dy);
+  if (outside > 0) return outside;
+  return Math.min(px - b.x, b.x + b.w - px, py - b.y, b.y + b.h - py);
+}
+
+/** Сэмплы пути связи в ЭКРАННЫХ координатах (getScreenCTM) + маркер. */
+interface EdgeProbe {
+  id: string;
+  hasMarker: boolean;
+  pts: Array<[number, number]>;
+}
+
+/**
+ * Пути всех видимых связей: 40 сэмплов каждого пути, переведённых в
+ * экранные координаты через getScreenCTM (getPointAtLength работает в
+ * пространстве SVG с учётом pan/zoom — сравнивать с getBoundingClientRect
+ * узлов можно только после преобразования).
+ */
+async function collectEdges(page: Page): Promise<EdgeProbe[]> {
+  return page.evaluate(() => {
+    const out: Array<{ id: string; hasMarker: boolean; pts: Array<[number, number]> }> = [];
+    for (const e of document.querySelectorAll('.react-flow__edge')) {
+      const path = e.querySelector('path.react-flow__edge-path') as SVGPathElement | null;
+      const ctm = path?.getScreenCTM();
+      if (!path || !ctm) continue;
+      const toScreen = (p: DOMPointInit): [number, number] => {
+        const q = new DOMPoint(p.x ?? 0, p.y ?? 0).matrixTransform(ctm);
+        return [q.x, q.y];
+      };
+      const len = path.getTotalLength();
+      const pts: Array<[number, number]> = [];
+      for (let i = 0; i <= 40; i += 1) {
+        pts.push(toScreen(path.getPointAtLength((len * i) / 40)));
+      }
+      out.push({
+        id: e.getAttribute('data-id') ?? '',
+        hasMarker: path.getAttribute('marker-end') !== null,
+        pts,
+      });
+    }
+    return out;
+  });
+}
+
+/**
+ * AC-3 (связи и маркеры): каждый путь привязан к границам узлов-концов
+ * (начало — граница источника с учётом порта ~3px, конец со стрелкой-
+ * маркером — граница цели, допуск 5px) и не проходит под ЧУЖИМИ доменами
+ * и внешними системами (глубже 1.5px). Рамка периметра содержит всю
+ * диаграмму, рамка ЛГ — пути связей своих членов: они исключаются из
+ * проверки прохождения (вложенность по дизайну), их перекрытие с узлами
+ * ловит assertNoOverlaps. Конвейер трассировки укладывает конечные точки
+ * за несколько кадров после перемера узлов — проверка ждёт стабилизации.
+ */
+async function assertEdgesAnchoredAndClear(page: Page): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        try {
+          await checkEdgesAnchoredAndClear(page);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      { timeout: 5000 },
+    )
+    .toBe(true);
+  await checkEdgesAnchoredAndClear(page);
+}
+
+async function checkEdgesAnchoredAndClear(page: Page): Promise<void> {
+  const edges = await collectEdges(page);
+  expect(edges.length).toBeGreaterThan(0);
+  const boxes = await collectBoxes(page);
+  for (const edge of edges) {
+    expect(edge.hasMarker, `маркер связи ${edge.id} потерян`).toBe(true);
+    // Якорь конца пути: бокс с минимальным расстоянием до границы, при
+    // равных — не-рамка (член ЛГ ближе к концу пути, чем рамка вокруг).
+    const anchors: Array<string | null> = [];
+    for (const idx of [0, edge.pts.length - 1] as const) {
+      const [px, py] = edge.pts[idx];
+      const near = boxes
+        .filter((b) => distToBoundary(px, py, b) <= 5)
+        .sort((a, b) => distToBoundary(px, py, a) - distToBoundary(px, py, b));
+      const picked =
+        near.find((b) => !b.id.startsWith('lg-') && b.id !== PERIMETER_ID) ?? near[0] ?? null;
+      anchors.push(picked ? picked.id : null);
+    }
+    const [first, last] = anchors;
+    expect(first, `связь ${edge.id}: конец пути не на границе ни одного узла`).not.toBeNull();
+    expect(last, `связь ${edge.id}: конец пути не на границе ни одного узла`).not.toBeNull();
+    expect(first, `связь ${edge.id} соединяет узел сам с собой`).not.toBe(last);
+    for (const [px, py] of edge.pts.slice(1, -1)) {
+      for (const b of boxes) {
+        if (b.id === first || b.id === last) continue;
+        if (b.id === PERIMETER_ID) continue;
+        if (b.id.startsWith('lg-') && LG1_MEMBERS.includes(first ?? '')) continue;
+        if (b.id.startsWith('lg-') && LG1_MEMBERS.includes(last ?? '')) continue;
+        const covered =
+          px > b.x + 1.5 && px < b.x + b.w - 1.5 && py > b.y + 1.5 && py < b.y + b.h - 1.5;
+        expect(covered, `связь ${edge.id} проходит под чужим узлом ${b.id} (AC-3)`).toBe(false);
+      }
+    }
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.clear());
@@ -169,10 +280,11 @@ test('режим ellipsis сохраняет однострочную геоме
   await expect(page.getByTestId('lg-label-lg-1')).toHaveCSS('text-overflow', 'ellipsis');
 });
 
-test('перенос не создаёт перекрытий узлов и рамок (AC-3)', async ({ page }) => {
+test('перенос не создаёт перекрытий узлов, рамок, связей и маркеров (AC-3)', async ({ page }) => {
   // Базовая компоновка демо-проекта уже без перекрытий — фиксируем как
   // предусловие, а не как достижение фичи.
   await assertNoOverlaps(page);
+  await assertEdgesAnchoredAndClear(page);
 
   const node = page.locator('.react-flow__node[data-id="blk-plan"]');
   const label = page.getByTestId('domain-label-blk-plan');
@@ -190,8 +302,10 @@ test('перенос не создаёт перекрытий узлов и ра
     .toBeGreaterThan(before!.height + 10);
 
   // Рост узла внутри рамки ЛГ не выталкивает геометрию на соседей:
-  // рамка ЛГ перемеряется, чужие домены/внешние системы не накрываются.
+  // рамка ЛГ перемеряется, чужие домены/внешние системы не накрываются,
+  // связи остаются на границах и не проходят под чужими узлами.
   await assertNoOverlaps(page);
+  await assertEdgesAnchoredAndClear(page);
 
   // Внешние системы тоже переносятся (spec AC-1: «обычных и внешних
   // доменов») — и тоже не создают перекрытий.
@@ -203,6 +317,7 @@ test('перенос не создаёт перекрытий узлов и ра
     'ВнешняяСистемаСОченьДлиннымНазваниемБезПробеловИПереносом',
   );
   await assertNoOverlaps(page);
+  await assertEdgesAnchoredAndClear(page);
 });
 
 test('граничные случаи названия не ломают компоновку (AC-6)', async ({ page }) => {
