@@ -26,6 +26,18 @@ async function canvasTransform(page: import('@playwright/test').Page): Promise<s
   return (await page.locator('.react-flow__viewport').getAttribute('style')) ?? '';
 }
 
+/** Ожидание стабилизации прямоугольника узла (канва дособирается — зум/уплотнение
+ *  с анимацией; иначе клик разрывается перемещением узла). Как в view.spec. */
+async function waitNodeStable(locator: import('@playwright/test').Locator): Promise<void> {
+  let prev: string | null = null;
+  for (let i = 0; i < 40; i += 1) {
+    const cur = JSON.stringify(await locator.boundingBox());
+    if (prev !== null && cur === prev && prev !== 'null') return;
+    prev = cur;
+    await locator.page().waitForTimeout(200);
+  }
+}
+
 test('T-E-01 (спецификация 014, Issue #27): из канвы создаются домен, внешняя система и ЛГ', async ({
   page,
 }) => {
@@ -74,19 +86,32 @@ test('T-E-03: пан, зум и выделение работают при ви�
 }) => {
   await expect(page.getByTestId('canvas-add')).toBeVisible();
   // Панорамирование перетаскиванием подложки — трансформация канвы меняется.
+  // Точка драга — правый-верхний угол подложки (от boundingBox, mouse-API в
+  // абсолютных координатах): драг с узла перетащил бы узел, драг с кнопки
+  // панели вызвал бы команду, position вне pane — зависание hover.
+  const paneBox = await page.locator('.react-flow__pane').boundingBox();
+  expect(paneBox).not.toBeNull();
+  const box = paneBox as { x: number; y: number; width: number; height: number };
+  const px = box.x + box.width - 40;
+  // Под обеими строками канвовой панели команд (первая строка — до ~70px,
+  // вторая — до ~110px от верха канвы): точка над периметром, правее кнопок.
+  const py = box.y + 120;
   const before = await canvasTransform(page);
-  await page.locator('.react-flow__pane').hover({ position: { x: 520, y: 320 } });
+  await page.mouse.move(px, py);
   await page.mouse.down();
-  await page.mouse.move(380, 200, { steps: 5 });
+  await page.mouse.move(px - 160, py, { steps: 5 });
   await page.mouse.up();
   const after = await canvasTransform(page);
   expect(after).not.toBe(before);
   // Зум кнопкой панели масштаба.
   await page.getByTestId('zoom-in').click();
   await expect(page.locator('.react-flow__node').first()).toBeVisible();
-  // Выделение узла кликом.
-  await page.locator('.react-flow__node').first().click();
-  await expect(page.locator('.react-flow__node.selected').first()).toBeVisible();
+  // Выделение домена кликом (конвенция groups.spec: конкретный узел по data-id);
+  // перед кликом — стабилизация прямоугольника узла (пост-мутационные пересчёты).
+  const target = page.locator('.react-flow__node[data-id="blk-perc"]');
+  await waitNodeStable(target);
+  await target.click();
+  await expect(target).toHaveClass(/selected/);
   // Узкий вьюпорт (минимум задания 3.1 — 760px): панель команд переносится,
   // Add-контрол остаётся видимым и открывает меню (AC-3).
   await page.setViewportSize({ width: 760, height: 700 });
@@ -124,30 +149,30 @@ test('T-E-05: панельный путь создания остаётся ра
   await page.keyboard.press('Escape');
 });
 
-test('T-E-06: клавиатура — открытие, навигация, Escape; клик вне закрывает; доступные имена', async ({
+test('T-E-06: клавиатура — открытие, автофокус, Tab-навигация, Escape; клик вне закрывает; доступные имена', async ({
   page,
 }) => {
   const trigger = page.getByTestId('canvas-add');
   // Доступные имена (AC-6): aria-label/title по конвенции интерфейса.
   await expect(trigger).toHaveAccessibleName('Добавить элемент модели');
-  // Клавиатурное открытие: Tab-фокус (фокус по focus()) и Enter.
+  // Клавиатурное открытие: фокус и Enter; фокус переходит на первый пункт
+  // (конвенция CanvasContextMenu с autoFocus, v0.03.02k).
   await trigger.focus();
   await expect(trigger).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('canvas-add-domain')).toBeVisible();
-  // Навигация по пунктам стрелкой — фокус внутри меню.
-  await page.keyboard.press('ArrowDown');
-  const focusedId = await page.evaluate(() =>
-    document.activeElement?.getAttribute('data-testid'),
-  );
-  expect(['canvas-add-domain', 'canvas-add-external', 'canvas-add-lg']).toContain(focusedId);
+  await expect(page.getByTestId('canvas-add-domain')).toBeFocused();
+  // Навигация по пунктам Tab.
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('canvas-add-external')).toBeFocused();
   // Escape закрывает меню.
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('canvas-add-domain')).toHaveCount(0);
-  // Клик вне меню (по подложке канвы) закрывает без мутаций.
+  // Клик вне меню (по подложке канвы) закрывает без мутаций: raw-клик мыши
+  // в свободное место — подложка меню перехватывает pointerdown и закрывает.
   await trigger.click();
   await expect(page.getByTestId('canvas-add-lg')).toBeVisible();
-  await page.locator('.react-flow__pane').click({ position: { x: 620, y: 420 } });
+  await page.mouse.click(620, 420);
   await expect(page.getByTestId('canvas-add-lg')).toHaveCount(0);
   await expect(page.locator('.react-flow__node')).toHaveCount(9);
 });
