@@ -46,7 +46,7 @@ docs/ai-integration.md (справочник ИИ-агента), docs/testing-gu
 - **Тяжёлые проверки не отменяются и не ослабляются:** E2E и perf остаются
   обязательными в CI; локальный пропуск этих этапов не является доказательством
   их прохождения.
-- В чистой среде перед E2E: `npx playwright install chromium`.
+- В чистой среде перед E2E: `npx playwright install chromium` , установи chromium_headless_shell-1254, не пытайся использовать 1200 - тесты упадут.
 - Рецепты Makefile — только с табуляцией; при текстовых правках запускать
   `python3 scripts/fix_makefile_tabs.py` и `make check-makefile`.
 - Тест `tests/unit/makefile.test.ts` страхует состав `quick`, `check`,
