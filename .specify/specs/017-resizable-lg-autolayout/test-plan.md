@@ -1,45 +1,70 @@
-# Тест-план: ручное изменение размера ЛГ с перераскладкой (017-resizable-lg-autolayout)
+# Тест-план: 017-resizable-lg-autolayout
 
-> Назначение: матрица проверки критериев приёмки по слоям (unit / E2E / CLI), выведена из AC ДО реализации (навык 05).
-> Ответственный: автор тестов (роль test-агента — заполняется при старте реализации). Каталог: `.specify/specs/017-resizable-lg-autolayout/test-plan.md` · Связанные артефакты: `spec.md` (AC), `plan.md` (подход).
-> Статусы: канонический словарь — `план` → `падает (ожидаемо)` → `готов` → `PASS <дата>`; на этапе подготовки все тесты — «план» (реализация не одобрена).
+## Матрица acceptance tests
 
-## Матрица тестов
+| ID | Слой | Сценарий | Проверяемый инвариант |
+|---|---|---|---|
+| T-U-01 | groups | computeGroupGeometry для обычной, пустой и свёрнутой ЛГ | size задаёт текущий размер; legacy без size не меняется |
+| T-U-02 | group-resize | resize ширины, высоты, обеих осей; 8 handle constraints | противоположная грань закреплена; Shift сохраняет ratio |
+| T-U-03 | group-resize | адаптивная перестройка rows/columns | domain rect неизменен; bounds fit; no overlap |
+| T-U-04 | group-resize | nested shrink cascade | child уменьшается только когда блокирует parent; min clamp; parent продолжает fit через siblings |
+| T-U-05 | group-resize | nested parent growth | если child minimum не помещается, parent/ancestors растут; child не auto-restores при parent grow |
+| T-U-06 | group-resize | candidate scoring | center displacement, area, row/column delta, stable ID order применяются строго лексикографически |
+| T-U-07 | group-resize | neighbor cascade | транзитивные столкновения устранены; размеры соседей сохранены |
+| T-U-08 | group-resize | area expansion and max-feasible clamp | рост только right/down; top-left anchor неизменен; infeasible без частичной мутации |
+| T-U-09 | store/history | drag transaction lifecycle | preview silent; один commit после cascade; no-op не создаёт history |
+| T-U-10 | store/history | rollback | Escape, close, solver error, infeasible восстанавливают исходное состояние |
+| T-U-11 | store/history | serialized actions | второй resize/геометрическое действие не параллелится; Undo/Redo во время drag ignored |
+| T-U-12 | history | grouped/scoped history | scopes merge при пересечении, независимые группы изолированы, undo/redo по group, rename separate |
+| T-U-13 | history | save/session semantics | save clears redo only; undo preserved; close resets; deleted IDs restored |
+| T-U-14 | IO | state.yaml round-trip | size parse/export/schema consistency; invalid values normalized with warning |
+| T-U-15 | IO | legacy state | файл без size загружается/экспортируется без поведенческого изменения |
+| T-U-16 | regression | обычный computeAutoLayout | 012 outputs unchanged; resize solver не влияет на обычный путь |
+| T-E-01 | E2E | 8 маркеров + pointer/keyboard resize | доступность, handle constraints, expanded/collapsed/empty states |
+| T-E-02 | E2E | live preview + row/column jump | каскад виден непрерывно, скачок допустим, история не меняется до pointer-up |
+| T-E-03 | E2E | clamp boundary | pointer не проходит за ближайшую допустимую границу |
+| T-E-04 | E2E | nested and neighbor cascade | parent/child/siblings перестраиваются без overlap |
+| T-E-05 | E2E | commit, undo, redo | одна завершённая resize gesture — одна атомарная операция; полное восстановление |
+| T-E-06 | E2E | cancel and error paths | return-to-origin, Escape, close, solver failure — rollback без history |
+| T-E-07 | E2E | concurrent commands | второй resize/геометрическое действие сериализуется; Undo/Redo during drag ignored |
 
-| AC | Слой | Файл теста | Имя кейса | Фикстуры | Статус |
-|---|---|---|---|---|---|
-| AC-1 | unit | tests/unit/groups.test.ts | T-U-01: развёрнутая ЛГ (включая пустую) и свёрнутая — size учитывается только у развёрнутой (комментарий AC в имени) | синтетическая модель в коде | план |
-| AC-1 | E2E | tests/e2e/lg-resize.spec.ts | T-E-01: resize-ручка развёрнутой ЛГ (с содержимым и пустой — резервирование площади) меняет рамку; свёрнутая ЛГ ручек не имеет | samples/robot (демо «Робот» канвы) | план |
-| AC-2 | unit | tests/unit/groups.test.ts | T-U-02: после распределения члены внутри целевой рамки, без наложений, порядок/вложенность сохранены | синтетическая модель | план |
-| AC-2 | unit | tests/unit/layout.test.ts | T-U-03: автораскладка распределяет свободное пространство до size (рамка ЛГ ≥ size) | синтетическая модель | план |
-| AC-2 | E2E | tests/e2e/lg-resize.spec.ts | T-E-02: после жеста resize вложенные ДБ и ЛГ внутри рамки; assertNoOverlaps | samples/robot | план |
-| AC-3 | unit | tests/unit/groups.test.ts | T-U-04: (негативный) size меньше охвата содержимого — кламп к минимуму, детерминизм результата | синтетическая модель | план |
-| AC-4 | unit | tests/unit/layout.test.ts | T-U-05: повторная computeAutoLayout сохраняет пользовательский размер | синтетическая модель | план |
-| AC-4 | unit | tests/unit/store.test.ts | T-U-06: undo/redo resize — одна операция истории, размер и позиции восстанавливаются | синтетическая модель | план |
-| AC-4 | unit | tests/unit/cli.test.ts | T-U-07: round-trip size через канонический экспорт; старый файл без size читается (негативная совместимость) | samples/robot/state.yaml, временный файл с size | план |
-| AC-4 | E2E | tests/e2e/lg-resize.spec.ts | T-E-03: persistence — размер сохраняется после перезагрузки страницы | samples/robot | план |
-| AC-5 | unit | tests/unit/groups.test.ts | T-U-08: (негативный) вложенные ЛГ — родитель клампится к минимуму потомков; геометрия/состав потомков не разрушаются | синтетическая модель (вложенность 2–3) | план |
-| AC-6 | unit | tests/unit/store.test.ts | T-U-09: добавление/удаление/перенос членов не теряют size; «Сбросить размер» удаляет поле явным действием | синтетическая модель | план |
-| AC-7 | E2E | tests/e2e/lg-resize.spec.ts | T-E-04: после resize связи якорные и маркеры на месте (паттерн assertEdgesAnchoredAndClear спеки 016) | samples/robot | план |
-| AC-7 | E2E | tests/e2e/lg-resize.spec.ts | T-E-05: регресс — сворачивание/разворачивание, выделение, drag/drop домена в ЛГ, перемещение ЛГ после resize | samples/robot | план |
-| AC-8 | unit | tests/unit/groups.test.ts | T-U-10: property-проверка распределения — серия размеров → инварианты (границы/наложения/детерминизм) | генератор серий в коде | план |
-| AC-8 | процесс | гейт `make check` | полный набор unit/E2E/CLI/perf зелёный на head реализации | — | план |
+## Property-based invariants
 
-Слой CLI (T-U-07) выбран для контрактной части: парсер/экспорт state.yaml — чистые функции `src/io`, тестируются в vitest без браузера (К-06); отдельной команды CLI фича не требует.
+Для сгенерированных и фиксированных деревьев групп и прямоугольников:
+1. Повторяемость: одинаковые входы дают одинаковый результат и diagnostics.
+2. Непересечение: никакие итоговые видимые rects не пересекаются.
+3. Ограниченность: потомки помещаются в родителя с учётом padding; доменные размеры не меняются.
+4. Nested minimum: ВЛГ не меньше своего вычисленного физического минимума.
+5. Parent fit: если все элементы помещаются в target rect, solver не расширяет parent без необходимости.
+6. Cascade closure: после neighbor reflow не остаётся пересечений, вызванных resize.
+7. Area growth: при расширении области top-left неизменен, minX/minY не уменьшаются, расширение идёт только вправо/вниз.
+8. Scoring: победитель не хуже альтернативы по первому различающемуся критерию.
+9. Atomicity: error/infeasible/cancel не изменяют исходную модель, history и autosave.
+10. History isolation: undo одного scope не меняет сущности независимого scope.
 
 ## Негативные и граничные случаи
 
-- Свёрнутая ЛГ: ручки не отображаются, поле не применяется (AC-1, T-U-01/T-E-01).
-- Size меньше охвата содержимого: кламп к минимуму, без некорректной геометрии (AC-3, T-U-04 — негативный).
-- Вложенные ЛГ: родитель не допускает рамку меньше охвата потомков + отступ (AC-5, T-U-08 — негативный); ЛГ только с вложенными ЛГ; максимальная глубина 3.
-- Пустая развёрнутая ЛГ: resize разрешён (резервирование площади, единый контракт spec/plan/tasks) — рамка = max(якорный блок, size), покрывается T-U-01/T-U-02/T-E-01; свёрнутая ЛГ — resize недоступен (ручки отсутствуют, поле игнорируется).
-- Повреждённый файл: `size` неполный/не-положительный — защитная нормализация к автоматическому размеру (по образцу W-010…W-012), модель загружается (T-U-07).
-- Старый файл без `size` — автоматический размер, поведение 1:1 (T-U-07, НФТ-1).
-- Добавление/удаление/перенос членов после resize: размер сохраняется, рамка не сжимается ниже охвата (AC-6, T-U-09).
-- Undo до фиксации жеста: нет частично изменённой геометрии — одна операция истории (T-U-06).
-- Свёртывание ЛГ с size и разворачивание: рамка восстанавливается с учётом size, автораздвижение отталкивается от фактической рамки (T-E-05).
+- Свёрнутая ЛГ: маркеров нет, resize API возвращает недопустимую операцию.
+- Пустая развёрнутая ЛГ: разрешён resize, position — anchor, size — текущие width/height.
+- Только ВЛГ, максимальная глубина вложенности, несколько уровней shrink cascade.
+- Содержимое невозможно уместить даже после shrink всех ВЛГ: parent grows; если нет решения для соседей после expansion — clamp target по drag path или rollback.
+- Ошибка/исключение solver: исходное состояние и history неизменны; пользователь видит ошибку.
+- Pointer возвращён в исходную позицию: no-op, no history.
+- Escape/close during drag: rollback.
+- Undo/Redo during drag: ignored.
+- Save clears redo only; independent scope redo remains until same scope changes or save.
+- Rename LG всегда отдельная history operation.
+- Удалённая ЛГ и её потомки восстанавливаются по стабильным IDs.
+- Legacy state без size и повреждённое size поле.
+- Измеренные размеры доменов меняются после render: solver должен получать актуальные измерения; preview/commit используют одну согласованную measurement snapshot.
 
-## Контрольные суммы условий
+## Регрессионные гейты
 
-- SHA256 условий AC (строки «- AC-N. …» раздела «Критерии приёмки» `spec.md`, конкатенация с `\n`): `.specify/specs/017-resizable-lg-autolayout/test-checksums.txt`.
-- Сумма хранится отдельно от тестов; проверяющий (навык 09) сверяет её ДО реализации (К-02). Изменение AC — перегенерация суммы и отметка в spec.
+- Все тесты текущей спецификации 012 и обычной автоукладки остаются зелёными без изменения ожидаемых результатов.
+- make check, CLI smoke, schema consistency, unit, E2E и performance tests проходят.
+- Контрольные числа и cost/trust/validation/sequences неизменны.
+
+## Контрольная сумма AC
+
+SHA256 конкатенации точных строк AC-1…AC-11 из spec.md с разделителем LF:
+`1aa5ceec855e6108da6c7b5eacb2b990e26f3f1d2a95815c9894b9bdabc5d9c2`.
