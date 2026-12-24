@@ -443,11 +443,21 @@ zod 4, js-yaml 5, порты dev/preview 3000/4173 (переопределяют
   (`FOCUS_NODE_EVENT`, механизм v0.01.04). У функции в пуле домена нет —
   карточка просто открывается.
 - **Изменяемая высота целей (ToolApp.tsx)** — левая панель стала вложенной
-  вертикальной `ResizablePanelGroup` (autoSaveId «skib-lab-goals-v1»):
-  пул сверху (default 52 %, min 10 %), разделитель, цели снизу (default
-  48 %, min 8 %); обе панели — `className="flex flex-col"`, иначе
-  содержимое не растягивается на высоту панели (панель без flex — блочный
-  контейнер). Подсказка разделителя — `ru.canvas.resizeGoalsTitle`.
+  вертикальной `ResizablePanelGroup` (autoSaveId «skib-lab-goals-v3», Issue
+  #56): пул сверху (default 52 %, min 10 %, collapsible — заголовок 10 %),
+  разделитель, цели снизу (default 48 %, min 8 %, collapsible — заголовок
+  8 %), замыкающая панель-поглотитель (min 0, без хендла) делает достижимой
+  комбинацию Pool−/Goals−. Геометрией управляет `applySectionState` через
+  `ImperativePanelGroupHandle.setLayout` и чистые функции
+  `src/ui/sectionLayout.ts`: toggle секции сворачивает/разворачивает панель
+  (место отдаётся соседу; разворот возвращает дефолтный сплит 52/48),
+  drag-сворачивание синхронизируется через `onCollapse`/`onExpand`.
+  Императивные `collapse()`/`expand()` панелей НЕ использовать: expand
+  застревает на minSize после drag-сворачивания, а maxSize поглотителя
+  не давал средней панели дойти до collapsedSize (Issue #56). Обе панели и
+  поглотитель — `className="flex flex-col"`, иначе содержимое не
+  растягивается на высоту панели. Подсказка разделителя —
+  `ru.canvas.resizeGoalsTitle`.
 
 ## 5. Соглашения
 
