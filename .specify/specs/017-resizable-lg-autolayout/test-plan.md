@@ -67,4 +67,4 @@
 ## Контрольная сумма AC
 
 SHA256 конкатенации точных строк AC-1…AC-11 из spec.md с разделителем LF:
-`1aa5ceec855e6108da6c7b5eacb2b990e26f3f1d2a95815c9894b9bdabc5d9c2`.
+`306c689504aeddb730757bcab383fc2bd0044ad3afe3653f4b4ed5f621cfa551`.
