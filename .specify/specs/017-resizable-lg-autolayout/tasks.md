@@ -1,20 +1,32 @@
-# Задачи: ручное изменение размера ЛГ с перераскладкой (017-resizable-lg-autolayout)
+# Задачи: 017-resizable-lg-autolayout
 
-> Атомарно: один смысл — один проверяемый результат. Зависимые задачи не выдаются двум агентам одновременно; параллельные — без пересечений файлов.
-> Заявки на файлы оформляются в `.specify/state/file-claims.md` перед началом соответствующей задачи (фаза 11) и повторно проверяются непосредственно перед стартом каждой задачи.
-> Ограничения (проверено 23.12.2026): в журнале есть **чужие активные заявки** на общие файлы — Issue #26 (z.ai агент, бамп 0.03.02k): `package.json`, `src/engine/types.ts`, `Makefile`, `Dockerfile`, `CHANGELOG.md`; Issue #36 (ChatGPT): `src/ui/GroupFrameNode.tsx`, `src/i18n/ru.ts` и др. — они **не изменяются и не освобождаются** агентом 017. До их освобождения заблокированы T-4, T-8, T-9 (см. пометки в статусах). Свободны на момент проверки: `src/engine/groups.ts`, `src/engine/layout.ts` (спека 012 закрыта), `src/store/projectStore.ts`, `src/ui/Canvas.tsx`, тестовые файлы.
-> Реализация не начинается до T-1 (утверждение владельцем).
+> Runtime-реализация не начинается до независимого аудита пакета и отдельного утверждения владельцем. Перед каждой задачей заново проверять file claims; не занимать чужие активные файлы.
 
-| ID | Задача | Файл(ы) | AC | Параллельно | Статус |
-|---|---|---|---|---|---|
-| T-1 | Ворота утверждения: ответы на «Открытые вопросы» → раздел «Уточнения» spec (фаза 02), статус spec → «утверждена», план — «Одобрен», ADR-0002 → «принято» + синхронизация `invariants.md` (правило 3 ADR-процесса) | .specify/specs/017-resizable-lg-autolayout/spec.md, plan.md, docs/architecture/adr/0002-lg-user-size.md, docs/architecture/invariants.md | все (ворота) | нет | не начата (владелец) |
-| T-2 | Acceptance-first unit-тесты: T-U-01…T-U-04, T-U-08, T-U-10 (groups.test.ts), T-U-03, T-U-05 (layout.test.ts), T-U-06, T-U-09 (store.test.ts), T-U-07 (cli.test.ts) — падают (ожидаемо) | tests/unit/groups.test.ts, tests/unit/layout.test.ts, tests/unit/store.test.ts, tests/unit/cli.test.ts | AC-1…AC-8 | нет | не начата |
-| T-3 | Acceptance-first E2E-тесты: T-E-01…T-E-05 (resize-жест, перераспределение, persistence, якорность связей, регресс collapse/drag) — падают (ожидаемо) | tests/e2e/lg-resize.spec.ts | AC-1, AC-2, AC-4, AC-7, AC-8 | нет | не начата |
-| T-4 | IO-контракт: поле `size` в zod-схеме, разборе, каноническом экспорте и JSON-схеме; защитная нормализация некорректных значений (+ код W- реестра с подсказкой HINTS); тип в `DomainGroup`; stateSchema/cli-тесты зелёные | src/engine/types.ts, src/io/schema.ts, src/io/archYaml.ts, src/io/errors.ts, docs/state.schema.json | AC-4, НФТ-2 | да (после T-1, параллельно с T-5/T-6 — файлы не пересекаются) | не начата (блок: активная заявка Issue #26 на `src/engine/types.ts`) |
-| T-5 | Engine/геометрия: учёт `size` в `computeGroupGeometry` (рамка ≥ size, кламп к минимуму содержимого, вложенность снизу вверх) + чистая функция распределения свободного пространства поддерева ЛГ | src/engine/groups.ts | AC-2, AC-3, AC-5 | да (после T-1; файлы не пересекаются с T-4/T-6) | не начата |
-| T-6 | Engine/автораскладка: `computeAutoLayout` уважает `size` — расширение укладки семейства до пользовательского размера, детерминированно; без поля поведение 1:1 | src/engine/layout.ts | AC-4, НФТ-1 | да (после T-1; файлы не пересекаются с T-4/T-5) | не начата |
-| T-7 | Store: правка размера (`updateGroup`-patch) + перераспределение позиций членов в одной операции истории; пункт «Сбросить размер» | src/store/projectStore.ts | AC-4, AC-6 | нет (после T-5) | не начата |
-| T-8 | UI: resize-ручки развёрнутой рамки (`GroupFrameNode`) — включая пустую ЛГ, жест и перераспределение на канве (`Canvas.tsx`), строки i18n (секция `lg`); свёрнутая ЛГ — без ручек | src/ui/GroupFrameNode.tsx, src/ui/Canvas.tsx, src/i18n/ru.ts | AC-1, AC-2, AC-3, AC-7 | нет (после T-7) | не начата (блок: активные заявки Issue #36 на `GroupFrameNode.tsx`/`ru.ts`; проверить актуальность после merge PR #39) |
-| T-9 | Документация и релиз: user/developer guide (раздел ЛГ), ai-integration §7 (размер ЛГ — в модели), CHANGELOG, бамп версии (`scripts/bump_version.py`, 4 источника), статусы трассировки/test-plan, implementation.md, полный `make check`, независимый review и evidence | docs/user-guide.md, docs/developer-guide.md, docs/ai-integration.md, CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile, .specify/specs/017-resizable-lg-autolayout/ | AC-8, НФТ | нет (после T-8) | не начата (блок: активная заявка Issue #26 на `package.json`/`Makefile`/`CHANGELOG.md`/`types.ts`) |
+| ID | Задача | Основной результат | Зависимости |
+|---|---|---|---|
+| T-0 | Гейт пакета | Независимый аудит spec/plan/readiness/test-plan/tasks/ADR; устранить замечания; получить отдельное одобрение владельца | — |
+| T-1 | Контракты и acceptance-first тесты | Тесты AC-1…AC-11, T-U-01…T-U-16, T-E-01…T-E-07; сначала solver/history invariants | T-0 |
+| T-2 | Resize solver core | Новый чистый модуль constrained fit: 2D candidates, nested shrink/grow, deterministic scoring, diagnostics | T-1 |
+| T-3 | Neighbor cascade | Cascade movement, collision closure, bounded search, area expansion right/down, max-feasible clamp | T-2 |
+| T-4 | Model and IO | DomainGroup.size, zod schema, parser, canonical exporter, state.schema.json, normalization/warning, legacy round-trip | T-1; независим от T-2/T-3 |
+| T-5 | Geometry integration | computeGroupGeometry/current size reconciliation; гарантировать, что ручные и автоматические изменения синхронизируют size | T-2, T-4 |
+| T-6 | Grouped/scoped history | Заменить/расширить глобальную snapshot историю моделью scopes; merge, isolation, undo/redo, save, editor session, stable IDs | T-1; высокий риск |
+| T-7 | Store transaction API | begin/updatePreview/commit/cancel; silent preview; один commit после полного cascade; rollback | T-2, T-3, T-5, T-6 |
+| T-8 | UI | 8 маркеров, pointer/keyboard gesture, preview, clamp, Escape/close, serialize commands, error feedback | T-7 |
+| T-9 | Regression and docs | E2E, user/developer guide, ai-integration, changelog, full make check, independent review, evidence | T-4…T-8 |
 
-Статусы: не начата / в работе (заявка: <файл, агент, срок>) / готова (прогон) / передана проверяющему / принята (review).
+## Разделение ответственности и file claims
+
+- Не запускать параллельные задачи с пересечением файлов.
+- Общие файлы (включая package.json, src/engine/types.ts, Makefile, Dockerfile, CHANGELOG.md, UI и store) могут иметь заявки других Issue. Состояние журнала на 23.12.2026 историческое; оно не является разрешением на запись. Проверять .specify/state/file-claims.md и активные PR непосредственно перед стартом.
+- Если Issue #26/#36 или иная задача удерживает файл, не менять его и не снимать чужую заявку. Перестроить порядок задач.
+- Историю Undo/Redo не считать покрытой существующим commitHistory: текущая модель — глобальные snapshots на каждый commit; T-6 должна отдельно обеспечить Q28–Q54.
+- Изменение обычного computeAutoLayout/012 не допускается как побочный эффект resize; любые общие helper changes должны сохранять 012 behavior и иметь regression proof.
+
+## Критерии завершения
+
+- Все AC связаны с тестами и закрыты.
+- Property tests подтверждают детерминизм, отсутствие overlap, nested minima, cascade closure, history isolation.
+- IO round-trip и legacy tests зелёные.
+- make check полностью зелёный; performance budget измерен.
+- Независимый review/evidence опубликованы; SSOT и статусы спецификации обновлены.
