@@ -1,7 +1,7 @@
 # Спецификация: ручное изменение размера логических групп с перераскладкой содержимого
 
 > Каталог: `.specify/specs/017-resizable-lg-autolayout/` · Issue: [#37](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/issues/37)
-> Статус: **черновик (Q1–Q89 разрешены; ожидает независимого аудита и отдельного утверждения владельцем). Runtime-реализация не одобрена.**
+> Статус: **черновик (Q1–Q89 разрешены; архитектурный аудит выполнен, пакет дорабатывается и ожидает повторного независимого аудита и отдельного утверждения владельцем). Runtime-реализация не одобрена.**
 > Источник продуктовых решений: ответы владельца Q1–Q89 в комментариях Issue #37. Q13 и Q70 имеют явно зафиксированные исправления; приоритет имеют исправленные ответы.
 > Пакет заменяет первоначальную концепцию «минимальный/предпочтительный размер + распределение свободного места». Она устарела и не должна использоваться при реализации.
 
@@ -197,7 +197,7 @@ Solver должен быть чистой детерминированной ф�
 | AC-8 | ФТ-1, ФТ-6 | tests/e2e/lg-resize.spec.ts — preview, boundary clamp, layout jumps | план |
 | AC-9 | ФТ-6 | tests/unit/store.test.ts, tests/e2e/lg-resize.spec.ts — commit/no-op/rollback | план |
 | AC-10 | ФТ-6 | tests/unit/store.test.ts, tests/e2e/lg-resize.spec.ts — serialized actions and ignored Undo/Redo | план |
-| AC-11 | НФТ | tests/unit/layout.test.ts, tests/e2e/layout.spec.ts — 012 regression | план |
+| AC-11 | НФТ | tests/unit/layout.test.ts, tests/e2e/layout-groups.spec.ts — 012 regression | план |
 
 ## Открытые вопросы
 
