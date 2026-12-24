@@ -5,7 +5,7 @@
 | ID | Задача | Основной результат | Зависимости |
 |---|---|---|---|
 | T-0 | Гейт пакета | Независимый аудит spec/plan/readiness/test-plan/tasks/ADR; устранить замечания; получить отдельное одобрение владельца | — |
-| T-1 | Контракты и acceptance-first тесты | Тесты AC-1…AC-11, T-U-01…T-U-16, T-E-01…T-E-07; сначала solver/history invariants | T-0 |
+| T-1 | Контракты и acceptance-first тесты | Тесты AC-1…AC-11, T-U-01…T-U-17, T-E-01…T-E-07, T-P-01; сначала solver/history invariants | T-0 |
 | T-2 | Resize solver core | Новый чистый модуль constrained fit: 2D candidates, nested shrink/grow, deterministic scoring, diagnostics | T-1 |
 | T-3 | Neighbor cascade | Cascade movement, collision closure, bounded search, area expansion right/down, max-feasible clamp | T-2 |
 | T-4 | Model and IO | DomainGroup.size, zod schema, parser, canonical exporter, state.schema.json, normalization/warning, legacy round-trip | T-1; независим от T-2/T-3 |
