@@ -4,7 +4,7 @@
 
 | ID | Слой | Сценарий | Проверяемый инвариант |
 |---|---|---|---|
-| T-U-01 | groups | computeGroupGeometry для обычной, пустой и свёрнутой ЛГ | size задаёт текущий размер; legacy без size не меняется |
+| T-U-01 | groups | computeGroupGeometry для обычной, пустой и свёрнутой ЛГ | size задаёт текущий размер; reset command/natural-size drag удаляет size; legacy без size не меняется |
 | T-U-02 | group-resize | resize ширины, высоты, обеих осей; 8 handle constraints | противоположная грань закреплена; Shift сохраняет ratio |
 | T-U-03 | group-resize | адаптивная перестройка rows/columns | domain rect неизменен; bounds fit; no overlap |
 | T-U-04 | group-resize | nested shrink cascade | child уменьшается только когда блокирует parent; min clamp; parent продолжает fit через siblings |
@@ -20,7 +20,7 @@
 | T-U-14 | IO | state.yaml round-trip | size parse/export/schema consistency; invalid values normalized with warning |
 | T-U-15 | IO | legacy state | файл без size загружается/экспортируется без поведенческого изменения |
 | T-U-16 | regression | обычный computeAutoLayout | 012 outputs unchanged; resize solver не влияет на обычный путь |
-| T-E-01 | E2E | 8 маркеров + pointer/keyboard resize | доступность, handle constraints, expanded/collapsed/empty states |
+| T-E-01 | E2E | 8 маркеров + pointer/keyboard resize + reset | доступность, handle constraints, expanded/collapsed/empty states, explicit reset и drag-to-natural-size |
 | T-E-02 | E2E | live preview + row/column jump | каскад виден непрерывно, скачок допустим, история не меняется до pointer-up |
 | T-E-03 | E2E | clamp boundary | pointer не проходит за ближайшую допустимую границу |
 | T-E-04 | E2E | nested and neighbor cascade | parent/child/siblings перестраиваются без overlap |
