@@ -81,3 +81,7 @@
 | .specify/specs/017-resizable-lg-autolayout/spec.md, plan.md, readiness.md, test-plan.md, tasks.md, test-checksums.txt | Issue #37: консолидация продуктовых решений Q1–Q89, constrained-fit solver, preview/commit/cancel и полная история | ChatGPT | 24.12.2026 | одна сессия | освобождена 24.12.2026 (документы обновлены; независимый аудит ожидается) |
 | docs/architecture/adr/0002-lg-user-size.md | Issue #37: пересмотр ADR — одно текущее значение размера, отдельный resize solver, риск scoped history | ChatGPT | 24.12.2026 | одна сессия | освобождена 24.12.2026 (предложение обновлено, статус «предложено») |
 | .specify/state/file-claims.md | Issue #37: журналирование подготовки пакета после Q1–Q89 | ChatGPT | 24.12.2026 | одна сессия | освобождена 24.12.2026 |
+
+
+| .specify/specs/017-resizable-lg-autolayout/ (spec, plan, readiness, test-plan, tasks, test-checksums) | Issue #37: консолидация архитектурного аудита 24.12.2026; закрытие Б-2/Б-4, фиксация В-1…В-3 и координационных блокировок; runtime не менялся | ChatGPT | 24.12.2026 | одна сессия | освобождена 24.12.2026 (документы обновлены; повторный независимый аудит ожидается) |
+| .specify/state/file-claims.md | Ведение журнала аудиторской доработки пакета 017 | ChatGPT | 24.12.2026 | одна сессия | освобождена 24.12.2026 |
