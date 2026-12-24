@@ -458,6 +458,36 @@ test('переключение wrap → ellipsis → wrap без перезаг�
   await assertEdgesAnchoredAndClear(page);
 });
 
+/**
+ * Регрессия issue #57 (CI run #138): после выбора пункта меню закрытый
+ * контент ещё ~150мс жил в Radix Presence (exit-анимация) со слушателем
+ * pointerdown-outside своего DismissableLayer — при быстром повторном
+ * клике по триггеру этот слушатель успевал закрыть только что открытое
+ * меню, пункт не появлялся (wrap → ellipsis → wrap падал по таймауту).
+ * Плотный цикл переоткрытий без перезагрузки ловит гонку: до фикса
+ * закрывающийся слой «проглатывал» каждое второе открытие.
+ */
+test('меню режимов переоткрывается плотным циклом без «проглатывания» клика триггера (регрессия #57)', async ({ page }) => {
+  const trigger = page.getByTestId('canvas-label-mode');
+  const label = page.getByTestId('domain-label-blk-plan');
+
+  // 8 чередующихся циклов: открытие меню, обязательная проверка видимости
+  // пункта ДО клика (ловит именно потерю открытия), выбор, применение режима.
+  for (let i = 0; i < 8; i += 1) {
+    const target = i % 2 === 0 ? 'canvas-label-ellipsis' : 'canvas-label-wrap';
+    const expected = i % 2 === 0 ? 'nowrap' : 'normal';
+
+    await trigger.click();
+    const item = page.getByTestId(target);
+    await expect(item).toBeVisible({ timeout: 5000 });
+    await item.click();
+    await expect(label).toHaveCSS('white-space', expected, { timeout: 5000 });
+  }
+
+  // Финальное состояние — wrap: режим восстанавливается, текст узла цел.
+  await expect(label).toHaveCSS('white-space', 'normal');
+});
+
 test('полное название в accessibility tree, контролы достижимы с клавиатуры (AC-5)', async ({ page }) => {
   const node = page.locator('.react-flow__node[data-id="blk-plan"]');
   const label = page.getByTestId('domain-label-blk-plan');

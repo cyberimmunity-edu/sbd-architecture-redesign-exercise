@@ -78,3 +78,5 @@
 | .specify/specs/001-dp-scenario-preservation/test-checksums.txt, 011, 012, 014, 015 (5 файлов) | Реализация #54: канонизация файлов сумм с сохранением истории (условия тестов не менялись) | z.ai агент3 | 24.12.2026 | одна сессия | освобождена 24.12.2026 (PR по #54 сдан) |
 | CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile | Реализация #54: бамп версии 0.03.02q и запись CHANGELOG | z.ai агент3 | 24.12.2026 | одна сессия | освобождена 24.12.2026 (PR по #54 сдан) |
 | .specify/state/file-claims.md | Ведение журнала (сеанс реализации #54) | z.ai агент3 | 24.12.2026 | одна сессия | освобождена 24.12.2026 |
+| src/components/ui/dropdown-menu.tsx, tests/e2e/canvas-labels.spec.ts | Issue #57: фикс дефекта повторного открытия меню режимов названий (гонка exit-анимации Presence и DismissableLayer) + регресс-покрытие плотным циклом переоткрытий | z.ai агент 2 | 24.12.2026 | одна сессия | активно |
+| .specify/state/file-claims.md, CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile | Issue #57: ведение журнала, бамп версии 0.03.02r (q занята релизом #54) и запись CHANGELOG | z.ai агент 2 | 24.12.2026 | одна сессия | активно |
