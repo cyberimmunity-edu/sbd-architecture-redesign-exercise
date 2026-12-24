@@ -29,6 +29,9 @@ DomainGroup.size?: { width: number; height: number } — текущая сохр
 
 ## 3. Solver: детерминированная схема
 
+Resize solver может повторно использовать чистые helpers 012 для размещения соседей/устранения столкновений, если они удовлетворяют resize constraints. Если нет — bounded search реализуется в resize-specific модуле; контракт и результаты обычной computeAutoLayout не меняются.
+
+
 ### 3.1 Вход/выход
 
 Вход: архитектура, measured/fallback rects, id целевой ЛГ, исходный и желаемый target rect, тип маркера/Shift, область размещения, стабильный порядок IDs и фиксированный лимит поиска.
