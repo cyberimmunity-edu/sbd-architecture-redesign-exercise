@@ -75,6 +75,12 @@ export const ru = {
     lgExpandAll: 'Развернуть все ЛГ',
   },
 
+  // Сворачиваемые секции боковых панелей (v0.03.02p, спецификация 015).
+  sections: {
+    collapse: (title: string) => `Свернуть секцию «${title}»`,
+    expand: (title: string) => `Развернуть секцию «${title}»`,
+  },
+
   pool: {
     title: 'Пул функций безопасности',
     filterAll: 'все',

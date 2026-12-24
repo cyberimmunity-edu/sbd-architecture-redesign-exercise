@@ -16,6 +16,7 @@ import { recalcCosts } from '../engine/cost';
 import { recalcCoverage } from '../engine/coverage';
 import { ru } from '../i18n/ru';
 import { STATUS_COLORS } from './status';
+import { SectionCollapsible } from './SectionCollapsible';
 
 /** Плитка метрики с крупным значением (v0.01.02). */
 function MetricTile({
@@ -73,82 +74,91 @@ export function SummaryPanel() {
 
   return (
     <section
-      className="shrink-0 border-t border-border bg-card px-4 py-3"
+      className="shrink-0 bg-card"
       aria-label={ru.summary.title}
       data-testid="summary-bar"
     >
-      <h2 className="wrap-anywhere text-sm font-semibold text-foreground">{ru.summary.title}</h2>
-
-      {/* Главная метрика — C_системы самым крупным шрифтом панели (v0.01.02). */}
-      <div className="mt-2 rounded-lg border border-border bg-background/40 px-3 py-2.5">
-        <div
-          className="wrap-anywhere text-4xl font-extrabold leading-none tracking-tight text-foreground"
-          data-testid="summary-system-cost"
-        >
-          {ru.summary.systemCost(systemCost)}
-        </div>
-        <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{ru.summary.systemCostHint}</div>
-        {/* Статус системы — полным предложением, что именно означает цвет (v0.01.03). */}
-        <div className="mt-2.5">
-          <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-            {ru.summary.statusCaption}
+      {/* v0.03.02p (015): секция сворачивается независимо; все метрики —
+          содержимое секции, при сворачивании скрыты, не размонтированы. */}
+      <SectionCollapsible
+        id="summary"
+        title={ru.summary.title}
+        testId="summary-section"
+        headerClassName="border-t border-border px-4 py-3"
+      >
+        <div className="px-4 pb-3">
+          {/* Главная метрика — C_системы самым крупным шрифтом панели (v0.01.02). */}
+          <div className="mt-1 rounded-lg border border-border bg-background/40 px-3 py-2.5">
+            <div
+              className="wrap-anywhere text-4xl font-extrabold leading-none tracking-tight text-foreground"
+              data-testid="summary-system-cost"
+            >
+              {ru.summary.systemCost(systemCost)}
+            </div>
+            <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{ru.summary.systemCostHint}</div>
+            {/* Статус системы — полным предложением, что именно означает цвет (v0.01.03). */}
+            <div className="mt-2.5">
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                {ru.summary.statusCaption}
+              </div>
+              <div className="mt-1 flex items-start gap-2" data-testid="summary-status">
+                <span
+                  className="mt-0.5 h-5 w-5 shrink-0 rounded-full"
+                  style={{ backgroundColor: statusColor }}
+                  aria-hidden
+                />
+                <span className="wrap-anywhere text-base font-semibold leading-tight text-foreground">
+                  {totalGoals === 0
+                    ? ru.summary.systemStatusNeutral
+                    : ru.summary.systemStatus(systemStatus as 'red' | 'yellow' | 'green')}
+                </span>
+              </div>
+            </div>
           </div>
-          <div className="mt-1 flex items-start gap-2" data-testid="summary-status">
+
+          {/* Метрики оценки архитектуры — плитки с крупными значениями (v0.01.02). */}
+          <div className="mt-2 grid grid-cols-2 gap-2" data-testid="summary-details">
+            <MetricTile testId="summary-placed" value={ru.summary.placed(placed, totalFunctions)} />
+            <MetricTile testId="summary-covered" value={ru.summary.covered(covered, totalGoals)} />
+            <MetricTile testId="summary-domains" value={ru.summary.domains(internal.length)} />
+            <MetricTile testId="summary-externals" value={ru.summary.externals(externals.length)} />
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" data-testid="summary-trust">
+            <span className="text-muted-foreground">{ru.summary.trustTitle}:</span>
             <span
-              className="mt-0.5 h-5 w-5 shrink-0 rounded-full"
-              style={{ backgroundColor: statusColor }}
-              aria-hidden
-            />
-            <span className="wrap-anywhere text-base font-semibold leading-tight text-foreground">
-              {totalGoals === 0
-                ? ru.summary.systemStatusNeutral
-                : ru.summary.systemStatus(systemStatus as 'red' | 'yellow' | 'green')}
+              className="rounded px-1.5 py-0.5 font-medium"
+              style={{ background: 'rgba(211, 47, 47, 0.14)', border: '1px solid #D32F2F' }}
+              title="НДБ — недоверенные домены, коэффициент 0.1"
+            >
+              {ru.summary.legendNdb(counts.ndb)}
             </span>
+            <span
+              className="rounded px-1.5 py-0.5 font-medium"
+              style={{ background: 'rgba(249, 168, 37, 0.22)', border: '1px solid #F9A825' }}
+              title="ДДБПЦД — доверенные домены, повышающие целостность данных, коэффициент 10"
+            >
+              {ru.summary.legendDdbPcd(counts.ddbpcd)}
+            </span>
+            <span
+              className="rounded px-1.5 py-0.5 font-medium"
+              style={{ background: 'rgba(67, 160, 71, 0.18)', border: '1px solid #43A047' }}
+              title="ДДБ — доверенные домены безопасности, коэффициент 5"
+            >
+              {ru.summary.legendDdb(counts.ddb)}
+            </span>
+            {counts.trustedExternals > 0 && (
+              <span
+                className="rounded px-1.5 py-0.5 font-medium"
+                style={{ background: 'rgba(67, 160, 71, 0.18)', border: '1px dashed #43A047' }}
+                title="Доверенные внешние системы"
+              >
+                доверенных внешних: {counts.trustedExternals}
+              </span>
+            )}
           </div>
         </div>
-      </div>
-
-      {/* Метрики оценки архитектуры — плитки с крупными значениями (v0.01.02). */}
-      <div className="mt-2 grid grid-cols-2 gap-2" data-testid="summary-details">
-        <MetricTile testId="summary-placed" value={ru.summary.placed(placed, totalFunctions)} />
-        <MetricTile testId="summary-covered" value={ru.summary.covered(covered, totalGoals)} />
-        <MetricTile testId="summary-domains" value={ru.summary.domains(internal.length)} />
-        <MetricTile testId="summary-externals" value={ru.summary.externals(externals.length)} />
-      </div>
-
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" data-testid="summary-trust">
-        <span className="text-muted-foreground">{ru.summary.trustTitle}:</span>
-        <span
-          className="rounded px-1.5 py-0.5 font-medium"
-          style={{ background: 'rgba(211, 47, 47, 0.14)', border: '1px solid #D32F2F' }}
-          title="НДБ — недоверенные домены, коэффициент 0.1"
-        >
-          {ru.summary.legendNdb(counts.ndb)}
-        </span>
-        <span
-          className="rounded px-1.5 py-0.5 font-medium"
-          style={{ background: 'rgba(249, 168, 37, 0.22)', border: '1px solid #F9A825' }}
-          title="ДДБПЦД — доверенные домены, повышающие целостность данных, коэффициент 10"
-        >
-          {ru.summary.legendDdbPcd(counts.ddbpcd)}
-        </span>
-        <span
-          className="rounded px-1.5 py-0.5 font-medium"
-          style={{ background: 'rgba(67, 160, 71, 0.18)', border: '1px solid #43A047' }}
-          title="ДДБ — доверенные домены безопасности, коэффициент 5"
-        >
-          {ru.summary.legendDdb(counts.ddb)}
-        </span>
-        {counts.trustedExternals > 0 && (
-          <span
-            className="rounded px-1.5 py-0.5 font-medium"
-            style={{ background: 'rgba(67, 160, 71, 0.18)', border: '1px dashed #43A047' }}
-            title="Доверенные внешние системы"
-          >
-            доверенных внешних: {counts.trustedExternals}
-          </span>
-        )}
-      </div>
+      </SectionCollapsible>
     </section>
   );
 }

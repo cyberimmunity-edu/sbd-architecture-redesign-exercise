@@ -22,6 +22,7 @@ import { FOCUS_RECT_EVENT, useViewStore } from '../store/viewStore';
 import { goalDistribution, recalcCoverage } from '../engine/coverage';
 import { ru } from '../i18n/ru';
 import { StatusDot } from './status';
+import { SectionCollapsible } from './SectionCollapsible';
 
 export function GoalsPanel() {
   const project = useSkibStore((s) => s.project);
@@ -66,13 +67,23 @@ export function GoalsPanel() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col border-t border-border" data-testid="goals-panel">
-      <div className="flex items-center justify-between px-4 py-3">
-        <h2 className="text-sm font-semibold text-foreground">{ru.goals.title}</h2>
+      {/* v0.03.02p (015, ревью PR #40): секция сворачивается независимо;
+          счётчик целей — часть заголовка, список и предположения —
+          содержимое (children), при сворачивании скрыто, не размонтировано.
+          className/contentClassName держат flex-цепочку высоты панели. */}
+      <SectionCollapsible
+        id="goals"
+        title={ru.goals.title}
+        testId="goals-section"
+        headerClassName="px-4 py-3"
+        className="flex min-h-0 flex-1 flex-col"
+        contentClassName="flex min-h-0 flex-1 flex-col"
+      >
         <span className="text-xs text-muted-foreground">
           {ru.goals.coveredOf(covered, project.security.goals.length)}
         </span>
-      </div>
-      <ScrollArea className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1" data-testid="goals-content">
+        <ScrollArea className="h-full">
         {/* Предположения безопасности (v0.01.05): принимаются как данность
             при формулировании целей; выводятся над списком целей. */}
         {(project.security.assumptions ?? []).length > 0 && (
@@ -187,7 +198,9 @@ export function GoalsPanel() {
             );
           })}
         </div>
-      </ScrollArea>
+        </ScrollArea>
+      </div>
+      </SectionCollapsible>
     </div>
   );
 }

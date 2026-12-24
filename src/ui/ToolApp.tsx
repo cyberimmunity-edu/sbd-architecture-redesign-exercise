@@ -165,6 +165,52 @@ export function ToolApp() {
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
 
+  // Сворачиваемые секции Пул/Цели (015, v0.03.02p, ревью PR #40): секция и
+  // её resizable-область в вертикальной группе левой панели — одно целое.
+  // Синк в обе стороны: toggle секции сворачивает панель (место отдаётся
+  // соседней секции, а не пустоте под заголовком); перетаскивание
+  // разделителя до упора сворачивает панель — секция следует за ней.
+  const poolSectionCollapsed = useAppearanceStore((s) => s.collapsedSections.includes('pool'));
+  const goalsSectionCollapsed = useAppearanceStore((s) => s.collapsedSections.includes('goals'));
+  const setSection = useAppearanceStore((s) => s.setSection);
+  const poolSectionPanelRef = useRef<ImperativePanelHandle | null>(null);
+  const goalsSectionPanelRef = useRef<ImperativePanelHandle | null>(null);
+
+  // Первый onCollapse/onExpand после монтирования — уведомление библиотеки
+  // о начальной укладке (не действие пользователя); его пропуск не даёт
+  // затереть hydrated-состояние секций из appearanceStore.
+  const sectionPanelCallbacksArmed = useRef({ pool: false, goals: false });
+  const handleSectionPanelCollapse = (id: 'pool' | 'goals') => {
+    if (!sectionPanelCallbacksArmed.current[id]) {
+      sectionPanelCallbacksArmed.current[id] = true;
+      return;
+    }
+    setSection(id, true);
+  };
+  const handleSectionPanelExpand = (id: 'pool' | 'goals') => {
+    if (!sectionPanelCallbacksArmed.current[id]) {
+      sectionPanelCallbacksArmed.current[id] = true;
+      return;
+    }
+    setSection(id, false);
+  };
+
+  useEffect(() => {
+    const panel = poolSectionPanelRef.current;
+    if (!panel) return;
+    if (poolSectionCollapsed !== panel.isCollapsed()) {
+      poolSectionCollapsed ? panel.collapse() : panel.expand();
+    }
+  }, [poolSectionCollapsed]);
+
+  useEffect(() => {
+    const panel = goalsSectionPanelRef.current;
+    if (!panel) return;
+    if (goalsSectionCollapsed !== panel.isCollapsed()) {
+      goalsSectionCollapsed ? panel.collapse() : panel.expand();
+    }
+  }, [goalsSectionCollapsed]);
+
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [decomposeBlockId, setDecomposeBlockId] = useState<string | null>(null);
   // Диалог логической группы (v0.02.03, Ф-70): создание/переименование —
@@ -712,10 +758,23 @@ export function ToolApp() {
           <AutoHidePanel side="left" panelRef={panelLeftRef} collapsed={leftCollapsed} onCollapsedChange={setLeftCollapsed}>
             <ResizablePanelGroup
               direction="vertical"
-              autoSaveId="skib-lab-goals-v1"
+              autoSaveId="skib-lab-goals-v2"
               className="min-h-0 flex-1"
             >
-              <ResizablePanel defaultSize={52} minSize={10} className="flex flex-col">
+              {/* Сворачиваемая секция «Пул» (015, v0.03.02p): collapse() при
+                  свёрнутой секции оставляет высоту заголовка (collapsedSize);
+                  место отдаётся соседней секции. onCollapse/onExpand — синк
+                  панели с состоянием секции в appearanceStore. */}
+              <ResizablePanel
+                ref={poolSectionPanelRef}
+                collapsible
+                collapsedSize={10}
+                defaultSize={52}
+                minSize={10}
+                onCollapse={() => handleSectionPanelCollapse('pool')}
+                onExpand={() => handleSectionPanelExpand('pool')}
+                className="flex flex-col"
+              >
                 <PoolPanel />
               </ResizablePanel>
               <ResizableHandle
@@ -723,9 +782,26 @@ export function ToolApp() {
                 aria-label={ru.canvas.resizeGoalsTitle}
                 title={ru.canvas.resizeGoalsTitle}
               />
-              <ResizablePanel defaultSize={48} minSize={8} className="flex flex-col">
+              {/* Сворачиваемая секция «Цели» — симметрично пулу. */}
+              <ResizablePanel
+                ref={goalsSectionPanelRef}
+                collapsible
+                collapsedSize={8}
+                defaultSize={48}
+                minSize={8}
+                onCollapse={() => handleSectionPanelCollapse('goals')}
+                onExpand={() => handleSectionPanelExpand('goals')}
+                className="flex flex-col"
+              >
                 <GoalsPanel />
               </ResizablePanel>
+              {/* Поглотитель остатка (015, v0.03.02p): без него движок не
+                  допускает двух свёрнутых панелей в группе из двух — при
+                  сворачивании второй секции принудительно развернул бы
+                  первую (четвёртая комбинация Pool−/Goals− недостижима).
+                  Пустая панель принимает свободное место, когда обе секции
+                  свёрнуты; хендла рядом нет — размером управляет движок. */}
+              <ResizablePanel minSize={0} maxSize={80} className="flex flex-col" />
             </ResizablePanelGroup>
           </AutoHidePanel>
         </ResizablePanel>
