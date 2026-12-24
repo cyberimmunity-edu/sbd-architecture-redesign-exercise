@@ -20,6 +20,7 @@
 | T-U-14 | IO | state.yaml round-trip | size parse/export/schema consistency; invalid values normalized with warning |
 | T-U-15 | IO | legacy state | файл без size загружается/экспортируется без поведенческого изменения |
 | T-U-16 | regression | обычный computeAutoLayout | 012 outputs unchanged; resize solver не влияет на обычный путь |
+| T-U-17 | store/geometry | reconciliation внешних геопотоков | expand-push, compact-after-collapse, applyAutoLayout и compactPerimeterNow синхронизируют size затронутых ЛГ в той же операции |
 | T-E-01 | E2E | 8 маркеров + pointer/keyboard resize + reset | доступность, handle constraints, expanded/collapsed/empty states, persisted-size indicator, explicit reset и drag-to-natural-size |
 | T-E-02 | E2E | live preview + row/column jump | каскад виден непрерывно, скачок допустим, история не меняется до pointer-up |
 | T-E-03 | E2E | clamp boundary | pointer не проходит за ближайшую допустимую границу |
@@ -29,6 +30,8 @@
 | T-E-07 | E2E | concurrent commands | второй resize/геометрическое действие сериализуется; Undo/Redo during drag ignored |
 
 ## Property-based invariants
+
+Инфраструктура: детерминированные seeded-циклы поверх существующего Vitest; seed фиксируется в сообщении об ошибке и воспроизводится локально. Новая зависимость (например, fast-check) не добавляется без отдельного обоснования и согласования package.json claim.
 
 Для сгенерированных и фиксированных деревьев групп и прямоугольников:
 1. Повторяемость: одинаковые входы дают одинаковый результат и diagnostics.
@@ -41,6 +44,14 @@
 8. Scoring: победитель не хуже альтернативы по первому различающемуся критерию.
 9. Atomicity: error/infeasible/cancel не изменяют исходную модель, history и autosave.
 10. History isolation: undo одного scope не меняет сущности независимого scope.
+
+## Performance acceptance
+
+| ID | Слой | Сценарий | Проверяемый инвариант |
+|---|---|---|---|
+| T-P-01 | perf | 100 последовательных нормализованных pointer-move на фиксированной fixture (20 ЛГ, глубина ≤3) | p95 полного preview ≤16,7 мс на зафиксированном CI/reference runner; solver states не превышают опубликованный детерминированный лимит; повтор одинакового нормализованного запроса обслуживается из cache |
+
+Квантование координат и cache key детерминированы; тест проверяет отсутствие публикации промежуточной геометрии с overlap. Лимит solver states и шаг квантования фиксируются в T-2 до реализации и записываются в benchmark evidence.
 
 ## Негативные и граничные случаи
 
@@ -57,6 +68,10 @@
 - Удалённая ЛГ и её потомки восстанавливаются по стабильным IDs.
 - Legacy state без size и повреждённое size поле.
 - Измеренные размеры доменов меняются после render: solver должен получать актуальные измерения; preview/commit используют одну согласованную measurement snapshot.
+- Геометрия меняется не через resize: expand/push, compact-after-collapse, applyAutoLayout и compactPerimeterNow обязаны синхронизировать size в той же операции.
+- `resolveGroupOverlaps` получает копию positions через адаптер; тест подтверждает отсутствие мутации входного объекта.
+- История: К-07/Ф-21 и silent `updatePositions` проверяются с учётом нового scope; независимые geometry groups не влияют на Undo/Redo друг друга; лимит — минимум 100 групп.
+- Editor close в SPA означает явное закрытие/выход или unmount при навигации; скрытие вкладки/окна не сбрасывает session history.
 
 ## Регрессионные гейты
 
@@ -66,5 +81,5 @@
 
 ## Контрольная сумма AC
 
-SHA256 конкатенации точных строк AC-1…AC-11 из spec.md с разделителем LF:
+SHA256 конкатенации точных строк AC-1…AC-11 из spec.md с разделителем LF (повторно вычислена 24.12.2026; значение воспроизводится):
 `306c689504aeddb730757bcab383fc2bd0044ad3afe3653f4b4ed5f621cfa551`.
