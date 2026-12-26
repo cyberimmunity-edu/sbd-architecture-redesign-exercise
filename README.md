@@ -58,7 +58,7 @@ SSOT-реестр источников [docs/architecture/ssot-registry.md](docs
 [docs/glossary.md](docs/glossary.md), архитектура и инварианты —
 [docs/architecture/](docs/architecture/).
 
-План развития (приоритеты и триггеры серверных компонентов v2) — [docs/dev-roadmap.md](docs/dev-roadmap.md).
+План развития (приоритеты и триггеры серверных компонентов v2) — [docs/dev-roadmap.md](docs/dev-roadmap.md). Канбан разработки и жёсткий WIP-лимит (не более 3 открытых PR) — [`.github/DEVELOPMENT-KANBAN.md`](.github/DEVELOPMENT-KANBAN.md).
 
 Спецификация модели и форматов данных: продуктовая спецификация
 [docs/product-spec.md](docs/product-spec.md) и инварианты
