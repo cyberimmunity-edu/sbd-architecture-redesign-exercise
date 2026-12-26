@@ -71,7 +71,10 @@ test('производительность ДАП: импорт ≤ 2 с, ЛГ �
   console.log('[perf] импорт:', importMs, 'мс');
   expect(importMs).toBeLessThanOrEqual(2000);
   await page.getByTestId('fit-view').click();
-  await page.waitForTimeout(150);
+  // Замер стартует от устоявшегося вида (fitView без анимации, но кадр
+  // должен быть закоммичен) — иначе в бюджет свёртывания попадёт кадр fit.
+  await page.locator('.react-flow__viewport').waitFor();
+  await page.locator('.react-flow__node[data-id="lg-01"]').waitFor();
 
   /* 2. Свёртывание одной ЛГ — не более 1 секунды; элементы канвы убираются. */
   const collapseStart = Date.now();

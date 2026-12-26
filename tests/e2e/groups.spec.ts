@@ -11,6 +11,8 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { waitAutosaveSaved } from './helpers/stable-waits';
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.clear());
@@ -154,7 +156,7 @@ test('переименование ЛГ через диалог (двойной 
 test('ЛГ сохраняются в автосохранении и восстанавливаются', async ({ page }) => {
   await page.getByTestId('lg-toggle-lg-1').click();
   await expect(page.locator('[data-lg-id="lg-1"][data-lg-collapsed="true"]')).toHaveCount(1);
-  await page.waitForTimeout(600); // дебаунс автосохранения 300 мс
+  await waitAutosaveSaved(page);
   await page.reload();
   // Свёрнутая ЛГ: 2 скрытых домена не отображаются — 2 домена + 3 внешние
   // системы (смежные + среда) + рамка периметра + свёрнутая рамка ЛГ.
@@ -206,7 +208,7 @@ test('ЛГ перемещается целиком плашкой; ДБ не п�
   expect(afterFrame.y - beforeFrame.y).toBeCloseTo(dy, 0);
 
   // Перенос сохраняется в модели и переживает перезагрузку.
-  await page.waitForTimeout(600); // дебаунс автосохранения 300 мс
+  await waitAutosaveSaved(page);
   await page.reload();
   await expect(page.locator('.react-flow__node')).toHaveCount(9);
   expect((await nodePos('blk-plan'))!.x).toBeCloseTo(afterPlan.x, 0);
@@ -222,14 +224,16 @@ test('ЛГ перемещается целиком плашкой; ДБ не п�
     percBox.y + percBox.height / 2 + 800,
     { steps: 12 },
   );
-  await page.waitForTimeout(150);
   const mid = (await nodePos('blk-perc'))!;
   await page.mouse.move(
     percBox.x + percBox.width / 2 + 2200,
     percBox.y + percBox.height / 2 + 1400,
     { steps: 8 },
   );
-  await page.waitForTimeout(150);
+  // Позиция между двумя дальними замерами не меняется: клэмп держит узел.
+  await expect
+    .poll(async () => (await nodePos('blk-perc'))!.x, { timeout: 1000 })
+    .toBeCloseTo(mid.x, 0);
   const mid2 = (await nodePos('blk-perc'))!;
   await page.mouse.up();
   expect(mid2.x).toBeCloseTo(mid.x, 0);

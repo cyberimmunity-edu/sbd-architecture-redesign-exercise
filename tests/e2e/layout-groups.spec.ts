@@ -101,17 +101,18 @@ function overlap(a: Box, b: Box): boolean {
   );
 }
 
-/** Ожидание стабилизации канвы: раскладка, перетрассировка стрелок, «вместить». */
+/** Ожидание стабилизации канвы: раскладка, перетрассировка стрелок,
+ *  «вместить» — два замера через интервал больше любого конвейера кадра. */
 async function waitCanvasStable(page: Page): Promise<void> {
   await expect
     .poll(
       async () => {
         const a = await readBoxes(page);
-        await page.waitForTimeout(300);
+        await page.waitForTimeout(350);
         const b = await readBoxes(page);
         return JSON.stringify(a) === JSON.stringify(b);
       },
-      { timeout: 20000, intervals: [500, 1000] },
+      { timeout: 20000, intervals: [350] },
     )
     .toBe(true);
 }

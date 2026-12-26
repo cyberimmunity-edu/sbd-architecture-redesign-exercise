@@ -6,6 +6,8 @@
 
 import { expect, test } from '@playwright/test';
 
+import { waitAutosaveSaved } from './helpers/stable-waits';
+
 async function dropCard(page: import('@playwright/test').Page, cardId: string, blockId: string) {
   const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
   const card = page.getByTestId(`pool-card-${cardId}`);
@@ -35,8 +37,8 @@ test('Э-07: после перезагрузки состояния, стоим�
   // link 200 (ДДБПЦД) + plan 240 (ДДБПЦД) + drive 45 (ДДБ) + perc 1 (НДБ) = 486.
   await expect(page.getByTestId('summary-bar')).toContainText('C_системы: 486');
 
-  // Автосохранение отложено до 1 с (Ф-22) — даём дебаунсу завершиться.
-  await page.waitForTimeout(1300);
+  // Автосохранение (дебаунс, Ф-22) записало модель — можно перезагружать.
+  await waitAutosaveSaved(page);
 
   await page.reload();
   await expect(page.locator('.react-flow__node')).toHaveCount(9);

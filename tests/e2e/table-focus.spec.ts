@@ -7,6 +7,8 @@
  */
 
 import { expect, test } from '@playwright/test';
+
+import { waitViewportSettled } from './helpers/stable-waits';
 import { APP_VERSION } from '../../src/engine/types';
 
 /** Экранирование спецсимволов регэкспа (версия содержит точки). */
@@ -82,7 +84,8 @@ test('клик по строке ДВБ фокусирует канву на д�
   const before = await viewport.getAttribute('style');
 
   await row.click();
-  await page.waitForTimeout(600); // длительность анимации setCenter — 420 мс
+  // Анимация setCenter (420 мс) завершилась — вид устоялся.
+  await waitViewportSettled(page);
 
   // Вид изменился: диаграмма центрирована на домене и укрупнена.
   const after = await viewport.getAttribute('style');

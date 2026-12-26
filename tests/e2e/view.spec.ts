@@ -12,6 +12,8 @@
 
 import { expect, test } from '@playwright/test';
 
+import { waitAutosaveSaved, waitBoxSettled, waitViewportSettled } from './helpers/stable-waits';
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.clear());
@@ -33,17 +35,10 @@ async function dropCard(page: import('@playwright/test').Page, cardId: string, b
   await card.dispatchEvent('dragend', { dataTransfer });
 }
 
-/** Ожидание стабилизации прямоугольника элемента (канва дособирается —
- *  fitView после монтирования; иначе клик разрывается перемещением рамки). */
-async function waitBoxStable(locator: import('@playwright/test').Locator): Promise<void> {
-  let prev: string | null = null;
-  for (let i = 0; i < 40; i += 1) {
-    const cur = JSON.stringify(await locator.boundingBox());
-    if (prev !== null && cur === prev) return;
-    prev = cur;
-    await locator.page().waitForTimeout(200);
-  }
-}
+/** Ожидание стабилизации прямоугольника элемента — общее
+ *  waitBoxSettled (helpers): канва дособирается — fitView после
+ *  монтирования; иначе клик разрывается перемещением рамки. */
+const waitBoxStable = waitBoxSettled;
 
 /** Трансформация узла канвы «x,y» — для сравнения позиций до/после раскладки. */
 async function nodeTransform(page: import('@playwright/test').Page, id: string): Promise<string> {
@@ -133,11 +128,11 @@ test('мини-навигатор и кнопки масштаба с видим
   const viewport = page.locator('.react-flow__viewport');
   const before = await viewport.getAttribute('style');
   await page.getByTestId('zoom-in').click();
-  await page.waitForTimeout(400);
+  await waitViewportSettled(page);
   const after = await viewport.getAttribute('style');
   expect(after).not.toBe(before);
   await page.getByTestId('fit-view').click();
-  await page.waitForTimeout(450);
+  await waitViewportSettled(page);
   await expect(viewport).toBeVisible();
 });
 
@@ -237,7 +232,7 @@ test('высота области «Цели безопасности» изме
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + 160, { steps: 20 });
   await page.mouse.up();
-  await page.waitForTimeout(300);
+  await waitBoxSettled(goalsPanel);
 
   const heightAfter = (await goalsPanel.boundingBox())?.height ?? 0;
   expect(heightAfter).toBeLessThan(heightBefore);
@@ -245,7 +240,7 @@ test('высота области «Цели безопасности» изме
   // Пропорции запоминаются: после перезагрузки области остаются сжатыми.
   await page.reload();
   await expect(goalsPanel).toBeVisible();
-  await page.waitForTimeout(300);
+  await waitBoxSettled(goalsPanel);
   const heightReloaded = (await goalsPanel.boundingBox())?.height ?? 0;
   expect(Math.abs(heightReloaded - heightAfter)).toBeLessThanOrEqual(6);
 });
@@ -284,7 +279,7 @@ test('плашка названия целевой системы в право�
   await expect(plate).toContainText('Автономный коммунальный робот');
 
   // Автосохранение (localStorage) хранит название в модели архитектуры.
-  await page.waitForTimeout(600);
+  await waitAutosaveSaved(page);
   const saved = await page.evaluate(() =>
     JSON.parse(window.localStorage.getItem('skib-lab-state-v1') as string).architecture?.system
       ?.name,

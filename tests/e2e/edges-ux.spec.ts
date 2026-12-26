@@ -7,6 +7,8 @@
 
 import { expect, test } from '@playwright/test';
 
+import { waitBoxSettled } from './helpers/stable-waits';
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.clear());
@@ -18,23 +20,11 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.react-flow__edge')).toHaveCount(9);
 });
 
-/** БoundingBox после остановки начальной подгонки вида (fitView). */
+/** BoundingBox после остановки начальной подгонки вида (fitView) —
+ *  общее waitBoxSettled (helpers/stable-waits), возвращает устоявшийся box. */
 async function stableBox(page: import('@playwright/test').Page, locator: import('@playwright/test').Locator) {
-  let prev = await locator.boundingBox();
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    await page.waitForTimeout(150);
-    const next = await locator.boundingBox();
-    if (
-      prev && next &&
-      Math.abs(prev.x - next.x) < 0.5 &&
-      Math.abs(prev.y - next.y) < 0.5 &&
-      Math.abs(prev.width - next.width) < 0.5
-    ) {
-      return next;
-    }
-    prev = next;
-  }
-  return prev;
+  await waitBoxSettled(locator);
+  return (await locator.boundingBox())!;
 }
 
 async function dragFromHandleToNode(

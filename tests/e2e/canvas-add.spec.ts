@@ -11,6 +11,8 @@
 
 import { expect, test } from '@playwright/test';
 
+import { waitBoxSettled } from './helpers/stable-waits';
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.clear());
@@ -26,17 +28,10 @@ async function canvasTransform(page: import('@playwright/test').Page): Promise<s
   return (await page.locator('.react-flow__viewport').getAttribute('style')) ?? '';
 }
 
-/** Ожидание стабилизации прямоугольника узла (канва дособирается — зум/уплотнение
- *  с анимацией; иначе клик разрывается перемещением узла). Как в view.spec. */
-async function waitNodeStable(locator: import('@playwright/test').Locator): Promise<void> {
-  let prev: string | null = null;
-  for (let i = 0; i < 40; i += 1) {
-    const cur = JSON.stringify(await locator.boundingBox());
-    if (prev !== null && cur === prev && prev !== 'null') return;
-    prev = cur;
-    await locator.page().waitForTimeout(200);
-  }
-}
+/** Ожидание стабилизации прямоугольника узла — общее waitBoxSettled
+ *  (helpers/stable-waits): канва дособирается — зум/уплотнение с анимацией;
+ *  иначе клик разрывается перемещением узла. */
+const waitNodeStable = waitBoxSettled;
 
 test('T-E-01 (спецификация 014, Issue #27): из канвы создаются домен, внешняя система и ЛГ', async ({
   page,

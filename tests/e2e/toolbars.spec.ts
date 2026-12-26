@@ -10,6 +10,8 @@
 
 import { expect, test } from '@playwright/test';
 
+import { waitBoxSettled } from './helpers/stable-waits';
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.localStorage.clear());
@@ -74,8 +76,8 @@ test('автоскрытие тулбаров — сворачивание в п
   // Курсор остаётся над зоной после клика — уводим его, зона сворачивается.
   await page.mouse.move(640, 420);
   await expect(zone).toHaveAttribute('data-collapsed', 'true');
-  // Анимация сворачивания 200 мс — ждём завершения до замера высоты.
-  await page.waitForTimeout(350);
+  // Анимация сворачивания (200 мс) завершилась — высота устоялась.
+  await waitBoxSettled(zone);
   // Без наведения зона свёрнута в полоску ~12 px, тулбары не видны.
   const collapsed = (await zone.boundingBox())!;
   expect(collapsed.height).toBeLessThan(20);
@@ -160,11 +162,9 @@ test('перетаскивание тулбара меняет порядок и
   const grip = page.locator('[data-testid="toolbar-edit"] [title="Перетащите, чтобы переместить тулбар"]');
   await grip.focus();
   await page.keyboard.press('Space');
-  await page.waitForTimeout(200);
+  await expect(page.locator('[data-testid="toolbar-mode"]')).toBeVisible();
   await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(200);
   await page.keyboard.press('Space');
-  await page.waitForTimeout(300);
   await expect(firstToolbar).toHaveAttribute('data-testid', 'toolbar-mode');
   // Раскладка сохранена в localStorage и восстанавливается после перезагрузки.
   const stored = await page.evaluate(() => window.localStorage.getItem('skib-appearance-v1'));

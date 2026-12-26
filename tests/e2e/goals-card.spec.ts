@@ -13,6 +13,7 @@
  */
 
 import { expect, test } from '@playwright/test';
+import { waitViewportSettled } from './helpers/stable-waits';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -108,7 +109,8 @@ test('клик по цели подгоняет масштаб — критич�
   const before = await viewport.getAttribute('style');
 
   await page.getByTestId('goal-card-g-cmd').click();
-  await page.waitForTimeout(600); // длительность анимации setViewport — 420 мс
+  // Анимация вмещения (setViewport 420 мс) завершилась — вид устоялся.
+  await waitViewportSettled(page);
 
   // Вид изменился: масштаб подогнан под охватывающий прямоугольник
   // критичных доменов цели.
@@ -121,10 +123,12 @@ test('клик по цели подгоняет масштаб — критич�
   // Цель без размещённых обязательных функций масштаб не меняет
   // (g-safe: обязательная fn-estop осталась в пуле — критичных доменов нет).
   await page.getByTestId('fit-view').click();
-  await page.waitForTimeout(600);
+  await waitViewportSettled(page);
   const fitStyle = await viewport.getAttribute('style');
   await page.getByTestId('goal-card-g-safe').click();
-  await page.waitForTimeout(600);
+  // Критичных доменов нет — вид обязан остаться прежним. Radix-подсветка
+  // не трогает viewport: достаточно дождаться карточки ЦБ в инспекторе.
+  await expect(page.getByTestId('goal-inspector')).toBeVisible();
   expect(await viewport.getAttribute('style')).toBe(fitStyle);
   await expect(page.locator('[data-block-id="blk-link"]')).toHaveAttribute('data-flash', 'false');
 });
@@ -132,20 +136,20 @@ test('клик по цели подгоняет масштаб — критич�
 test('клик по функции в карточке ЦБ — фокус на домене размещения', async ({ page }) => {
   await placeCard(page, 'fn-auth', 'blk-link');
   await page.getByTestId('goal-card-g-cmd').click();
-  // Ждём завершения вмещения — иначе «до» поймает промежуточный кадр анимации.
-  await page.waitForTimeout(600);
+  // Вмещение завершилось — иначе «до» поймает промежуточный кадр анимации.
+  await waitViewportSettled(page);
   await expect(page.locator('[data-block-id="blk-link"]')).toHaveAttribute('data-flash', 'true');
 
   // После вмещения домен уже в центре — уводим вид кнопкой «−»,
   // чтобы фокус по функции был заметен.
   await page.getByTestId('zoom-out').click();
   await page.getByTestId('zoom-out').click();
-  await page.waitForTimeout(500);
+  await waitViewportSettled(page);
 
   const viewport = page.locator('.react-flow__viewport');
   const before = await viewport.getAttribute('style');
   await page.getByTestId('goal-fn-fn-auth').click();
-  await page.waitForTimeout(600);
+  await waitViewportSettled(page);
 
   // Карточка функции открылась, домен размещения в центре диаграммы
   // (вид изменился) и подсвечен голубым кольцом.
@@ -155,7 +159,6 @@ test('клик по функции в карточке ЦБ — фокус на 
 
   // Функция в пуле домена не имеет — фокус не уводится, карточка открывается.
   await page.getByTestId('goal-card-g-cmd').click();
-  await page.waitForTimeout(600);
   await page.getByTestId('goal-fn-fn-sanitize').click();
   await expect(page.getByTestId('inspector-panel')).toContainText('Карточка функции');
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveAttribute('data-flash', 'false');
@@ -167,7 +170,7 @@ test('клик по размещённой карточке в пуле — фо
   const viewport = page.locator('.react-flow__viewport');
   const before = await viewport.getAttribute('style');
   await page.getByTestId('pool-card-fn-auth').click();
-  await page.waitForTimeout(600);
+  await waitViewportSettled(page);
 
   // Карточка выбрана (инспектор), домен в центре и подсвечен.
   await expect(page.getByTestId('inspector-panel')).toContainText('Карточка функции');
@@ -180,7 +183,6 @@ test('клик по размещённой карточке в пуле — фо
   // Клик по карточке из пула (не размещённой) — без подсветки и без фокуса.
   const untouched = await viewport.getAttribute('style');
   await page.getByTestId('pool-card-fn-estop').click();
-  await page.waitForTimeout(500);
   await expect(page.getByTestId('inspector-panel')).toContainText('Карточка функции');
   expect(await viewport.getAttribute('style')).toBe(untouched);
 });

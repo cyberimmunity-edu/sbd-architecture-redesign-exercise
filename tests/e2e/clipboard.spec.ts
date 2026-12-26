@@ -18,6 +18,8 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { waitAutosaveSaved } from './helpers/stable-waits';
+
 interface Box {
   x: number;
   y: number;
@@ -25,12 +27,12 @@ interface Box {
   height: number;
 }
 
-/** Архитектура из автосохранения (дебаунс 300 мс — пауза перед чтением). */
+/** Архитектура из автосохранения: ждём записи дебаунса, не паузу. */
 async function readArch(page: Page): Promise<{
   blocks: Array<{ id: string; groupId?: string; position?: { x: number; y: number } }>;
   groups: Array<{ id: string; parentId?: string; name: string }>;
 }> {
-  await page.waitForTimeout(600);
+  await waitAutosaveSaved(page);
   return page.evaluate(() => {
     const raw = window.localStorage.getItem('skib-lab-state-v1');
     const arch = JSON.parse(raw as string).architecture;
