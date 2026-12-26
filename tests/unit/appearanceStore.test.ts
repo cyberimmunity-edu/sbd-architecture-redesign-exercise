@@ -152,10 +152,54 @@ describe('Хранилище настроек оформления (v0.02.02)', 
     );
     useAppearanceStore.getState().hydrate();
     const state = useAppearanceStore.getState();
-    expect(state.toolbarOrder).toEqual(['io']);
+    // Б-1: частичный порядок нормализуется до полного ('io' — первый),
+    // неизвестные идентификаторы отброшены.
+    expect(state.toolbarOrder).toEqual(['io', 'edit', 'mode', 'validate', 'settings']);
     expect(state.toolbarHidden).toEqual(['mode']);
     expect(state.iconOnly).toBe(false);
     expect(state.autoHidePanels).toBe(false);
+  });
+
+  it('Б-1: частичный toolbarOrder из старой версии дополняется до полного, пользовательский порядок сохранён', () => {
+    const storage = (globalThis as unknown as { window: { localStorage: MemoryStorage } }).window.localStorage;
+    // Данные, записанные версией с двумя тулбарами (например, до появления
+    // «Режима»/«Валидации»/«Настроек»): без нормализации последние три
+    // группы молча исчезали из TopBar (рендер строго по toolbarOrder).
+    storage.setItem(KEY, JSON.stringify({ toolbarOrder: ['io', 'edit'] }));
+    useAppearanceStore.getState().hydrate();
+    const state = useAppearanceStore.getState();
+    // Сохранённый пользовательский порядок сохранён, потерянные группы —
+    // в конце в порядке умолчания.
+    expect(state.toolbarOrder).toEqual(['io', 'edit', 'mode', 'validate', 'settings']);
+    // Повторная запись после нормализации остаётся полной (идемпотентность).
+    useAppearanceStore.getState().setToolbarOrder(state.toolbarOrder);
+    expect(JSON.parse(storage.getItem(KEY)!).toolbarOrder).toEqual([
+      'io',
+      'edit',
+      'mode',
+      'validate',
+      'settings',
+    ]);
+    // Пустой массив в хранилище — отдаётся полный порядок по умолчанию.
+    resetStore();
+    storage.setItem(KEY, JSON.stringify({ toolbarOrder: [] }));
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().toolbarOrder).toEqual(DEFAULT_TOOLBAR_ORDER);
+    // Полный сохранённый порядок с дубликатом — дубликат отброшен,
+    // обратная совместимость: относительный порядок не изменился.
+    resetStore();
+    storage.setItem(
+      KEY,
+      JSON.stringify({ toolbarOrder: ['settings', 'io', 'io', 'mode', 'edit', 'validate'] }),
+    );
+    useAppearanceStore.getState().hydrate();
+    expect(useAppearanceStore.getState().toolbarOrder).toEqual([
+      'settings',
+      'io',
+      'mode',
+      'edit',
+      'validate',
+    ]);
   });
 
   it('Старая запись без canvasLabelMode сохраняет режим wrap по умолчанию', () => {
