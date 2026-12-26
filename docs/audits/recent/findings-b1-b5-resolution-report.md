@@ -25,7 +25,7 @@
 | Объект | Live-состояние | Основание / CI |
 |---|---|---|
 | main | `16db2b4`; версия **0.03.02r** | PR #70 смержен; merge commit `16db2b4`; CI PR #70 success, run [51912026210](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51912026210) |
-| PR #60 / Б-3 | открыт; HEAD `ac86821`; base SHA `f680974` (main до PR #70); GitHub сообщает `mergeable=false` | CI на текущем HEAD ещё выполнялся: run [51912367789](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51912367789). В ветке подтверждена версия **0.03.02s** во всех пяти источниках. Причина `mergeable=false` после продвижения main до #70 отдельно не доказана; не называть это подтверждённым конфликтом кода. |
+| PR #60 / Б-3 | открыт; HEAD `ac86821`; base SHA `f680974` (отстаёт от текущего main `16db2b4`); GitHub сообщает `mergeable=true` | CI на текущем HEAD ещё выполнялся: run [51912367789](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51912367789). В ветке подтверждена версия **0.03.02s** во всех пяти источниках. GitHub на последней проверке не сообщает о конфликте слияния; CI текущего HEAD ещё выполняется. |
 | PR #63 / Б-1 | открыт; HEAD `4e6131f`; base SHA `3b9f51e`; `mergeable=false` | CI success на этом HEAD, run [51909013027](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51909013027); base отстаёт от текущего main. Ветка содержит версию **0.03.02s**. |
 | PR #64 / Б-4 и аддендум | открыт; HEAD `055d346`; base SHA `3b9f51e`; `mergeable=false` | CI success на этом HEAD, run [51907078683](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51907078683); base отстаёт от текущего main. Изменения claims/§3.5 не вошли в main. |
 | PR #61 / полный аудит | открыт; HEAD `954eea7`; base SHA `4cbe3e3`; `mergeable=false` | CI success на исходном HEAD, run [51621916113](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51621916113). Полный файл аудита остаётся только в PR-ветке и отсутствует в main; в main находится только сводный отчёт #69. Аддендум PR #64 также отсутствует в main. |
@@ -49,8 +49,8 @@ ChatGPT по Issue #36 всё ещё имеют статус «активно».
 вердикт первоначального отчёта «закрыт документально» описывает подготовленный
 diff PR #64, а не состояние main.
 
-**Границы проверки.** `mergeable=false` — текущий ответ GitHub для PR #60/#61/#63/#64;
-сам по себе он не доказывает конкретный конфликт файлов. Для #60 CI на HEAD
+**Границы проверки.** GitHub сообщает `mergeable=true` для PR #60 и `mergeable=false` для PR #61/#63/#64;
+ни один из этих флагов сам по себе не устанавливает причину отставания ветки. Для #60 CI на HEAD
 ac86821 был `in_progress` при проверке; для #63/#64/#61 приведены успешные,
 но исторические CI runs на указанных HEAD. Merge/close/rebase здесь не выполнялись.
 
@@ -60,7 +60,7 @@ ac86821 был `in_progress` при проверке; для #63/#64/#61 при�
 |---|---|---|---|---|
 | Б-1 | `hydrate()` применял сохранённый `toolbarOrder` без нормализации полноты — частичный порядок бесшумно скрывал тулбары | `normalizeToolbarOrder` в общем пути `hydrate`+`setToolbarOrder` + unit-регресс | **PR #63** (HEAD `4e6131f`, base `3b9f51e`) | **Фикс в открытом PR; не в main; base устарел, GitHub mergeable=false** |
 | Б-2 | 95 фиксированных `waitForTimeout` в E2E (59 — sequences.spec.ts); под параллельной нагрузкой 3 failed + 9 flaky | Issue с классификацией замен, стратегией и измеримыми AC; массовая замена — отдельная задача | **Issue #66** (создана, открыта) | **Не выполнено — открытая зависимость** |
-| Б-3 | Гонка exit-анимаций Radix: немедленное переоткрытие dropdown-меню ловит unmount закрывающегося слоя | Фикс в общей обёртке `dropdown-menu.tsx` (не дублируется здесь) | **PR #60** (#57, HEAD `ac86821`, base `f680974`) | **Фикс в открытом PR; CI текущего HEAD выполняется; GitHub mergeable=false** |
+| Б-3 | Гонка exit-анимаций Radix: немедленное переоткрытие dropdown-меню ловит unmount закрывающегося слоя | Фикс в общей обёртке `dropdown-menu.tsx` (не дублируется здесь) | **PR #60** (#57, HEAD `ac86821`, base `f680974`) | **Фикс в открытом PR; CI текущего HEAD выполняется; GitHub mergeable=true** |
 | Б-4 | 7 claims-строк ChatGPT по #36 оставались «активно» при закрытой issue и смерженном PR #39 | Освобождение строк и актуализация §3.5 подготовлены в PR #64 | **PR #64** (HEAD `055d346`, base `3b9f51e`) | **Не закрыт в main: PR открыт, изменения не смержены; строки всё ещё «активно»** |
 | Б-5 | `console.warn` «Missing resize handle for PanelGroup» из dev-бандла react-resizable-panels | Без изменения кода: вердикт harmless by design, перепроверено на двух базах | **PR #64** (коммит `055d346`) | **Закрыт аудитом (без правки кода)** |
 
@@ -254,7 +254,7 @@ passive panel) или локальная обёртка над PanelGroup в о�
    GitHub сообщает `mergeable=false`; требуется обновление ветки, повторная
    проверка diff/CI и ревью. Не считать исправление уже включённым в main.
 3. **PR #60 (Б-3)** — фикс готов в ветке; PR открыт, base отстаёт от main после
-   PR #70, GitHub сообщает `mergeable=false`; текущий CI run 51912367789
+   PR #70, GitHub сообщает `mergeable=true`; текущий CI run 51912367789
    выполнялся на момент снимка. Причина mergeability не установлена.
 4. **PR #64 (Б-4)** — claims/§3.5 исправлены только в PR-ветке; main всё ещё
    содержит семь активных claims. PR открыт, base устарел, mergeable=false.
@@ -276,6 +276,6 @@ passive panel) или локальная обёртка над PanelGroup в о�
 |---|---|---|---|
 | Б-1 | **Исправление в PR, не в main** | PR #63 (`4e6131f`, base `3b9f51e`) | CI success на старом HEAD, run 51909013027; требуется обновление ветки |
 | Б-2 | **Не исправлено** — открытая зависимость | Issue #66 (открыта) | замер аудита: 3 failed + 9 flaky под нагрузкой; замена не начата |
-| Б-3 | **Исправление в PR, не в main** | PR #60 (`ac86821`, #57; base `f680974`) | CI 51912367789 был in progress; GitHub mergeable=false; version `s` совпадает с PR #63 |
+| Б-3 | **Исправление в PR, не в main** | PR #60 (`ac86821`, #57; base `f680974`) | CI 51912367789 был in progress; GitHub mergeable=true; version `s` совпадает с PR #63 |
 | Б-4 | **Не закрыт в main** | PR #64 (`055d346`, `b721a8b`) | CI success на старом HEAD, run 51907078683; claims в main всё ещё «активно» |
 | Б-5 | **Аудиторский вердикт зафиксирован**; код не менялся | Сводный отчёт #69 в main | Историческая проверка на main `3b9f51e`: предупреждение dev-only; повторная проверка после #70 не выполнялась |
