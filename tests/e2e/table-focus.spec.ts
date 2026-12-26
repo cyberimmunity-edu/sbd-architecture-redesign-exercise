@@ -74,19 +74,35 @@ test('наведение на строку ДВБ подсвечивает до�
   await expect(minimapHighlight).toHaveCount(0);
 });
 
+/** Устоявшийся transform канвы: два последовательных чтения совпадают —
+ *  анимация fitView/setCenter (≈420 мс) завершилась. */
+async function settledViewportStyle(page: import('@playwright/test').Page): Promise<string> {
+  const viewport = page.locator('.react-flow__viewport');
+  let prev: string | null = null;
+  await expect
+    .poll(async () => {
+      const cur = await viewport.getAttribute('style');
+      const stable = prev !== null && cur === prev;
+      prev = cur;
+      return stable;
+    })
+    .toBe(true);
+  return prev!;
+}
+
 test('клик по строке ДВБ фокусирует канву на домене и выбирает его', async ({ page }) => {
   await dropCard(page, 'fn-sanitize', 'blk-plan');
   const row = page.getByTestId('dvb-row-blk-plan');
 
   const viewport = page.locator('.react-flow__viewport');
-  const before = await viewport.getAttribute('style');
+  // База устойчива (fitView при монтировании завершился).
+  const before = await settledViewportStyle(page);
 
   await row.click();
-  await page.waitForTimeout(600); // длительность анимации setCenter — 420 мс
 
-  // Вид изменился: диаграмма центрирована на домене и укрупнена.
-  const after = await viewport.getAttribute('style');
-  expect(after).not.toBe(before);
+  // Вид изменился: диаграмма центрирована на домене и укрупнена
+  // (анимация setCenter меняла transform — опрос до изменения).
+  await expect.poll(async () => viewport.getAttribute('style')).not.toBe(before);
   // Домен выбран: класс selected на узле канвы (выделение из хранилища).
   await expect(page.locator('.react-flow__node[data-id="blk-plan"]')).toHaveClass(/selected/);
   // Инспектор показывает выбранный домен.

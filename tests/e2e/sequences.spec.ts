@@ -42,9 +42,10 @@ test.beforeEach(async ({ page }) => {
 /** Загрузка ДАП сквозного сценария (22 блока: 18 внутренних, 4 внешние). */
 async function loadDap22(page: Page) {
   await page.getByTestId('file-state').setInputFiles(resolve(FIXTURES, 'vessel-full/state.yaml'));
-  await page.waitForTimeout(600);
+  // Импорт завершён — на канве ДАП все 22 блока фикстуры + рамка периметра
+  // (до перехода в режим ДП: жесты ниже читают карточки именно этого проекта).
+  await expect(page.locator('.react-flow__node')).toHaveCount(23);
   await page.getByTestId('mode-sequence').click();
-  await page.waitForTimeout(300);
   await expect(page.getByTestId('seq-left-panel')).toBeVisible();
 }
 
@@ -74,7 +75,9 @@ async function gestureArrow(page: Page, fromId: string, toId: string, row?: numb
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, y, { steps: 10 });
   await page.mouse.up();
-  await page.waitForTimeout(300);
+  // Жест обработан: новая стрелка появилась в DOM. Следующий жест вычисляет
+  // строку вставки по текущему числу стрелок — счётчик обязан быть свежим.
+  await expect(page.locator('[data-testid^="seq-arrow-a-"]')).toHaveCount(count + 1);
 }
 
 /** Сброс карточки домена из набора на канву в долю ширины канвы.
@@ -97,7 +100,8 @@ async function dragDomain(page: Page, blockId: string, fraction: number) {
   await page.getByTestId('seq-canvas').dispatchEvent('dragover', { dataTransfer, clientX, clientY });
   await page.getByTestId('seq-canvas').dispatchEvent('drop', { dataTransfer, clientX, clientY });
   await card.dispatchEvent('dragend', { dataTransfer });
-  await page.waitForTimeout(400);
+  // Drop обработан — линия жизни домена появилась на канве.
+  await expect(page.getByTestId(`seq-lifeline-header-${blockId}`)).toBeVisible();
 }
 
 test('T-U-01: переключение режимов сохраняет данные; кнопки ДАП отключены в режиме ДП', async ({ page }) => {
@@ -108,25 +112,20 @@ test('T-U-01: переключение режимов сохраняет дан�
   // Опция «Цвета из ДАП» видна в режиме ДП и скрыта в режиме ДАП.
   await expect(page.getByTestId('seq-colors-toggle')).toBeVisible();
   await page.getByTestId('mode-architecture').click();
-  await page.waitForTimeout(300);
   await expect(page.getByTestId('add-domain')).toBeEnabled();
   await expect(page.getByTestId('seq-colors-toggle')).toHaveCount(0);
   // Возврат в ДП — данные не потеряны.
   await page.getByTestId('mode-sequence').click();
   await page.getByTestId('seq-create').click();
-  await page.waitForTimeout(300);
   await expect(page.getByTestId('seq-item-seq-1')).toBeVisible();
   await page.getByTestId('mode-architecture').click();
-  await page.waitForTimeout(300);
   await page.getByTestId('mode-sequence').click();
-  await page.waitForTimeout(300);
   await expect(page.getByTestId('seq-item-seq-1')).toBeVisible();
 });
 
 test('T-U-02: drag домена из набора создаёт линию жизни; повтор блокируется; набор — домены ДАП (П-12)', async ({ page }) => {
   await loadDap22(page);
   await page.getByTestId('seq-create').click();
-  await page.waitForTimeout(300);
   // Карточек в наборе — ровно 22 (все домены ДАП).
   await expect(page.locator('[data-testid^="seq-domain-card-"]')).toHaveCount(22);
   // Drag двух доменов на канву.
@@ -146,12 +145,10 @@ test('T-U-02: drag домена из набора создаёт линию жи
 test('T-U-03: удаление ДП с подтверждением (имя и число стрелок в диалоге)', async ({ page }) => {
   await loadDap22(page);
   await page.getByTestId('seq-create').click();
-  await page.waitForTimeout(300);
   await page.getByTestId('seq-delete-seq-1').click();
   await expect(page.locator('[role="alertdialog"]')).toContainText('ДП «Новая ДП»');
   await expect(page.locator('[role="alertdialog"]')).toContainText('0 стрелками');
   await page.getByRole('button', { name: 'Продолжить' }).click();
-  await page.waitForTimeout(300);
   await expect(page.getByTestId('seq-item-seq-1')).toHaveCount(0);
 });
 
@@ -181,11 +178,15 @@ test('T-U-04: стрелки обеих направленностей и self; 
   await page.mouse.move(first.x + first.width / 2, first.y + 4, { steps: 8 });
   await page.mouse.up();
   await page.keyboard.up('Alt');
-  await page.waitForTimeout(400);
-  const numbers = await page.locator('[data-testid^="seq-arrow-a-"]').evaluateAll((els) =>
-    els.map((el) => el.getAttribute('data-arrow-number')),
-  );
-  expect(numbers).toEqual(['1', '2', '3']);
+  // Перенос применён: нумерация сошлась к 1..3 (evaluateAll само не
+  // ретраится — опрашиваем до схождения).
+  await expect
+    .poll(async () =>
+      page.locator('[data-testid^="seq-arrow-a-"]').evaluateAll((els) =>
+        els.map((el) => el.getAttribute('data-arrow-number')),
+      ),
+    )
+    .toEqual(['1', '2', '3']);
   // После переноса первый элемент — бывшая третья стрелка (rev с ota на radio).
   const firstId = await page.locator('[data-testid^="seq-arrow-a-"]').first().getAttribute('data-testid');
   expect(firstId).toBe('seq-arrow-a-3');
@@ -205,7 +206,6 @@ test('T-U-05: блоки — цикл и условный блок с разде
   await page.getByTestId('seq-arrow-a-1').click();
   await page.getByTestId('seq-arrow-a-2').click({ modifiers: ['Shift'] });
   await page.getByTestId('seq-toolbar-loop').click();
-  await page.waitForTimeout(300);
   await expect(page.locator('[data-testid^="seq-block-frame-"]')).toHaveCount(1);
   await expect(page.locator('[data-block-kind="loop"]')).toHaveCount(1);
 
@@ -222,7 +222,6 @@ test('T-U-05: блоки — цикл и условный блок с разде
   await page.fill('[data-testid="seq-cond-then"]', 'нормальное обновление');
   await page.fill('[data-testid="seq-cond-else"]', 'нарушение подлинности');
   await page.getByTestId('seq-cond-apply').click();
-  await page.waitForTimeout(300);
   await expect(page.locator('[data-block-kind="cond"]')).toHaveCount(1);
   await expect(page.locator('[data-testid^="seq-block-else-divider-"]')).toHaveCount(1);
 
@@ -235,19 +234,20 @@ test('T-U-05: блоки — цикл и условный блок с разде
 
   // Разгруппировка цикла — стрелки остаются.
   await page.locator('[data-testid^="seq-block-label-"]').first().click();
-  await page.waitForTimeout(200);
+  // Инспектор показывает выбранный блок («Цикл») — разгруппировка
+  // применяется именно к нему, а не к предыдущему выбору.
+  await expect(page.getByTestId('seq-inspector-block')).toContainText('Цикл');
   await page.getByTestId('seq-ungroup').click();
-  await page.waitForTimeout(200);
   await expect(page.locator('[data-block-kind="loop"]')).toHaveCount(0);
   await expect(page.locator('[data-testid^="seq-arrow-a-"]')).toHaveCount(4);
 
   // Удаление условного блока со стрелками (с подтверждением).
   await page.locator('[data-block-kind="cond"] [data-testid^="seq-block-label-"]').click();
-  await page.waitForTimeout(200);
+  // Инспектор переключился на условный блок.
+  await expect(page.getByTestId('seq-inspector-block')).toContainText('Условный блок');
   await page.getByTestId('seq-delete-block').click();
   await expect(page.locator('[role="alertdialog"]')).toContainText('подлинность подтверждена');
   await page.getByRole('button', { name: 'Продолжить' }).click();
-  await page.waitForTimeout(300);
   await expect(page.locator('[data-testid^="seq-arrow-a-"]')).toHaveCount(2);
 });
 
@@ -259,23 +259,18 @@ test('T-U-06: валидация — расхождение направлени
   await dragDomain(page, 'blk-ota', 0.6);
   await gestureArrow(page, 'blk-ota', 'blk-radio');
   await page.getByTestId('seq-check').click();
-  await page.waitForTimeout(300);
   await expect(page.getByTestId('seq-validation-table')).toContainText('E-601');
   await expect(page.getByTestId('seq-validation-table')).toContainText('06. Подсистема OTA-обновления → 10. Радиосвязь');
   // Кнопка исправления появляется и применяется глобально.
   await page.getByTestId('seq-add-missing-edges').click();
-  await page.waitForTimeout(300);
   // После исправления E-601 нет: кнопка исчезла, осталась информационная секция W-008.
   await expect(page.getByTestId('seq-add-missing-edges')).toHaveCount(0);
   await expect(page.locator('[data-testid="seq-validation"]')).toContainText('Неиспользуемые домены');
   await expect(page.locator('[data-testid="seq-validation"]')).toContainText('W-008');
   // Связь появилась на ДАП в правильном направлении.
   await page.getByTestId('mode-architecture').click();
-  await page.waitForTimeout(400);
   await page.getByTestId('mode-sequence').click();
-  await page.waitForTimeout(300);
   await page.getByTestId('seq-check').click();
-  await page.waitForTimeout(300);
   // Таблицы расхождений нет и после смены режима.
   await expect(page.getByTestId('seq-validation-table')).toHaveCount(0);
 });
@@ -284,7 +279,6 @@ test('T-U-07: импорт/экспорт sequences.yaml и PlantUML — кру�
   await loadDap22(page);
   // Импорт sequences.yaml образца (обе ДП).
   await page.getByTestId('file-sequences').setInputFiles(resolve(FIXTURES, 'vessel/sequences.yaml'));
-  await page.waitForTimeout(600);
   await expect(page.getByTestId('seq-item-seq-1')).toContainText('Удалённое обновление прошивки');
   await expect(page.getByTestId('seq-item-seq-1')).toContainText('9 лин./13 стрел.');
   await expect(page.getByTestId('seq-item-seq-2')).toContainText('12 лин./21 стрел.');
@@ -309,7 +303,6 @@ test('T-U-07: импорт/экспорт sequences.yaml и PlantUML — кру�
   expect(yamlText).toContain('elseFrom: a-9');
 
   await page.getByTestId('file-sequences').setInputFiles(yamlPath!);
-  await page.waitForTimeout(600);
   await expect(page.getByTestId('seq-item-seq-1')).toContainText('13 стрел.');
 
   // Экспорт PlantUML выбранной ДП → файл «Удалённое обновление прошивки.puml».
@@ -327,7 +320,6 @@ test('T-U-07: импорт/экспорт sequences.yaml и PlantUML — кру�
   // Обратный импорт PlantUML добавляет третью ДП; имя берётся из title
   // экспорта (v0.03.01e): «Удалённое обновление прошивки».
   await page.getByTestId('file-seq-puml').setInputFiles((await pumlFile.path())!);
-  await page.waitForTimeout(600);
   await expect(page.getByTestId('seq-item-seq-3')).toContainText('Удалённое обновление прошивки');
   await expect(page.getByTestId('seq-item-seq-3')).toContainText('13 стрел.');
 });
@@ -335,7 +327,6 @@ test('T-U-07: импорт/экспорт sequences.yaml и PlantUML — кру�
 test('T-U-07b: экспорт всех ДП одним файлом PlantUML → обратный импорт обеих', async ({ page }) => {
   await loadDap22(page);
   await page.getByTestId('file-sequences').setInputFiles(resolve(FIXTURES, 'vessel/sequences.yaml'));
-  await page.waitForTimeout(600);
   // Экспорт всех ДП одним файлом sequences.puml (склеенные диаграммы).
   const allDownload = page.waitForEvent('download');
   await page.getByTestId('seq-export-puml-all').click();
@@ -348,7 +339,6 @@ test('T-U-07b: экспорт всех ДП одним файлом PlantUML →
   // Обратный импорт многодиаграммного файла добавляет обе ДП одной операцией;
   // имена уникализируются, так как исходные уже заняты.
   await page.getByTestId('file-seq-puml').setInputFiles((await allFile.path())!);
-  await page.waitForTimeout(600);
   await expect(page.getByTestId('seq-item-seq-3')).toContainText('Удалённое обновление прошивки 2');
   await expect(page.getByTestId('seq-item-seq-3')).toContainText('13 стрел.');
   await expect(page.getByTestId('seq-item-seq-4')).toContainText('Выполнение новой миссии 2');
@@ -358,9 +348,10 @@ test('T-U-07b: экспорт всех ДП одним файлом PlantUML →
 test('T-U-08: сквозной сценарий 9.1 — «Проверить ДП» без расхождений на ДАП сквозного сценария', async ({ page }) => {
   await loadDap22(page);
   await page.getByTestId('file-sequences').setInputFiles(resolve(FIXTURES, 'vessel/sequences.yaml'));
-  await page.waitForTimeout(600);
+  // Импорт завершён (вторая ДП на месте) — только после этого общий чек,
+  // иначе «нет расхождений» прошло бы на пустом проекте.
+  await expect(page.getByTestId('seq-item-seq-2')).toContainText('12 лин./21 стрел.');
   await page.getByTestId('seq-check').click();
-  await page.waitForTimeout(400);
   // E-601 нет: все стрелки обеих ДП опираются на связи ДАП (W-008 — информационно).
   await expect(page.getByTestId('seq-validation-table')).toHaveCount(0);
   await expect(page.getByTestId('seq-add-missing-edges')).toHaveCount(0);
@@ -375,21 +366,22 @@ test('T-U-09: опция «Цвета из ДАП» перекрашивает �
   await dragDomain(page, 'blk-radio', 0.6);
   await gestureArrow(page, 'ext-shore', 'blk-radio');
 
-  const headerColorBefore = await page.getByTestId('seq-lifeline-header-ext-shore').evaluate((el) => getComputedStyle(el).borderColor);
+  const headerColor = () =>
+    page.getByTestId('seq-lifeline-header-ext-shore').evaluate((el) => getComputedStyle(el).borderColor);
+  const headerColorBefore = await headerColor();
   await page.getByTestId('seq-colors-toggle').click();
-  await page.waitForTimeout(400);
-  const headerColorAfter = await page.getByTestId('seq-lifeline-header-ext-shore').evaluate((el) => getComputedStyle(el).borderColor);
-  expect(headerColorAfter).not.toBe(headerColorBefore);
-  // Доверенная внешняя — зелёная рамка.
-  expect(headerColorAfter).toContain('67, 160, 71');
+  // Доверенная внешняя — зелёная рамка (перекраска применяется ре-рендером —
+  // опрашиваем вычисленный стиль до целевого цвета ДАП).
+  await expect.poll(headerColor).toContain('67, 160, 71');
   // Стрелка из доверенного источника — зелёная.
-  const strokeColor = await page.locator('[data-testid^="seq-arrow-a-"] svg line').evaluate((el) => getComputedStyle(el).stroke);
-  expect(strokeColor).toContain('67, 160, 71');
+  await expect
+    .poll(async () =>
+      page.locator('[data-testid^="seq-arrow-a-"] svg line').evaluate((el) => getComputedStyle(el).stroke),
+    )
+    .toContain('67, 160, 71');
   // Выключение возвращает нейтральный вид.
   await page.getByTestId('seq-colors-toggle').click();
-  await page.waitForTimeout(400);
-  const headerColorNeutral = await page.getByTestId('seq-lifeline-header-ext-shore').evaluate((el) => getComputedStyle(el).borderColor);
-  expect(headerColorNeutral).toBe(headerColorBefore);
+  await expect.poll(headerColor).toBe(headerColorBefore);
 });
 
 test('T-U-10: регрессия ДАП не сломана — декомпозиция и перенумерация работают после режима ДП', async ({ page }) => {
@@ -398,14 +390,11 @@ test('T-U-10: регрессия ДАП не сломана — декомпоз
   await dragDomain(page, 'blk-radio', 0.35);
   // Возврат в ДАП: домены на канве с полными названиями.
   await page.getByTestId('mode-architecture').click();
-  await page.waitForTimeout(400);
   await expect(page.locator('.react-flow__node')).toHaveCount(23); // 22 блока + рамка периметра (фикстура vessel-full без ЛГ)
   await expect(page.locator('.react-flow__node').filter({ hasText: '01. ' }).first()).toBeVisible();
   // «+ Домен» — очередной номер 19 (после 18 внутренних).
   await page.getByTestId('add-domain').click();
-  await page.waitForTimeout(300);
   await page.getByTestId('mode-sequence').click();
-  await page.waitForTimeout(300);
   // Набор доменов содержит 23 карточки, включая новый домен с номером 19.
   await expect(page.locator('[data-testid^="seq-domain-card-"]')).toHaveCount(23);
   await expect(page.locator('[data-testid^="seq-domain-card-"]').filter({ hasText: '19. Новый домен' })).toHaveCount(1);
@@ -414,11 +403,9 @@ test('T-U-10: регрессия ДАП не сломана — декомпоз
 test('T-U-11: горячий фильтр «Набора доменов» отбирает карточки по подстроке (Ф-66)', async ({ page }) => {
   await loadDap22(page);
   await page.getByTestId('seq-create').click();
-  await page.waitForTimeout(200);
   await expect(page.locator('[data-testid^="seq-domain-card-"]')).toHaveCount(22);
   // Подстрока без учёта регистра: «радио» — Радиосвязь и Радиоэфир.
   await page.getByTestId('seq-domains-filter').fill('радио');
-  await page.waitForTimeout(200);
   const filtered = page.locator('[data-testid^="seq-domain-card-"]');
   await expect(filtered).toHaveCount(2);
   await expect(filtered.first()).toContainText('Радиосвязь');
@@ -436,7 +423,6 @@ test('T-U-11: горячий фильтр «Набора доменов» отб
 test('T-U-12: «Очистить ДП» с подтверждением — содержимое удаляется одним шагом истории (Ф-64)', async ({ page }) => {
   await loadDap22(page);
   await page.getByTestId('seq-create').click();
-  await page.waitForTimeout(200);
   // Для пустой ДП кнопка неактивна.
   await expect(page.getByTestId('seq-clear')).toBeDisabled();
   await dragDomain(page, 'blk-radio', 0.3);
@@ -445,17 +431,14 @@ test('T-U-12: «Очистить ДП» с подтверждением — со
   await expect(page.locator('[data-testid^="seq-arrow-a-"]')).toHaveCount(1);
   await expect(page.getByTestId('seq-clear')).toBeEnabled();
   await page.getByTestId('seq-clear').click();
-  await page.waitForTimeout(300);
   // Подтверждение: имя и счётчики содержимого.
   await expect(page.getByText('Очистить ДП?')).toBeVisible();
   await expect(page.getByTestId('seq-cond-dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Продолжить' }).click();
-  await page.waitForTimeout(400);
   await expect(page.getByTestId('seq-item-seq-1')).toContainText('0 лин./0 стрел.');
   await expect(page.locator('[data-testid^="seq-lifeline-header-"]')).toHaveCount(0);
   // Одна операция истории: Ctrl+Z возвращает линии жизни и стрелку.
   await page.keyboard.press('Control+z');
-  await page.waitForTimeout(400);
   await expect(page.locator('[data-testid^="seq-lifeline-header-"]')).toHaveCount(2);
   await expect(page.locator('[data-testid^="seq-arrow-a-"]')).toHaveCount(1);
 });
@@ -475,25 +458,21 @@ async function dropGoal(page: Page, goalId: string, x: number, y: number) {
   await page.getByTestId('seq-canvas').dispatchEvent('dragover', { dataTransfer, clientX, clientY });
   await page.getByTestId('seq-canvas').dispatchEvent('drop', { dataTransfer, clientX, clientY });
   await card.dispatchEvent('dragend', { dataTransfer });
-  await page.waitForTimeout(500);
 }
 
 test('T-U-13: набрасывание ЦБ — ДП по имени ЦБ, затем пополнение критичными доменами (Ф-65)', async ({ page }) => {
   await loadDap22(page);
   // ДП ещё нет: создаётся ДП с именем ЦБ и критичным доменом dom-5.
   await dropGoal(page, 'g-fw-authentic', 320, 220);
-  await page.waitForTimeout(500);
   await expect(page.getByTestId('seq-item-seq-1')).toContainText('Подлинность прошивок');
   await expect(page.getByTestId('seq-item-seq-1')).toContainText('1 лин./0 стрел.');
   await expect(page.getByTestId('seq-lifeline-header-dom-5')).toBeVisible();
   // Вторая ЦБ: критичный домен dom-7 добавляется в текущую ДП.
   await dropGoal(page, 'g-id-authentic', 520, 220);
-  await page.waitForTimeout(500);
   await expect(page.getByTestId('seq-item-seq-1')).toContainText('2 лин./0 стрел.');
   await expect(page.getByTestId('seq-lifeline-header-dom-7')).toBeVisible();
   // Каждый наброс ЦБ — один шаг истории: Ctrl+Z отменяет второе добавление.
   await page.keyboard.press('Control+z');
-  await page.waitForTimeout(400);
   await expect(page.getByTestId('seq-item-seq-1')).toContainText('1 лин./0 стрел.');
   await expect(page.getByTestId('seq-lifeline-header-dom-7')).toHaveCount(0);
 });
@@ -501,7 +480,6 @@ test('T-U-13: набрасывание ЦБ — ДП по имени ЦБ, за�
 test('T-U-14: вставка линии жизни в зазор между другими — индикатор и порядок', async ({ page }) => {
   await loadDap22(page);
   await page.getByTestId('seq-create').click();
-  await page.waitForTimeout(300);
   await dragDomain(page, 'blk-radio', 0.3);
   await dragDomain(page, 'blk-ota', 0.75);
   await expect(page.getByTestId('seq-lifeline-header-blk-radio')).toBeVisible();
@@ -528,7 +506,7 @@ test('T-U-14: вставка линии жизни в зазор между др
   await expect(page.getByTestId('seq-insert-marker')).toBeVisible();
   await canvasEl.dispatchEvent('drop', { dataTransfer, clientX: gapX, clientY: gapY });
   await card.dispatchEvent('dragend', { dataTransfer });
-  await page.waitForTimeout(400);
+  await expect(page.getByTestId('seq-lifeline-header-blk-nav')).toBeVisible();
 
   // Линия жизни встала между radio и ota, а не в конец: порядок по x
   // (позиции оцифровываются заново после вставки).
@@ -549,9 +527,10 @@ test('T-U-15: удаление связи ДАП, нужной стрелке Д
   await loadDap22(page);
   // Импорт ДП образца: стрелки опираются на связи ДАП (e-radio-ota и др.).
   await page.getByTestId('file-sequences').setInputFiles(resolve(FIXTURES, 'vessel/sequences.yaml'));
-  await page.waitForTimeout(600);
+  // Импорт завершён (ДП образца на месте) — чек ниже обязан опираться
+  // на импортированные стрелки, а не на пустой проект.
+  await expect(page.getByTestId('seq-item-seq-1')).toContainText('Удалённое обновление прошивки');
   await page.getByTestId('mode-architecture').click();
-  await page.waitForTimeout(400);
 
   // До удаления: E-601 нет (только информационные W-008 по доменам вне ДП).
   await page.getByTestId('check-diagram').click();
@@ -568,7 +547,6 @@ test('T-U-15: удаление связи ДАП, нужной стрелке Д
   const edge = page.locator('.react-flow__edge[data-id="e-radio-ota"]');
   await expect(edge).toHaveCount(1);
   await edge.dispatchEvent('click');
-  await page.waitForTimeout(300);
   await expect(page.getByTestId('inspector-panel')).toContainText('10. Радиосвязь');
   await page.getByRole('button', { name: 'Удалить стрелку' }).click();
   await expect(edge).toHaveCount(0);
@@ -584,9 +562,11 @@ test('T-U-15: удаление связи ДАП, нужной стрелке Д
 
   // Отмена удаления возвращает связь — E-601 снова нет.
   await page.getByTestId('undo').click();
-  await page.waitForTimeout(400);
   await page.getByTestId('check-diagram').click();
-  await expect(page.getByTestId('validation-panel')).not.toContainText('E-601');
+  panel = page.getByTestId('validation-panel');
+  // Панель отрисована — отрицательное утверждение не проходит «пустотой».
+  await expect(panel).toBeVisible();
+  await expect(panel).not.toContainText('E-601');
 });
 
 test('T-U-16: вставка новой стрелки «по месту опускания» между существующими', async ({ page }) => {
@@ -612,7 +592,6 @@ test('T-U-16: вставка новой стрелки «по месту опу�
   await page.mouse.move(to.x + to.width / 2, y, { steps: 8 });
   await expect(page.getByTestId('seq-insert-row-marker')).toBeVisible();
   await page.mouse.up();
-  await page.waitForTimeout(400);
 
   // Индикатор скрыт; порядок: a-1, [новая a-4], a-2, a-3; нумерация сдвинулась.
   await expect(page.getByTestId('seq-insert-row-marker')).toHaveCount(0);
@@ -624,7 +603,6 @@ test('T-U-16: вставка новой стрелки «по месту опу�
   await expect(page.getByTestId('seq-arrow-a-3')).toHaveAttribute('data-arrow-number', '4');
   // Вставка — одна операция истории: Ctrl+Z убирает вставленную стрелку.
   await page.getByTestId('undo').click();
-  await page.waitForTimeout(400);
   await expect(page.locator('[data-testid^="seq-arrow-a-"]')).toHaveCount(3);
   await expect(page.getByTestId('seq-arrow-a-2')).toHaveAttribute('data-arrow-number', '2');
 });
@@ -644,12 +622,10 @@ test('T-U-17: правка направления стрелки — инспе�
   await expect(page.getByTestId('seq-inspector-arrow')).toContainText('10. Радиосвязь');
   await page.getByTestId('seq-arrow-to').click();
   await page.getByTestId('seq-arrow-to-opt-blk-nav').click();
-  await page.waitForTimeout(300);
   await expect(page.getByTestId('seq-arrow-a-1')).toHaveAttribute('data-arrow-to', 'blk-nav');
   await expect(page.getByTestId('seq-arrow-a-1')).toHaveAttribute('data-arrow-from', 'blk-radio');
   // Правка — одна операция истории.
   await page.getByTestId('undo').click();
-  await page.waitForTimeout(300);
   await expect(page.getByTestId('seq-arrow-a-1')).toHaveAttribute('data-arrow-to', 'blk-ota');
   await page.getByTestId('seq-arrow-a-1').click();
 
@@ -666,12 +642,10 @@ test('T-U-17: правка направления стрелки — инспе�
   await page.mouse.move(navBand.x + navBand.width / 2, seg.y + seg.height / 2, { steps: 8 });
   await page.mouse.up();
   await page.keyboard.up('Alt');
-  await page.waitForTimeout(400);
   await expect(page.getByTestId('seq-arrow-a-1')).toHaveAttribute('data-arrow-from', 'blk-nav');
   await expect(page.getByTestId('seq-arrow-a-1')).toHaveAttribute('data-arrow-to', 'blk-ota');
   // Одна операция истории: Ctrl+Z возвращает исходный источник.
   await page.getByTestId('undo').click();
-  await page.waitForTimeout(300);
   await expect(page.getByTestId('seq-arrow-a-1')).toHaveAttribute('data-arrow-from', 'blk-radio');
   await expect(page.getByTestId('seq-arrow-a-1')).toHaveAttribute('data-arrow-to', 'blk-ota');
 });
@@ -719,7 +693,6 @@ test('T-E-01 (спецификация 001, Issue #5): сценарный check 
   await gestureArrow(page, 'blk-radio', 'blk-ota');
   await gestureArrow(page, 'blk-ota', 'blk-radio');
   await page.getByTestId('seq-check').click();
-  await page.waitForTimeout(300);
 
   // Блок «Сценарии» появился, у ДП агрегированный FAIL (AC-2),
   // и результат читается: статусы и причина видны (К-03).
@@ -732,10 +705,23 @@ test('T-E-01 (спецификация 001, Issue #5): сценарный check 
 
   // Немутативность (AC-5): persisted-состояние (SSOT store,
   // ключ skib-lab-state-v1) до и после просмотра результата идентично —
-  // check не изменил ни ДАП, ни ДП.
+  // check не изменил ни ДАП, ни ДП. Автосохранение (дебаунс) обязано
+  // догнать модель ДО захвата «до» — иначе сравнение поймает ещё не
+  // дописанную вторую стрелку (a-2).
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const raw = window.localStorage.getItem('skib-lab-state-v1');
+        if (raw === null) return false;
+        const seq = (JSON.parse(raw).sequences ?? []).find(
+          (s: { id: string }) => s.id === 'seq-1',
+        );
+        return Boolean(seq?.arrows?.some((a: { id: string }) => a.id === 'a-2'));
+      }),
+    )
+    .toBe(true);
   const before = await page.evaluate(() => window.localStorage.getItem('skib-lab-state-v1'));
   await page.getByTestId('seq-check').click();
-  await page.waitForTimeout(300);
   await page.locator('[data-testid="seq-scenario-FAIL"]').click();
   const after = await page.evaluate(() => window.localStorage.getItem('skib-lab-state-v1'));
   expect(after).toBe(before);

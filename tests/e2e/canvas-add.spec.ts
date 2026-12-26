@@ -27,15 +27,18 @@ async function canvasTransform(page: import('@playwright/test').Page): Promise<s
 }
 
 /** Ожидание стабилизации прямоугольника узла (канва дособирается — зум/уплотнение
- *  с анимацией; иначе клик разрывается перемещением узла). Как в view.spec. */
+ *  с анимацией; иначе клик разрывается перемещением узла). Как в view.spec:
+ *  два последовательных чтения совпадают — прямоугольник устоял. */
 async function waitNodeStable(locator: import('@playwright/test').Locator): Promise<void> {
   let prev: string | null = null;
-  for (let i = 0; i < 40; i += 1) {
-    const cur = JSON.stringify(await locator.boundingBox());
-    if (prev !== null && cur === prev && prev !== 'null') return;
-    prev = cur;
-    await locator.page().waitForTimeout(200);
-  }
+  await expect
+    .poll(async () => {
+      const cur = JSON.stringify(await locator.boundingBox());
+      const stable = prev !== null && cur === prev && prev !== 'null';
+      prev = cur;
+      return stable;
+    })
+    .toBe(true);
 }
 
 test('T-E-01 (спецификация 014, Issue #27): из канвы создаются домен, внешняя система и ЛГ', async ({

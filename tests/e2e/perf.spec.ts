@@ -71,7 +71,16 @@ test('производительность ДАП: импорт ≤ 2 с, ЛГ �
   console.log('[perf] импорт:', importMs, 'мс');
   expect(importMs).toBeLessThanOrEqual(2000);
   await page.getByTestId('fit-view').click();
-  await page.waitForTimeout(150);
+  // fitView завершился (transform канвы устойчив) — не съест бюджет замера.
+  let fitPrev: string | null = null;
+  await expect
+    .poll(async () => {
+      const cur = await page.locator('.react-flow__viewport').getAttribute('style');
+      const stable = fitPrev !== null && cur === fitPrev;
+      fitPrev = cur;
+      return stable;
+    })
+    .toBe(true);
 
   /* 2. Свёртывание одной ЛГ — не более 1 секунды; элементы канвы убираются. */
   const collapseStart = Date.now();
