@@ -21,6 +21,8 @@
 | T-U-15 | IO | legacy state | файл без size загружается/экспортируется без поведенческого изменения |
 | T-U-16 | regression | обычный computeAutoLayout | 012 outputs unchanged; resize solver не влияет на обычный путь |
 | T-U-17 | store/geometry | reconciliation внешних геопотоков | expand-push, compact-after-collapse, applyAutoLayout и compactPerimeterNow синхронизируют size затронутых ЛГ в той же операции |
+| T-U-18 | store/groups | операции с членами после resize: добавление/удаление/перенос | size обновляется в той же операции; рамка растёт при необходимости; сохранённый размер не теряется без явного действия (Q25–Q27; родительский AC-6 Issue #37) |
+| T-U-19 | solver | измеренные размеры доменов изменились после render | solver получает актуальные измерения; preview и commit используют одну согласованную measurement snapshot |
 | T-E-01 | E2E | 8 маркеров + pointer/keyboard resize + reset | доступность, handle constraints, expanded/collapsed/empty states, persisted-size indicator, explicit reset и drag-to-natural-size |
 | T-E-02 | E2E | live preview + row/column jump | каскад виден непрерывно, скачок допустим, история не меняется до pointer-up |
 | T-E-03 | E2E | clamp boundary | pointer не проходит за ближайшую допустимую границу |
@@ -28,6 +30,7 @@
 | T-E-05 | E2E | commit, undo, redo | одна завершённая resize gesture — одна атомарная операция; полное восстановление |
 | T-E-06 | E2E | cancel and error paths | return-to-origin, Escape, close, solver failure — rollback без history |
 | T-E-07 | E2E | concurrent commands | второй resize/геометрическое действие сериализуется; Undo/Redo during drag ignored |
+| T-E-08 | E2E | регресс связей/выделения/collapse/drag-drop после resize (AC-12, родительский AC-7 Issue #37) | связи остаются якорными и читаемыми, выделение сохраняется, collapse/expand и drag/drop в затронутых ЛГ работают после завершённого resize |
 
 ## Property-based invariants
 
@@ -81,5 +84,5 @@
 
 ## Контрольная сумма AC
 
-SHA256 конкатенации точных строк AC-1…AC-11 из spec.md с разделителем LF (повторно вычислена 24.12.2026; значение воспроизводится):
-`306c689504aeddb730757bcab383fc2bd0044ad3afe3653f4b4ed5f621cfa551`.
+SHA256 конкатенации точных строк AC-1…AC-12 из spec.md с разделителем LF (пересчитана 26.12.2026 после добавления AC-12 — восстановление родительского AC-7 постановки Issue #37; прежнее значение AC-1…AC-11 `306c689504aeddb730757bcab383fc2bd0044ad3afe3653f4b4ed5f621cfa551` воспроизводилось независимо в аудите 24.12, ревью 26.12 и актуализации Issue #81):
+`d762c7b822c023955d879a880ee4ad3bee6a734b244c1ba83b5536d0b5f64ccb`.

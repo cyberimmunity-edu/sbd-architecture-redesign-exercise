@@ -5,7 +5,7 @@
 | ID | Задача | Основной результат | Зависимости |
 |---|---|---|---|
 | T-0 | Гейт пакета | Независимый аудит spec/plan/readiness/test-plan/tasks/ADR; устранить замечания; получить отдельное одобрение владельца | — |
-| T-1 | Контракты и acceptance-first тесты | Тесты AC-1…AC-11, T-U-01…T-U-17, T-E-01…T-E-07, T-P-01; сначала solver/history invariants | T-0 |
+| T-1 | Контракты и acceptance-first тесты | Тесты AC-1…AC-12, T-U-01…T-U-19, T-E-01…T-E-08, T-P-01; сначала solver/history invariants | T-0 |
 | T-2 | Resize solver core | Новый чистый модуль constrained fit: 2D candidates, nested shrink/grow, deterministic scoring, diagnostics | T-1 |
 | T-3 | Neighbor cascade | Cascade movement, collision closure, bounded search, area expansion right/down, max-feasible clamp | T-2 |
 | T-4 | Model and IO | DomainGroup.size, zod schema, parser, canonical exporter, state.schema.json, normalization/warning, legacy round-trip | T-1; независим от T-2/T-3 |
@@ -25,9 +25,9 @@
 
 ## Блокировки и инженерные решения до старта соответствующих задач
 
-- T-4 заблокирована до освобождения/согласования Issue #26 для `src/engine/types.ts`.
-- T-8 заблокирована до освобождения/согласования Issue #36 для `src/ui/GroupFrameNode.tsx` и `src/i18n/ru.ts`.
-- T-9 заблокирована до освобождения/согласования Issue #26 для `package.json`, `Makefile`, `CHANGELOG.md`, `Dockerfile` и `src/engine/types.ts`.
+- T-4: заявки Issue #26 на `src/engine/types.ts` освобождены (PR #33 слит; журнал на 26.12.2026) — блокировка снята; журнал перепроверяется непосредственно перед задачей.
+- T-8: заявки Issue #36 на `src/ui/GroupFrameNode.tsx`, `src/i18n/ru.ts` и другие файлы (7 строк) освобождены (зачистка Б-4 аудита; merge PR #64 подтверждает) — блокировка снята; журнал перепроверяется непосредственно перед задачей.
+- T-9: заявки Issue #26 на `package.json`, `Makefile`, `CHANGELOG.md`, `Dockerfile` и `src/engine/types.ts` освобождены (PR #33 слит) — блокировка снята; журнал перепроверяется непосредственно перед задачей.
 - T-1 использует seeded property loops на Vitest без новой зависимости по умолчанию.
 - T-2 фиксирует epsilon и квантование float/drag до реализации; T-2/T-3 публикуют benchmark и фиксируют solver-state cap; T-P-01 проверяет p95 preview ≤16,7 мс на 20-LG fixture.
 - T-3 повторно использует `resolveGroupOverlaps` только через адаптер, потому что helper мутирует вход.
