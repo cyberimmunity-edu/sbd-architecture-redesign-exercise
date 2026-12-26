@@ -18,22 +18,23 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.react-flow__edge')).toHaveCount(9);
 });
 
-/** БoundingBox после остановки начальной подгонки вида (fitView). */
+/** БoundingBox после остановки начальной подгонки вида (fitView):
+ *  два последовательных чтения совпадают в допуске 0.5 px. */
 async function stableBox(page: import('@playwright/test').Page, locator: import('@playwright/test').Locator) {
   let prev = await locator.boundingBox();
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    await page.waitForTimeout(150);
-    const next = await locator.boundingBox();
-    if (
-      prev && next &&
-      Math.abs(prev.x - next.x) < 0.5 &&
-      Math.abs(prev.y - next.y) < 0.5 &&
-      Math.abs(prev.width - next.width) < 0.5
-    ) {
-      return next;
-    }
-    prev = next;
-  }
+  await expect
+    .poll(async () => {
+      const next = await locator.boundingBox();
+      const stable = Boolean(
+        prev && next &&
+        Math.abs(prev.x - next.x) < 0.5 &&
+        Math.abs(prev.y - next.y) < 0.5 &&
+        Math.abs(prev.width - next.width) < 0.5,
+      );
+      prev = next;
+      return stable;
+    })
+    .toBe(true);
   return prev;
 }
 

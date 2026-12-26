@@ -35,6 +35,11 @@
  *  - T-E-09: UX-блокеры владельца по preview — повторный toggle Goals
  *    (collapse → expand, дважды, реальная видимость) и заполнение
  *    раскрытой секцией целей доступной высоты панели.
+ *  - T-E-10: регрессия #56 — развёрнутая секция Пула/Целей занимает
+ *    доступную высоту группы (без застревания на minSize после
+ *    drag-сворачивания), поглотитель пуст под развёрнутой секцией,
+ *    состояние согласовано после перезагрузки, устаревший сохранённый
+ *    layout прошлой версии (goals-v2) не применяется.
  */
 
 import { expect, test } from '@playwright/test';
@@ -66,10 +71,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId('assumptions-panel')).toBeVisible();
   expect(await cards.count()).toBeGreaterThan(0);
   expect(await page.locator('[data-testid^="goal-card-"]').count()).toBeGreaterThan(0);
-  // Даём интерфейсу осесть: Radix после закрытия меню демо отложенно
-  // возвращает фокус на триггер тулбара — иначе клавиатурные проверки
-  // поймают чужой фокус, а панели — пересборку раскладки.
-  await page.waitForTimeout(300);
+  // Radix после закрытия меню демо отложенно возвращает фокус на триггер
+  // тулбара — ждём именно фокус, иначе клавиатурные проверки поймают
+  // чужой фокус, а панели — пересборку раскладки.
+  await expect(page.getByTestId('demo-project')).toBeFocused();
 });
 
 /** Селектор содержимого секции (скрывается при сворачивании, AC-3). */
@@ -137,7 +142,9 @@ test('T-E-03: независимость — все четыре комбина�
   await page.getByTestId('goals-section-toggle').click();
   await expect(pool).toHaveAttribute('data-state', 'collapsed');
   await expect(goals).toHaveAttribute('data-state', 'collapsed');
-  await page.waitForTimeout(400);
+  // Анимация сворачивания завершилась (содержимое реально скрыто) —
+  // устойчивость проверяется после неё, а не по таймеру.
+  await expect(page.getByTestId('goals-content')).toBeHidden();
   await expect(pool).toHaveAttribute('data-state', 'collapsed');
   await expect(goals).toHaveAttribute('data-state', 'collapsed');
 
@@ -266,7 +273,9 @@ test('T-E-06: collapse/expand Pool/Goals не влияет на модель, и
   // «съесть» сворачивание. Если бы collapse/expand писали историю, демо
   // осталось бы на канве после этого undo.
   await page.keyboard.press('Control+z');
-  await page.waitForTimeout(600); // дебаунс автосохранения — 300 мс
+  // Автосохранение догнало отмену загрузки примера (дебаунс) — после
+  // него карточки и кнопки истории уже пересобраны.
+  await expect.poll(readAutosave).not.toBe(stateBefore);
   expect(await page.locator('[data-testid^="pool-card-"]').count()).toBe(0);
   expect(await readUndoRedo()).toEqual({ undo: false, redo: true });
   const stateAfterUndo = await readAutosave();
@@ -275,9 +284,10 @@ test('T-E-06: collapse/expand Pool/Goals не влияет на модель, и
   // 4) Ctrl+Y возвращает пример: карточек столько же, автосохранение
   // байт-в-байт совпадает с исходным (сохранение проекта не искажено).
   await page.keyboard.press('Control+y');
-  await page.waitForTimeout(600);
-  expect(await page.locator('[data-testid^="pool-card-"]').count()).toBe(cardsBefore);
-  expect(await readAutosave()).toBe(stateBefore);
+  await expect
+    .poll(async () => page.locator('[data-testid^="pool-card-"]').count())
+    .toBe(cardsBefore);
+  await expect.poll(readAutosave).toBe(stateBefore);
   expect(await readUndoRedo()).toEqual(undoRedoBefore);
 });
 
@@ -396,14 +406,18 @@ test('T-E-08: ресайз реально меняет геометрию; се�
   await page.mouse.down();
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2 - 80, { steps: 6 });
   await page.mouse.up();
-  await page.waitForTimeout(300);
 
   // Фактическое изменение размера (DOM-геометрия, не только наличие handle):
-  // пул потерял высоту, цели её получили (сумма ~константа).
+  // пул потерял высоту, цели её получили (сумма ~константа) — опрос до
+  // фактического применения, затем фиксация устоявшихся значений.
+  await expect
+    .poll(async () => (await poolSection.boundingBox())!.height)
+    .toBeLessThanOrEqual(poolH0 - 40);
+  await expect
+    .poll(async () => (await goalsPanel.boundingBox())!.height)
+    .toBeGreaterThanOrEqual(goalsH0 + 40);
   const poolH1 = (await poolSection.boundingBox())!.height;
   const goalsH1 = (await goalsPanel.boundingBox())!.height;
-  expect(poolH0 - poolH1).toBeGreaterThanOrEqual(40);
-  expect(goalsH1 - goalsH0).toBeGreaterThanOrEqual(40);
 
   // Независимость Pool/Goals сохраняется после resize: сворачивание пула
   // по-прежнему отдаёт место целям, разворачивание возвращает.
@@ -442,11 +456,14 @@ test('T-E-08: ресайз реально меняет геометрию; се�
   await page.mouse.down();
   await page.mouse.move(sbox!.x + sbox!.width / 2, sbox!.y + sbox!.height / 2 - 50, { steps: 5 });
   await page.mouse.up();
-  await page.waitForTimeout(300);
-  const sbox1 = await summaryHandle.boundingBox();
-  const handleY1 = sbox1!.y + sbox1!.height / 2;
-  // Граница реально сместилась вверх на ~50px (layout применил drag).
-  expect(handleY0 - handleY1).toBeGreaterThanOrEqual(30);
+  // Граница реально сместилась вверх на ~50px (layout применил drag) —
+  // опрос до фактического смещения.
+  await expect
+    .poll(async () => {
+      const s = await summaryHandle.boundingBox();
+      return s ? s.y + s.height / 2 : handleY0;
+    })
+    .toBeLessThanOrEqual(handleY0 - 30);
   // Свёрнутый Inspector остался свёрнутым: ресайз не «отскакивает»
   // состояние секции.
   await expect(page.getByTestId('inspector-section')).toHaveAttribute('data-state', 'collapsed');
@@ -480,4 +497,95 @@ test('T-E-08: ресайз реально меняет геометрию; се�
   await expect(page.getByTestId('pool-section')).toBeVisible();
   await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'expanded');
   await expect(page.locator('[data-testid^="pool-card-"]').first()).toBeVisible();
+});
+
+test('T-E-10: регрессия #56 — развёрнутая секция занимает доступную высоту, поглотитель пуст', async ({
+  page,
+}) => {
+  // Жалоба владельца (Issue #56): панель целей получала ~10–20% высоты при
+  // развёрнутой секции, список скроллился внутри, а ниже зияла пустота
+  // поглотителя (до 80%). Причины: expand() без записи «размера до
+  // сворачивания» (застревание на minSize после drag-сворачивания),
+  // maxSize={80} поглотителя (не давал средней панели дойти до collapsedSize)
+  // и восстановление устаревшего сохранённого layout как есть.
+  const goalsPanel = page.getByTestId('goals-panel');
+  const group = page.getByTestId('left-sections-group');
+  const absorber = page.getByTestId('left-absorber');
+  const firstGoal = page.locator('[data-testid^="goal-card-"]').first();
+
+  const goalsShare = async () => {
+    const [g, t] = await Promise.all([goalsPanel.boundingBox(), group.boundingBox()]);
+    return g!.height / t!.height;
+  };
+  const absorberHeight = async () => (await absorber.boundingBox())!.height;
+
+  // (1) Pool− → Goals− → Goals+ (toggle): панель целей получает ВСЁ место
+  // свёрнутого Пула, пустота под развёрнутой секцией исчезает.
+  await page.getByTestId('pool-section-toggle').click();
+  await page.getByTestId('goals-section-toggle').click();
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'collapsed');
+  // Обе свёрнуты — поглотитель принял остаток (легитимное состояние).
+  await expect.poll(absorberHeight).toBeGreaterThan(200);
+  await page.getByTestId('goals-section-toggle').click();
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'expanded');
+  await expect(firstGoal).toBeVisible();
+  // Секция целей заняла всё место кроме заголовка Пула (≈90% группы).
+  await expect.poll(goalsShare).toBeGreaterThan(0.8);
+  // Пустоты под развёрнутой секцией нет.
+  await expect.poll(absorberHeight).toBeLessThan(4);
+
+  // (2) Возврат Пула — дефолтный сплит 52/48 (AC Issue #56).
+  await page.getByTestId('pool-section-toggle').click();
+  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'expanded');
+  await expect.poll(goalsShare).toBeLessThan(0.6);
+  await expect.poll(absorberHeight).toBeLessThan(4);
+
+  // (3) P1 (Issue #56): drag-сворачивание Целей до упора → разворот
+  // toggle-ом возвращает дефолтный сплит (было: застревание на minSize 8%).
+  // Конец drag клампится внутрь группы: mouse.up за пределами окна не
+  // доставляет pointerup в документ (артефакт CDP), dragState библиотеки
+  // зависает и блокирует pointer-events панелей — не сценарий реального
+  // браузера (там pointerup доходит через pointer capture).
+  const goalsHandle = page.locator(
+    '[data-panel-resize-handle-id][aria-label*="Цели безопасности"]',
+  );
+  const groupBox = await group.boundingBox();
+  const handleBox = await goalsHandle.boundingBox();
+  const dragEndY = Math.min(handleBox!.y + 320, groupBox!.y + groupBox!.height - 20);
+  await page.mouse.move(handleBox!.x + handleBox!.width / 2, handleBox!.y + handleBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handleBox!.x + 5, dragEndY, { steps: 8 }); // вниз — Цели к полу
+  await page.mouse.up();
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'collapsed');
+  await page.getByTestId('goals-section-toggle').click();
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'expanded');
+  await expect(firstGoal).toBeVisible();
+  await expect.poll(goalsShare).toBeGreaterThan(0.4);
+  await expect.poll(absorberHeight).toBeLessThan(4);
+  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'expanded');
+
+  // (4) Persist: согласованное состояние переживает перезагрузку.
+  await page.reload();
+  await expect(firstGoal).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'expanded');
+  await expect.poll(goalsShare).toBeGreaterThan(0.4);
+  await expect.poll(absorberHeight).toBeLessThan(4);
+
+  // (5) Устаревший сохранённый layout прошлой версии [52, 20, 28] — тот самый
+  // «Goals ~20%» из жалобы владельца — не применяется: ключ autosave поднят
+  // до skib-lab-goals-v3, старые записи игнорируются, дефолт 52/48.
+  await page.evaluate(() => {
+    window.localStorage.setItem(
+      'react-resizable-panels:skib-lab-goals-v2',
+      JSON.stringify({
+        '{"collapsedSize":10,"collapsible":true,"defaultSize":52,"minSize":10},{"collapsedSize":8,"collapsible":true,"defaultSize":48,"minSize":8},{"maxSize":80,"minSize":0}':
+          { expandToSizes: {}, layout: [52, 20, 28] },
+      }),
+    );
+  });
+  await page.reload();
+  await expect(firstGoal).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'expanded');
+  await expect.poll(goalsShare).toBeGreaterThan(0.4);
+  await expect.poll(absorberHeight).toBeLessThan(4);
 });

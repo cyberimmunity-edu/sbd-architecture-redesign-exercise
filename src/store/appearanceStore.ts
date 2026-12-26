@@ -53,6 +53,22 @@ function isSectionId(value: unknown): value is SectionId {
   return (SECTION_IDS as readonly string[]).includes(value as string);
 }
 
+/**
+ * Полный порядок тулбаров: известные идентификаторы в заданном порядке
+ * (без дубликатов), потерянные группы дописываются в конец в порядке
+ * умолчания. Единое правило для перетаскивания (setToolbarOrder) и
+ * восстановления из localStorage (hydrate, Б-1 аудита 24.12): частичный
+ * или устаревший сохранённый порядок иначе бесшумно скрывает тулбары
+ * из TopBar (рендер идёт строго по toolbarOrder).
+ */
+function normalizeToolbarOrder(order: ToolbarId[]): ToolbarId[] {
+  const known: ToolbarId[] = [];
+  for (const id of order) {
+    if (DEFAULT_TOOLBAR_ORDER.includes(id) && !known.includes(id)) known.push(id);
+  }
+  return [...known, ...DEFAULT_TOOLBAR_ORDER.filter((id) => !known.includes(id))];
+}
+
 function readStored(): Partial<{
   toolbarOrder: ToolbarId[];
   toolbarHidden: ToolbarId[];
@@ -166,18 +182,20 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   hydrated: false,
   hydrate: () => {
     const stored = readStored();
-    set({ hydrated: true, ...(stored ?? {}) });
+    set({
+      hydrated: true,
+      ...(stored ?? {}),
+      // Б-1 (аудит 24.12): частичный/устаревший порядок из хранилища
+      // нормализуется тем же правилом, что и setToolbarOrder, — потерянные
+      // группы дописываются в конец, иначе они молча исчезают из UI.
+      ...(stored?.toolbarOrder ? { toolbarOrder: normalizeToolbarOrder(stored.toolbarOrder) } : {}),
+    });
   },
   setToolbarOrder: (order) => {
-    // Полный порядок всегда покрывает все тулбары: неизвестные идентификаторы
-    // и дубликаты отбрасываются, потерянные группы дописываются в конец
-    // в порядке умолчания (защита от сбоя перетаскивания).
-    const known: ToolbarId[] = [];
-    for (const id of order) {
-      if (DEFAULT_TOOLBAR_ORDER.includes(id) && !known.includes(id)) known.push(id);
-    }
-    const complete = [...known, ...DEFAULT_TOOLBAR_ORDER.filter((id) => !known.includes(id))];
-    set({ toolbarOrder: complete });
+    // Полный порядок всегда покрывает все тулбары (правило выше — общее
+    // с hydrate): неизвестные идентификаторы и дубликаты отбрасываются,
+    // потерянные группы дописываются в конец в порядке умолчания.
+    set({ toolbarOrder: normalizeToolbarOrder(order) });
     writeStored(get());
   },
   toggleToolbar: (id) => {
