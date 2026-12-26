@@ -52,3 +52,7 @@
 - Issue #56 закрыт; в теле PR — таблица замеров, диагностика, описание правки.
 - В репозитории: `src/ui/sectionLayout.ts`, `tests/unit/sectionLayout.test.ts`, T-E-10 в E2E-наборе, CHANGELOG 0.03.02r.
 - Пост-мердж аудит результата: `docs/audits/recent/issue-56-post-merge-audit.md` (26.12.2026, в main).
+
+## Актуализация от 26.12.2026 (Issue #81, перед merge этого отчёта)
+
+Все проверяемые факты отчёта сверены с GitHub API и текущим main `d67cee5`: PR #62 — merged (merge commit `3b9f51e`), Issue #56 — closed, CHANGELOG содержит запись `[0.03.02r] — 2026-12-24` и T-E-10, файлы `src/ui/sectionLayout.ts` и `tests/unit/sectionLayout.test.ts` присутствуют в main (с тех пор версия ушла вперёд: 0.03.02r → 0.03.02u — другими выпусками, к задаче #56 отношения не имеет). Секретов в отчёте нет, внешняя ссылка на PR #62 валидна. Исходный текст отчёта не менялся.
