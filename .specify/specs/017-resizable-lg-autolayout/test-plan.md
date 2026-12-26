@@ -10,7 +10,7 @@
 | T-U-04 | group-resize | nested shrink cascade | child уменьшается только когда блокирует parent; min clamp; parent продолжает fit через siblings |
 | T-U-05 | group-resize | nested parent growth | если child minimum не помещается, parent/ancestors растут; child не auto-restores при parent grow |
 | T-U-06 | group-resize | candidate scoring | center displacement, area, row/column delta, stable ID order применяются строго лексикографически |
-| T-U-07 | group-resize | neighbor cascade | транзитивные столкновения устранены; размеры соседей сохранены |
+| T-U-07 | group-resize | neighbor cascade | позиции соседей перераспределены существующим неизменённым 012; транзитивные столкновения устранены; размеры соседей сохранены |
 | T-U-08 | group-resize | area expansion and max-feasible clamp | рост только right/down; top-left anchor неизменен; infeasible без частичной мутации |
 | T-U-09 | store/history | drag transaction lifecycle | preview silent; один commit после cascade; no-op не создаёт history |
 | T-U-10 | store/history | rollback | Escape, close, solver error, infeasible восстанавливают исходное состояние |
@@ -26,7 +26,7 @@
 | T-E-01 | E2E | 8 маркеров + pointer/keyboard resize + reset | доступность, handle constraints, expanded/collapsed/empty states, persisted-size indicator, explicit reset и drag-to-natural-size |
 | T-E-02 | E2E | live preview + row/column jump | каскад виден непрерывно, скачок допустим, история не меняется до pointer-up |
 | T-E-03 | E2E | clamp boundary | pointer не проходит за ближайшую допустимую границу |
-| T-E-04 | E2E | nested and neighbor cascade | parent/child/siblings перестраиваются без overlap; collapse/expand сохраняет текущий expanded size |
+| T-E-04 | E2E | nested and neighbor cascade | parent/child/siblings перестраиваются без overlap с использованием существующего неизменённого 012 для перераспределения соседей; collapse/expand сохраняет текущий expanded size |
 | T-E-05 | E2E | commit, undo, redo | одна завершённая resize gesture — одна атомарная операция; полное восстановление |
 | T-E-06 | E2E | cancel and error paths | return-to-origin, Escape, close, solver failure — rollback без history |
 | T-E-07 | E2E | concurrent commands | второй resize/геометрическое действие сериализуется; Undo/Redo during drag ignored |
