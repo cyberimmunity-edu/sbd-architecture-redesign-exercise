@@ -88,4 +88,4 @@
 | .specify/state/file-claims.md | Ведение журнала (сеанс Issue #56) | z.ai агент | 24.12.2026 | одна сессия | освобождена 26.12.2026 (сеанс завершён merge PR #62) |
 
 | docs/audits/recent/issue-56-post-merge-audit.md (новый), .specify/state/file-claims.md | Пост-мердж аудит Issue #56 / PR #62: независимая проверка геометрии Пул/Цели на main 3b9f51e (47 проверок, вердикт PASS), отчёт + освобождение истёкших заявок сеанса #56 по правилу 7 журнала | z.ai агент (аудитор) | 26.12.2026 | одна сессия | освобождена 26.12.2026 (docs-only PR #67 сдан, check-sdd 11/0, CI success) |
-| docs/audits/recent/findings-b1-b5-resolution-report.md (новый), .specify/state/file-claims.md | Итоговый отчёт-резолюция Б-1..Б-5: вердикты, доказательства (коммиты/CI SHA), открытые зависимости | z.ai агент 3 | 26.12.2026 | одна сессия | активно |
+| docs/audits/recent/findings-b1-b5-resolution-report.md (новый), .specify/state/file-claims.md | Итоговый отчёт-резолюция Б-1..Б-5: вердикты, доказательства (коммиты/CI SHA), открытые зависимости | z.ai агент 3 | 26.12.2026 | одна сессия | освобождена 26.12.2026 (docs-only PR #69 сдан) |
