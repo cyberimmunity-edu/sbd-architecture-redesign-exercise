@@ -64,18 +64,47 @@ async function canvasZoom(page: Page, sampleId: string): Promise<number> {
 
 /** Жест создания стрелки: от полосы источника к полосе приёмника.
  *  row — строка вставки «по месту опускания» (v0.03.01d); по умолчанию —
- *  первая свободная строка под стрелками (старое поведение «в конец»). */
+ *  первая свободная строка под стрелками (старое поведение «в конец»).
+ *
+ *  Два синхронизационных барьера (замена прежней паузы 300 мс, которая
+ *  маскировала гонку, но не устраняла её — Finding Б-2):
+ *  1. ПОСЛЕ mouse.down и ПОСЛЕ входа в целевую полосу: hover-подсветка
+ *     полосы (rgba(56,189,248,0.25), SeqCanvas.tsx hovered) — наблюдаемый
+ *     признак, что state жеста закоммичен и hoverLifeline указывает на
+ *     нужную полосу: finish() по pointerup создаст стрелку. Без барьера
+ *     pointerenter целевой полосы мог прийти раньше коммита creatingFrom —
+ *     hoverLifeline оставался на источнике, и стрелка терялась.
+ *  2. ПОСЛЕ mouse.up: слушатель pointerup регистрируется пассивным
+ *     useEffect — отпускаем и ждём появления стрелки в DOM. */
 async function gestureArrow(page: Page, fromId: string, toId: string, row?: number) {
+  const arrows = page.locator('[data-testid^="seq-arrow-"]');
+  const count = await arrows.count();
+  const at = row ?? count;
+  const bandBg = (id: string) =>
+    page.getByTestId(`seq-lifeline-band-${id}`).evaluate((el) => getComputedStyle(el).backgroundColor);
+  // Геометрию читаем только после оседания канвы: вставка линии жизни
+  // запускает fitView (SeqCanvas, 320 мс) — bbox, прочитанный во время
+  // анимации, дрейфует, и точка жеста промахивается мимо полосы.
+  await waitViewportSettled(page);
   const from = (await page.getByTestId(`seq-lifeline-band-${fromId}`).boundingBox())!;
   const to = (await page.getByTestId(`seq-lifeline-band-${toId}`).boundingBox())!;
-  const count = await page.locator('[data-testid^="seq-arrow-"]').count();
-  const at = row ?? count;
   const zoom = await canvasZoom(page, fromId);
   const y = from.y + zoom * (at * ROW_H + 23);
   await page.mouse.move(from.x + from.width / 2, y);
   await page.mouse.down();
+  // Барьер 1: bandPointerDown закоммичен — полоса источника подсвечена
+  // (hoverLifeline = from при старте жеста). Это доказывает, что слушатель
+  // pointerup уже зарегистрирован и pointerenter целевой полосы перезапишет
+  // hoverLifeline (условие creatingFrom !== null в onPointerEnter выполнено).
+  await expect.poll(() => bandBg(fromId), { timeout: 5000 }).toContain('56, 189, 248');
   await page.mouse.move(to.x + to.width / 2, y, { steps: 10 });
+  // Барьер 1 (продолжение): курсор в целевой полосе, и она подсвечена —
+  // hoverLifeline перезаписан на приёмник, finish() по pointerup создаст
+  // стрелку from→to (а не потеряет жест на полузакоммиченном состоянии).
+  await expect.poll(() => bandBg(toId), { timeout: 5000 }).toContain('56, 189, 248');
   await page.mouse.up();
+  // Барьер 2: стрелка вставлена (id сквозные a-N) — жест завершён.
+  await expect(arrows).toHaveCount(count + 1, { timeout: 10_000 });
 }
 
 /** Сброс карточки домена из набора на канву в долю ширины канвы.
@@ -576,13 +605,29 @@ test('T-U-16: вставка новой стрелки «по месту опу�
 
   // Жест nav → radio с опусканием в строку 2-й стрелки: индикатор строки
   // вставки виден во время перетаскивания, стрелка встаёт между 1-й и 2-й.
+  // Канва осела после вставки nav (fitView 320 мс) — bbox актуален.
+  await waitViewportSettled(page);
   const from = (await page.getByTestId('seq-lifeline-band-blk-nav').boundingBox())!;
   const to = (await page.getByTestId('seq-lifeline-band-blk-radio').boundingBox())!;
   const rowOf = (await page.getByTestId('seq-arrow-a-2').boundingBox())!;
   const y = rowOf.y + rowOf.height / 2;
-  await page.mouse.move(from.x + from.width / 2, from.y + 23);
+  const bandBg16 = (id: string) =>
+    page.getByTestId(`seq-lifeline-band-${id}`).evaluate((el) => getComputedStyle(el).backgroundColor);
+  // Точка старта — в ПОЛОСЕ (не в заголовке): заголовок перехватывает
+  // pointerdown своим жестом переноса колонки (headerPointerDown), и
+  // прежние +23px экрана при крупном зуме попадали в него — стрелка
+  // не создавалась. bbox полосы — контейнер с LIFELINE_EXTEND (за экран),
+  // поэтому стартуем от ВЕРХА полосы: band.y — это граница сразу под
+  // заголовком (top: HEADER_H в модели); +10px — гарантированно в полосе.
+  const startY = Math.max(from.y + 10, y);
+  await page.mouse.move(from.x + from.width / 2, startY);
   await page.mouse.down();
+  // Барьеры как в gestureArrow: жест nav зафиксирован (полоса подсвечена),
+  // затем hoverLifeline перезаписан на radio (полоса radio подсвечена) —
+  // finish() по pointerup создаст стрелку nav→radio в строку 2.
+  await expect.poll(() => bandBg16('blk-nav'), { timeout: 5000 }).toContain('56, 189, 248');
   await page.mouse.move(to.x + to.width / 2, y, { steps: 8 });
+  await expect.poll(() => bandBg16('blk-radio'), { timeout: 5000 }).toContain('56, 189, 248');
   await expect(page.getByTestId('seq-insert-row-marker')).toBeVisible();
   await page.mouse.up();
 

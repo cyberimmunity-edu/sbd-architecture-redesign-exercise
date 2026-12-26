@@ -162,7 +162,12 @@ test('перетаскивание тулбара меняет порядок и
   const grip = page.locator('[data-testid="toolbar-edit"] [title="Перетащите, чтобы переместить тулбар"]');
   await grip.focus();
   await page.keyboard.press('Space');
-  await expect(page.locator('[data-testid="toolbar-mode"]')).toBeVisible();
+  // Захват захвачен: dnd-kit перевёл тулбар «Правка» в dragging
+  // (isDragging — рамка border-primary/60 + shadow). Без этого барьера
+  // ArrowRight мог прийти до старта drag и терялся (KeyboardSensor —
+  // асинхронная state machine; прежняя пауза 200 мс её маскировала).
+  const editToolbar = page.getByTestId('toolbar-edit');
+  await expect(editToolbar).toHaveClass(/shadow-lg/);
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Space');
   await expect(firstToolbar).toHaveAttribute('data-testid', 'toolbar-mode');
