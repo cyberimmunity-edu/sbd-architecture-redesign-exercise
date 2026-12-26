@@ -61,10 +61,32 @@ async function canvasZoom(page: Page, sampleId: string): Promise<number> {
   return header.height / (HEADER_H - 12);
 }
 
+/** Канва ДП устоялась: transform вьюпорта не меняется между опросами.
+ *  Канва рецентрируется анимированным fitView (дебаунс 80 мс + 320 мс)
+ *  при смене активной ДП и при каждом изменении числа стрелок. Чтение
+ *  геометрии и мышьиные жесты обязаны выполняться в стабильном вьюпорте:
+ *  полоса жеста — 28 px, во время рецентрирования вычисленная точка
+ *  уходит с полосы (mousedown мимо — стрелка не создаётся) или попадает
+ *  в миникарту rf__minimap снизу слева (pannable — навигация уводит
+ *  вьюпорт за пределы канвы и ломает все последующие жесты). */
+async function waitViewportSettled(page: Page): Promise<void> {
+  const viewport = page.locator('[data-testid="seq-canvas"] .react-flow__viewport');
+  let prev: string | null = null;
+  await expect
+    .poll(async () => {
+      const cur = await viewport.evaluate((el) => el.style.transform);
+      const settled = prev !== null && cur === prev && cur !== '';
+      prev = cur;
+      return settled;
+    })
+    .toBe(true);
+}
+
 /** Жест создания стрелки: от полосы источника к полосе приёмника.
  *  row — строка вставки «по месту опускания» (v0.03.01d); по умолчанию —
  *  первая свободная строка под стрелками (старое поведение «в конец»). */
 async function gestureArrow(page: Page, fromId: string, toId: string, row?: number) {
+  await waitViewportSettled(page);
   const from = (await page.getByTestId(`seq-lifeline-band-${fromId}`).boundingBox())!;
   const to = (await page.getByTestId(`seq-lifeline-band-${toId}`).boundingBox())!;
   const count = await page.locator('[data-testid^="seq-arrow-"]').count();
@@ -85,6 +107,9 @@ async function gestureArrow(page: Page, fromId: string, toId: string, row?: numb
  *  чувствительно к обрезке карточек прокруткой «Набора доменов» — hit-тест
  *  Playwright промахивается по обрезанной карточке (v0.02.02). */
 async function dragDomain(page: Page, blockId: string, fraction: number) {
+  // Координаты сброса переводятся приложением в индекс вставки через
+  // screenToFlowPosition — читаем их в устойчивом вьюпорте.
+  await waitViewportSettled(page);
   const box = (await page.getByTestId('seq-canvas').boundingBox())!;
   const x = Math.max(80, Math.min(Math.round(box.width * fraction), box.width - 60));
   const y = Math.min(Math.round(box.height * 0.4), box.height - 80);
@@ -170,6 +195,7 @@ test('T-U-04: стрелки обеих направленностей и self; 
 
   // Alt-перенос третьей стрелки на первую позицию — нумерация обновляется сразу.
   // Захват — в середине сегмента (у концов начинается жест смены направления).
+  await waitViewportSettled(page);
   const third = (await page.getByTestId('seq-arrow-a-3').boundingBox())!;
   const first = (await page.getByTestId('seq-arrow-a-1').boundingBox())!;
   await page.keyboard.down('Alt');
@@ -445,6 +471,8 @@ test('T-U-12: «Очистить ДП» с подтверждением — со
 
 /** Сброс карточки ЦБ на канву (диспетчеризация HTML5 DnD — v0.02.02). */
 async function dropGoal(page: Page, goalId: string, x: number, y: number) {
+  // Координаты сброса вычисляются от рамки канвы — читаем в устойчивом вьюпорте.
+  await waitViewportSettled(page);
   const box = (await page.getByTestId('seq-canvas').boundingBox())!;
   const dataTransfer = await page.evaluateHandle((id) => {
     const dt = new DataTransfer();
@@ -487,6 +515,7 @@ test('T-U-14: вставка линии жизни в зазор между др
 
   // Сброс третьего домена в зазор между двумя линиями жизни: x — середина
   // между центрами заголовков; во время перетаскивания виден индикатор.
+  await waitViewportSettled(page);
   const radio = (await page.getByTestId('seq-lifeline-header-blk-radio').boundingBox())!;
   const ota = (await page.getByTestId('seq-lifeline-header-blk-ota').boundingBox())!;
   const canvas = (await page.getByTestId('seq-canvas').boundingBox())!;
@@ -583,6 +612,7 @@ test('T-U-16: вставка новой стрелки «по месту опу�
 
   // Жест nav → radio с опусканием в строку 2-й стрелки: индикатор строки
   // вставки виден во время перетаскивания, стрелка встаёт между 1-й и 2-й.
+  await waitViewportSettled(page);
   const from = (await page.getByTestId('seq-lifeline-band-blk-nav').boundingBox())!;
   const to = (await page.getByTestId('seq-lifeline-band-blk-radio').boundingBox())!;
   const rowOf = (await page.getByTestId('seq-arrow-a-2').boundingBox())!;
@@ -631,6 +661,7 @@ test('T-U-17: правка направления стрелки — инспе�
 
   // 2) Alt-жест конца: захват у конца «откуда» (12…40 px от линии жизни,
   //    вне полосы жестов) и перенос на линию nav → «2->3».
+  await waitViewportSettled(page);
   const seg = (await page.getByTestId('seq-arrow-a-1').boundingBox())!;
   const navBand = (await page.getByTestId('seq-lifeline-band-blk-nav').boundingBox())!;
   // Стрелка идёт слева направо: начало сегмента = отступ 30 px модели
