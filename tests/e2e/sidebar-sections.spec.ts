@@ -35,6 +35,11 @@
  *  - T-E-09: UX-блокеры владельца по preview — повторный toggle Goals
  *    (collapse → expand, дважды, реальная видимость) и заполнение
  *    раскрытой секцией целей доступной высоты панели.
+ *  - T-E-10: регрессия #56 — развёрнутая секция Пула/Целей занимает
+ *    доступную высоту группы (без застревания на minSize после
+ *    drag-сворачивания), поглотитель пуст под развёрнутой секцией,
+ *    состояние согласовано после перезагрузки, устаревший сохранённый
+ *    layout прошлой версии (goals-v2) не применяется.
  */
 
 import { expect, test } from '@playwright/test';
@@ -480,4 +485,95 @@ test('T-E-08: ресайз реально меняет геометрию; се�
   await expect(page.getByTestId('pool-section')).toBeVisible();
   await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'expanded');
   await expect(page.locator('[data-testid^="pool-card-"]').first()).toBeVisible();
+});
+
+test('T-E-10: регрессия #56 — развёрнутая секция занимает доступную высоту, поглотитель пуст', async ({
+  page,
+}) => {
+  // Жалоба владельца (Issue #56): панель целей получала ~10–20% высоты при
+  // развёрнутой секции, список скроллился внутри, а ниже зияла пустота
+  // поглотителя (до 80%). Причины: expand() без записи «размера до
+  // сворачивания» (застревание на minSize после drag-сворачивания),
+  // maxSize={80} поглотителя (не давал средней панели дойти до collapsedSize)
+  // и восстановление устаревшего сохранённого layout как есть.
+  const goalsPanel = page.getByTestId('goals-panel');
+  const group = page.getByTestId('left-sections-group');
+  const absorber = page.getByTestId('left-absorber');
+  const firstGoal = page.locator('[data-testid^="goal-card-"]').first();
+
+  const goalsShare = async () => {
+    const [g, t] = await Promise.all([goalsPanel.boundingBox(), group.boundingBox()]);
+    return g!.height / t!.height;
+  };
+  const absorberHeight = async () => (await absorber.boundingBox())!.height;
+
+  // (1) Pool− → Goals− → Goals+ (toggle): панель целей получает ВСЁ место
+  // свёрнутого Пула, пустота под развёрнутой секцией исчезает.
+  await page.getByTestId('pool-section-toggle').click();
+  await page.getByTestId('goals-section-toggle').click();
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'collapsed');
+  // Обе свёрнуты — поглотитель принял остаток (легитимное состояние).
+  await expect.poll(absorberHeight).toBeGreaterThan(200);
+  await page.getByTestId('goals-section-toggle').click();
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'expanded');
+  await expect(firstGoal).toBeVisible();
+  // Секция целей заняла всё место кроме заголовка Пула (≈90% группы).
+  await expect.poll(goalsShare).toBeGreaterThan(0.8);
+  // Пустоты под развёрнутой секцией нет.
+  await expect.poll(absorberHeight).toBeLessThan(4);
+
+  // (2) Возврат Пула — дефолтный сплит 52/48 (AC Issue #56).
+  await page.getByTestId('pool-section-toggle').click();
+  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'expanded');
+  await expect.poll(goalsShare).toBeLessThan(0.6);
+  await expect.poll(absorberHeight).toBeLessThan(4);
+
+  // (3) P1 (Issue #56): drag-сворачивание Целей до упора → разворот
+  // toggle-ом возвращает дефолтный сплит (было: застревание на minSize 8%).
+  // Конец drag клампится внутрь группы: mouse.up за пределами окна не
+  // доставляет pointerup в документ (артефакт CDP), dragState библиотеки
+  // зависает и блокирует pointer-events панелей — не сценарий реального
+  // браузера (там pointerup доходит через pointer capture).
+  const goalsHandle = page.locator(
+    '[data-panel-resize-handle-id][aria-label*="Цели безопасности"]',
+  );
+  const groupBox = await group.boundingBox();
+  const handleBox = await goalsHandle.boundingBox();
+  const dragEndY = Math.min(handleBox!.y + 320, groupBox!.y + groupBox!.height - 20);
+  await page.mouse.move(handleBox!.x + handleBox!.width / 2, handleBox!.y + handleBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handleBox!.x + 5, dragEndY, { steps: 8 }); // вниз — Цели к полу
+  await page.mouse.up();
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'collapsed');
+  await page.getByTestId('goals-section-toggle').click();
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'expanded');
+  await expect(firstGoal).toBeVisible();
+  await expect.poll(goalsShare).toBeGreaterThan(0.4);
+  await expect.poll(absorberHeight).toBeLessThan(4);
+  await expect(page.getByTestId('pool-section')).toHaveAttribute('data-state', 'expanded');
+
+  // (4) Persist: согласованное состояние переживает перезагрузку.
+  await page.reload();
+  await expect(firstGoal).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'expanded');
+  await expect.poll(goalsShare).toBeGreaterThan(0.4);
+  await expect.poll(absorberHeight).toBeLessThan(4);
+
+  // (5) Устаревший сохранённый layout прошлой версии [52, 20, 28] — тот самый
+  // «Goals ~20%» из жалобы владельца — не применяется: ключ autosave поднят
+  // до skib-lab-goals-v3, старые записи игнорируются, дефолт 52/48.
+  await page.evaluate(() => {
+    window.localStorage.setItem(
+      'react-resizable-panels:skib-lab-goals-v2',
+      JSON.stringify({
+        '{"collapsedSize":10,"collapsible":true,"defaultSize":52,"minSize":10},{"collapsedSize":8,"collapsible":true,"defaultSize":48,"minSize":8},{"maxSize":80,"minSize":0}':
+          { expandToSizes: {}, layout: [52, 20, 28] },
+      }),
+    );
+  });
+  await page.reload();
+  await expect(firstGoal).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('goals-section')).toHaveAttribute('data-state', 'expanded');
+  await expect.poll(goalsShare).toBeGreaterThan(0.4);
+  await expect.poll(absorberHeight).toBeLessThan(4);
 });
