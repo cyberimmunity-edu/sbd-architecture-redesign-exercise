@@ -79,10 +79,12 @@
 | CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile | Реализация #54: бамп версии 0.03.02q и запись CHANGELOG | z.ai агент3 | 24.12.2026 | одна сессия | освобождена 24.12.2026 (PR по #54 сдан) |
 | .specify/state/file-claims.md | Ведение журнала (сеанс реализации #54) | z.ai агент3 | 24.12.2026 | одна сессия | освобождена 24.12.2026 |
 
-| src/ui/sectionLayout.ts (новый), src/ui/ToolApp.tsx | Issue #56: исправление раскладки левой панели — setLayout-драйв секций Пул/Цели, чистые функции collapse/expand, поглотитель без maxSize, autosave v3 | z.ai агент | 24.12.2026 | одна сессия | активно |
-| tests/unit/sectionLayout.test.ts (новый) | Issue #56: unit-тесты геометрии (15 сценариев: матрица комбинаций, разворот без застревания, инварианты) | z.ai агент | 24.12.2026 | одна сессия | активно |
-| tests/e2e/sidebar-sections.spec.ts | Issue #56: регресс T-E-10 (развернутая секция занимает высоту, поглотитель пуст, persist, устаревший goals-v2 не применяется) | z.ai агент | 24.12.2026 | одна сессия | активно |
-| CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile | Issue #56: бамп версии 0.03.02r и запись CHANGELOG | z.ai агент | 24.12.2026 | одна сессия | активно |
-| docs/developer-guide.md | Issue #56: описание механизма изменяемой высоты целей (setLayout вместо collapse/expand) | z.ai агент | 24.12.2026 | одна сессия | активно |
-| .specify/specs/015-collapsible-sidebar-sections/evidence.md | Issue #56: замеры геометрии до/после фикса, диагнозы P1/P2 | z.ai агент | 24.12.2026 | одна сессия | активно |
-| .specify/state/file-claims.md | Ведение журнала (сеанс Issue #56) | z.ai агент | 24.12.2026 | одна сессия | активно |
+| src/ui/sectionLayout.ts (новый), src/ui/ToolApp.tsx | Issue #56: исправление раскладки левой панели — setLayout-драйв секций Пул/Цели, чистые функции collapse/expand, поглотитель без maxSize, autosave v3 | z.ai агент | 24.12.2026 | одна сессия | освобождена 26.12.2026 (PR #62 смержен в main 3b9f51e, пост-мердж аудит PASS) |
+| tests/unit/sectionLayout.test.ts (новый) | Issue #56: unit-тесты геометрии (15 сценариев: матрица комбинаций, разворот без застревания, инварианты) | z.ai агент | 24.12.2026 | одна сессия | освобождена 26.12.2026 (PR #62 смержен, unit-гейт зелёный в CI run #150) |
+| tests/e2e/sidebar-sections.spec.ts | Issue #56: регресс T-E-10 (развернутая секция занимает высоту, поглотитель пуст, persist, устаревший goals-v2 не применяется) | z.ai агент | 24.12.2026 | одна сессия | освобождена 26.12.2026 (PR #62 смержен, T-E-10 зелёный в CI run #150) |
+| CHANGELOG.md, package.json, src/engine/types.ts, Makefile, Dockerfile | Issue #56: бамп версии 0.03.02r и запись CHANGELOG | z.ai агент | 24.12.2026 | одна сессия | освобождена 26.12.2026 (PR #62 смержен, версия 0.03.02r в main) |
+| docs/developer-guide.md | Issue #56: описание механизма изменяемой высоты целей (setLayout вместо collapse/expand) | z.ai агент | 24.12.2026 | одна сессия | освобождена 26.12.2026 (PR #62 смержен) |
+| .specify/specs/015-collapsible-sidebar-sections/evidence.md | Issue #56: замеры геометрии до/после фикса, диагнозы P1/P2 | z.ai агент | 24.12.2026 | одна сессия | освобождена 26.12.2026 (PR #62 смержен, независимо подтверждено пост-мердж аудитом) |
+| .specify/state/file-claims.md | Ведение журнала (сеанс Issue #56) | z.ai агент | 24.12.2026 | одна сессия | освобождена 26.12.2026 (сеанс завершён merge PR #62) |
+
+| docs/audits/recent/issue-56-post-merge-audit.md (новый), .specify/state/file-claims.md | Пост-мердж аудит Issue #56 / PR #62: независимая проверка геометрии Пул/Цели на main 3b9f51e (47 проверок, вердикт PASS), отчёт + освобождение истёкших заявок сеанса #56 по правилу 7 журнала | z.ai агент (аудитор) | 26.12.2026 | одна сессия | освобождена 26.12.2026 (docs-only PR #67 сдан, check-sdd 11/0, CI success) |
