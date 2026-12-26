@@ -1,4 +1,4 @@
-# Итоговый отчёт о закрытии находок Б-1…Б-5 (runtime-аудит 24.12.2026)
+# Сводная резолюция и текущий статус находок Б-1…Б-5 (runtime-аудит 24.12.2026)
 
 > Дата: 26.12.2026. Состав: z.ai агент 3 (сеансы 24.12 и 26.12).
 > Источник находок: независимый runtime-аудит main `aff5f88` — полный отчёт в
@@ -28,7 +28,7 @@
 | PR #60 / Б-3 | открыт; HEAD `ac86821`; base SHA `f680974` (main до PR #70); GitHub сообщает `mergeable=false` | CI на текущем HEAD ещё выполнялся: run [51912367789](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51912367789). В ветке подтверждена версия **0.03.02s** во всех пяти источниках. Причина `mergeable=false` после продвижения main до #70 отдельно не доказана; не называть это подтверждённым конфликтом кода. |
 | PR #63 / Б-1 | открыт; HEAD `4e6131f`; base SHA `3b9f51e`; `mergeable=false` | CI success на этом HEAD, run [51909013027](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51909013027); base отстаёт от текущего main. Ветка содержит версию **0.03.02s**. |
 | PR #64 / Б-4 и аддендум | открыт; HEAD `055d346`; base SHA `3b9f51e`; `mergeable=false` | CI success на этом HEAD, run [51907078683](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51907078683); base отстаёт от текущего main. Изменения claims/§3.5 не вошли в main. |
-| PR #61 / полный аудит | открыт; HEAD `954eea7`; base SHA `4cbe3e3`; `mergeable=false` | CI success на исходном HEAD, run [51621916113](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51621916113). Полный файл аудита остаётся в PR-ветке; в main находится только сводный отчёт #69. |
+| PR #61 / полный аудит | открыт; HEAD `954eea7`; base SHA `4cbe3e3`; `mergeable=false` | CI success на исходном HEAD, run [51621916113](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51621916113). Полный файл аудита остаётся только в PR-ветке и отсутствует в main; в main находится только сводный отчёт #69. Аддендум PR #64 также отсутствует в main. |
 | PR #69 / сводный отчёт | merged в main | Merge commit `f680974`; файл этого отчёта доступен в main. |
 | PR #70 / протокол GitHub-команд | merged в main | Merge commit `16db2b4`; CI success, run [51912026210](https://github.com/cyberimmunity-edu/sbd-architecture-redesign-exercise/actions/runs/51912026210). |
 | Issue #66 / Б-2 | открыта; работа не начата | 95 исходных `waitForTimeout` — исторический замер аудита; текущая Issue остаётся открытой. |
@@ -64,7 +64,7 @@ ac86821 был `in_progress` при проверке; для #63/#64/#61 при�
 | Б-4 | 7 claims-строк ChatGPT по #36 оставались «активно» при закрытой issue и смерженном PR #39 | Освобождение строк и актуализация §3.5 подготовлены в PR #64 | **PR #64** (HEAD `055d346`, base `3b9f51e`) | **Не закрыт в main: PR открыт, изменения не смержены; строки всё ещё «активно»** |
 | Б-5 | `console.warn` «Missing resize handle for PanelGroup» из dev-бандла react-resizable-panels | Без изменения кода: вердикт harmless by design, перепроверено на двух базах | **PR #64** (коммит `055d346`) | **Закрыт аудитом (без правки кода)** |
 
-## Б-1 — нормализация toolbarOrder при hydrate: ИСПРАВЛЕН
+## Б-1 — нормализация toolbarOrder при hydrate: ИСПРАВЛЕНИЕ В PR #63
 
 **Причина.** `hydrate()` appearanceStore применял сохранённый `toolbarOrder` из
 `skib-appearance-v1` напрямую; инвариант полноты (потерянные группы дописываются
@@ -144,7 +144,7 @@ sequences.spec.ts, с двойным полным прогоном и «шумо
 **Вердикт: не исправлено** — оформлено как открытая зависимость Issue #66
 (открыта, работа не начата); исполнение — по решению владельца.
 
-## Б-3 — гонка Radix DropdownMenu: ИСПРАВЛЕН АГЕНТОМ 2, ЖДЁТ РЕБЕЙСА
+## Б-3 — гонка Radix DropdownMenu: ИСПРАВЛЕНИЕ В PR #60
 
 **Состояние реализации.** Фикс выполнен агентом 2 в **PR #60** (Issue #57) в
 общей обёртке `dropdown-menu.tsx` — покрывает dropdown-меню приложения.
@@ -194,12 +194,12 @@ appearanceStore, TopBar, ru.ts и тесты) из «активно» в «ос�
 PR #64. CI run 51907078683 успешен на HEAD PR #64, но не заменяет актуализацию
 ветки и проверку после неё.
 
-**Источники, подтверждающие актуальное состояние:** Issue #36 — closed
+**Исторические источники исходной резолюции (не подтверждают merge PR #64):** Issue #36 — closed
 («UX: многострочное отображение длинных названий на канве»); PR #39 смержен
 23.12.2026 14:24 UTC (merge `ceabeba`); post-merge аудит #56/PR #62
 (`issue-56-post-merge-audit.md`, PR #67) — 47 проверок, PASS, сторонних
 конфликтов claims не выявлено; check-sdd на PR #64 (run 51907078683) — success,
-включая проверку «журнал заявок без конфликтов активных заявок».
+включая проверку журнала claims в этой ветке; поскольку PR #64 не смержен, это не подтверждает состояние main.
 
 **Вердикт: не закрыт в main.** Исправление подготовлено в PR #64, который
 остаётся открытым; до его обновления, ревью и merge claims продолжают числиться
@@ -238,7 +238,7 @@ development-бандле библиотеки: grep по
 если владелец захочет его убрать, путь — обсуждение с библиотекой (trailing
 passive panel) или локальная обёртка над PanelGroup в отдельной задаче.
 
-**Вердикт: закрыт** — harmless warning by design, код не менялся.
+**Аудиторский вердикт:** harmless warning by design, код не менялся. Заключение включено в сводный отчёт #69 в main; новая runtime-проверка после merge #70 не выполнялась.
 
 ## Невыполненные действия и зависимости
 
