@@ -35,8 +35,30 @@ test('Э-07: после перезагрузки состояния, стоим�
   // link 200 (ДДБПЦД) + plan 240 (ДДБПЦД) + drive 45 (ДДБ) + perc 1 (НДБ) = 486.
   await expect(page.getByTestId('summary-bar')).toContainText('C_системы: 486');
 
-  // Автосохранение отложено до 1 с (Ф-22) — даём дебаунсу завершиться.
-  await page.waitForTimeout(1300);
+  // Автосохранение отложено (Ф-22, дебаунс до 1 с), а между сбросами карточек
+  // возможны промежуточные записи: опрашиваем до ПОЛНОГО набора всех пяти
+  // размещений (частичное состояние не годится) — только после этого
+  // перезагрузка.
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const raw = window.localStorage.getItem('skib-lab-state-v1');
+        if (raw === null) return 0;
+        const assignments: Array<{ function: string; block: string }> =
+          JSON.parse(raw).assignments ?? [];
+        const wanted: Array<[string, string]> = [
+          ['fn-auth', 'blk-link'],
+          ['fn-sign', 'blk-link'],
+          ['fn-sanitize', 'blk-plan'],
+          ['fn-geofence', 'blk-plan'],
+          ['fn-estop', 'blk-drive'],
+        ];
+        return wanted.filter(([fn, block]) =>
+          assignments.some((a) => a.function === fn && a.block === block),
+        ).length;
+      }),
+    )
+    .toBe(5);
 
   await page.reload();
   await expect(page.locator('.react-flow__node')).toHaveCount(9);

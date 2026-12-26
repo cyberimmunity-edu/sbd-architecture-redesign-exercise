@@ -74,11 +74,11 @@ test('автоскрытие тулбаров — сворачивание в п
   // Курсор остаётся над зоной после клика — уводим его, зона сворачивается.
   await page.mouse.move(640, 420);
   await expect(zone).toHaveAttribute('data-collapsed', 'true');
-  // Анимация сворачивания 200 мс — ждём завершения до замера высоты.
-  await page.waitForTimeout(350);
-  // Без наведения зона свёрнута в полоску ~12 px, тулбары не видны.
-  const collapsed = (await zone.boundingBox())!;
-  expect(collapsed.height).toBeLessThan(20);
+  // Зона свёрнута в полоску ~12 px — анимация дотянула высоту
+  // (опрос геометрии до фактического сворачивания).
+  await expect
+    .poll(async () => (await zone.boundingBox())?.height ?? 999)
+    .toBeLessThan(20);
   // Наведение разворачивает зону: тулбары видны.
   await zone.hover();
   await expect(zone).not.toHaveAttribute('data-collapsed', 'true');
@@ -160,11 +160,28 @@ test('перетаскивание тулбара меняет порядок и
   const grip = page.locator('[data-testid="toolbar-edit"] [title="Перетащите, чтобы переместить тулбар"]');
   await grip.focus();
   await page.keyboard.press('Space');
-  await page.waitForTimeout(200);
+  // Захват применён: dnd-kit дал секции drag-преобразование (атрибут
+  // style с transform устанавливается только в перетаскивании).
+  await expect(page.getByTestId('toolbar-edit')).toHaveAttribute('style', /transform/);
+  const grabStyle = await page.getByTestId('toolbar-edit').getAttribute('style');
   await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(200);
+  // Сдвиг обработан: превью сошло с позиции захвата (проекция нового
+  // слота отличается от исходной) и устояло на ней — два последовательных
+  // чтения style совпадают (анимация dnd-kit завершилась).
+  await expect
+    .poll(async () => page.getByTestId('toolbar-edit').getAttribute('style'))
+    .not.toBe(grabStyle);
+  let dragPrev: string | null = null;
+  await expect
+    .poll(async () => {
+      const cur = await page.getByTestId('toolbar-edit').getAttribute('style');
+      const stable = dragPrev !== null && cur === dragPrev;
+      dragPrev = cur;
+      return stable;
+    })
+    .toBe(true);
   await page.keyboard.press('Space');
-  await page.waitForTimeout(300);
+  // Порядок зафиксирован (утверждение само ждёт перестановку).
   await expect(firstToolbar).toHaveAttribute('data-testid', 'toolbar-mode');
   // Раскладка сохранена в localStorage и восстанавливается после перезагрузки.
   const stored = await page.evaluate(() => window.localStorage.getItem('skib-appearance-v1'));

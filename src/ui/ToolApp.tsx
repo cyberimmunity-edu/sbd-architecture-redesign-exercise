@@ -12,13 +12,17 @@
  * v0.01.10: высота области «Цели безопасности» в левой панели изменяема
  * по вертикали (вложенная вертикальная группа с запоминанием
  * «skib-lab-goals-v1») — пропорции пула и списка целей настраиваются.
+ * v0.03.02r (Issue #56): геометрия секций Пул/Цели управляется setLayout
+ * группы («skib-lab-goals-v3») через чистые функции sectionLayout.ts —
+ * императивные collapse()/expand() панелей застревали на minSize и
+ * оставляли пустоту под заголовком (см. комментарий у applySectionState).
  * Оркестрирует импорт/экспорт файлов, подтверждения замен (Ф-1, Ф-4, Ф-5,
  * Ф-23), горячие клавиши (НФ-10) и диалог декомпозиции (Ф-16).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
-import type { ImperativePanelHandle } from 'react-resizable-panels';
+import type { ImperativePanelGroupHandle, ImperativePanelHandle } from 'react-resizable-panels';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -74,6 +78,13 @@ import {
   DEMO_SEQUENCES_YAML as VESSEL_OPT_SEQUENCES,
 } from '../samples/vessel-optimized/content';
 import { TopBar, type ValidationStatus } from './TopBar';
+import {
+  collapseSectionLayout,
+  expandSectionLayout,
+  SECTION_DEFAULT_SIZE,
+  type LeftLayout,
+  type SectionPanelId,
+} from './sectionLayout';
 import { PoolPanel } from './PoolPanel';
 import { GoalsPanel } from './GoalsPanel';
 import { Canvas } from './Canvas';
@@ -164,6 +175,75 @@ export function ToolApp() {
   const panelRightRef = useRef<ImperativePanelHandle | null>(null);
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
+
+  // Сворачиваемые секции Пул/Цели (015, v0.03.02p, ревью PR #40): секция и
+  // её resizable-область в вертикальной группе левой панели — одно целое.
+  // Синк в обе стороны: toggle секции меняет геометрию группы через
+  // setLayout (чистые функции sectionLayout.ts); перетаскивание
+  // разделителя до упора сворачивает панель — секция следует за ней
+  // (onCollapse/onExpand → appearanceStore.setSection).
+  //
+  // Issue #56 (v0.03.02r): почему setLayout вместо императивных
+  // collapse()/expand() панелей. expand() разворачивает панель только на
+  // размер, записанный движком при imperative collapse(); после
+  // сворачивания перетаскиванием записи нет, и разворот toggle-ом
+  // становился no-op — секция «expanded», панель застряла на minSize
+  // (замер: Goals 46px = 8% при data-state="expanded"). Кроме того,
+  // средняя панель группы в паре пивотов связана только с поглотителем:
+  // при maxSize={80} ей не хватало места дойти до collapsedSize, и
+  // комбинация Pool−/Goals− застывала как [10, 10, 80% пустоты] — то,
+  // что видел владелец («Goals ~20% высоты, таблица скроллится внутри»).
+  const poolSectionCollapsed = useAppearanceStore((s) => s.collapsedSections.includes('pool'));
+  const goalsSectionCollapsed = useAppearanceStore((s) => s.collapsedSections.includes('goals'));
+  const setSection = useAppearanceStore((s) => s.setSection);
+  const poolSectionPanelRef = useRef<ImperativePanelHandle | null>(null);
+  const goalsSectionPanelRef = useRef<ImperativePanelHandle | null>(null);
+  const leftSectionsGroupRef = useRef<ImperativePanelGroupHandle | null>(null);
+
+  // Первый onCollapse/onExpand после монтирования — уведомление библиотеки
+  // о начальной укладке (не действие пользователя); его пропуск не даёт
+  // затереть hydrated-состояние секций из appearanceStore.
+  const sectionPanelCallbacksArmed = useRef({ pool: false, goals: false });
+  const handleSectionPanelCollapse = (id: 'pool' | 'goals') => {
+    if (!sectionPanelCallbacksArmed.current[id]) {
+      sectionPanelCallbacksArmed.current[id] = true;
+      return;
+    }
+    setSection(id, true);
+  };
+  const handleSectionPanelExpand = (id: 'pool' | 'goals') => {
+    if (!sectionPanelCallbacksArmed.current[id]) {
+      sectionPanelCallbacksArmed.current[id] = true;
+      return;
+    }
+    setSection(id, false);
+  };
+
+  // Применение состояния секции к геометрии группы (Issue #56). Идемпотентно:
+  // свёрнутая секция — collapsedSize, место уходит соседу (или поглотителю,
+  // когда сосед тоже свёрнут); развёрнутая — дефолтный размер 52/48,
+  // недостающее берётся у поглотителя и соседа, поглотитель под развёрнутой
+  // секцией всегда пуст. Вызовы после монтирования согласуют
+  // hydrated-состояние store с восстановленной из localStorage геометрией.
+  const applySectionState = useCallback((id: SectionPanelId, collapsed: boolean) => {
+    const group = leftSectionsGroupRef.current;
+    if (!group) return;
+    const layout = group.getLayout();
+    if (layout.length !== 3) return;
+    if (collapsed) {
+      group.setLayout(collapseSectionLayout(layout as LeftLayout, id));
+    } else {
+      group.setLayout(expandSectionLayout(layout as LeftLayout, id, SECTION_DEFAULT_SIZE[id]));
+    }
+  }, []);
+
+  useEffect(() => {
+    applySectionState('pool', poolSectionCollapsed);
+  }, [applySectionState, poolSectionCollapsed]);
+
+  useEffect(() => {
+    applySectionState('goals', goalsSectionCollapsed);
+  }, [applySectionState, goalsSectionCollapsed]);
 
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [decomposeBlockId, setDecomposeBlockId] = useState<string | null>(null);
@@ -711,11 +791,27 @@ export function ToolApp() {
         >
           <AutoHidePanel side="left" panelRef={panelLeftRef} collapsed={leftCollapsed} onCollapsedChange={setLeftCollapsed}>
             <ResizablePanelGroup
+              ref={leftSectionsGroupRef}
               direction="vertical"
-              autoSaveId="skib-lab-goals-v1"
+              autoSaveId="skib-lab-goals-v3"
+              data-testid="left-sections-group"
               className="min-h-0 flex-1"
             >
-              <ResizablePanel defaultSize={52} minSize={10} className="flex flex-col">
+              {/* Сворачиваемая секция «Пул» (015, v0.03.02p; Issue #56):
+                  геометрией управляет setLayout группы (applySectionState);
+                  collapsedSize оставляет высоту заголовка, место уходит
+                  соседней секции. onCollapse/onExpand — синк панели с
+                  состоянием секции в appearanceStore (drag до упора). */}
+              <ResizablePanel
+                ref={poolSectionPanelRef}
+                collapsible
+                collapsedSize={10}
+                defaultSize={52}
+                minSize={10}
+                onCollapse={() => handleSectionPanelCollapse('pool')}
+                onExpand={() => handleSectionPanelExpand('pool')}
+                className="flex flex-col"
+              >
                 <PoolPanel />
               </ResizablePanel>
               <ResizableHandle
@@ -723,9 +819,28 @@ export function ToolApp() {
                 aria-label={ru.canvas.resizeGoalsTitle}
                 title={ru.canvas.resizeGoalsTitle}
               />
-              <ResizablePanel defaultSize={48} minSize={8} className="flex flex-col">
+              {/* Сворачиваемая секция «Цели» — симметрично пулу. */}
+              <ResizablePanel
+                ref={goalsSectionPanelRef}
+                collapsible
+                collapsedSize={8}
+                defaultSize={48}
+                minSize={8}
+                onCollapse={() => handleSectionPanelCollapse('goals')}
+                onExpand={() => handleSectionPanelExpand('goals')}
+                className="flex flex-col"
+              >
                 <GoalsPanel />
               </ResizablePanel>
+              {/* Поглотитель остатка (015, v0.03.02p; Issue #56): без него
+                  движок не допускает двух свёрнутых панелей в группе из двух —
+                  при сворачивании второй секции принудительно развернул бы
+                  первую (четвёртая комбинация Pool−/Goals− недостижима).
+                  Пустая панель принимает место только когда ОБЕ секции
+                  свёрнуты; maxSize снят — он не давал средней панели дойти до
+                  collapsedSize и порождал застывшие [10, 10, 80] (Issue #56).
+                  Хендла рядом нет — размером управляет applySectionState. */}
+              <ResizablePanel minSize={0} className="flex flex-col" data-testid="left-absorber" />
             </ResizablePanelGroup>
           </AutoHidePanel>
         </ResizablePanel>

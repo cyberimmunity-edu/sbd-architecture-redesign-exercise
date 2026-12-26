@@ -25,12 +25,13 @@ interface Box {
   height: number;
 }
 
-/** Архитектура из автосохранения (дебаунс 300 мс — пауза перед чтением). */
+/** Архитектура из автосохранения (дебаунс 300 мс): чтение мгновенное —
+ *  вызовы опрашивают ожидаемое значение (expect.poll), пока отложенная
+ *  запись не догонит модель. */
 async function readArch(page: Page): Promise<{
   blocks: Array<{ id: string; groupId?: string; position?: { x: number; y: number } }>;
   groups: Array<{ id: string; parentId?: string; name: string }>;
 }> {
-  await page.waitForTimeout(600);
   return page.evaluate(() => {
     const raw = window.localStorage.getItem('skib-lab-state-v1');
     const arch = JSON.parse(raw as string).architecture;
@@ -159,13 +160,13 @@ test('вырезание нескольких ДБ и вставка в ЛГ —
   await expect(page.getByTestId('canvas-context-menu')).toBeVisible();
   await page.getByTestId('lg-ctx-paste-blocks').click();
   await expect(page.getByTestId('lg-chip-lg-1')).toContainText('(4)');
-  expect(await groupOf(page, 'blk-perc')).toBe('lg-1');
-  expect(await groupOf(page, 'blk-link')).toBe('lg-1');
+  await expect.poll(() => groupOf(page, 'blk-perc')).toBe('lg-1');
+  await expect.poll(() => groupOf(page, 'blk-link')).toBe('lg-1');
 
   // Одна операция истории: Ctrl+Z возвращает прежнее членство.
   await page.keyboard.press('Control+z');
-  expect(await groupOf(page, 'blk-perc')).toBeUndefined();
-  expect(await groupOf(page, 'blk-link')).toBeUndefined();
+  await expect.poll(() => groupOf(page, 'blk-perc')).toBeUndefined();
+  await expect.poll(() => groupOf(page, 'blk-link')).toBeUndefined();
 });
 
 test('вырезание ЛГ и вставка в другую ЛГ — вложенная ЛГ', async ({ page }) => {
@@ -185,8 +186,9 @@ test('вырезание ЛГ и вставка в другую ЛГ — вло�
   await page.getByTestId('lg-ctx-paste-group').click();
 
   // Модель: lg-2 вложена в lg-1; канва: рамка потомка внутри рамки предка.
-  const arch = await readArch(page);
-  expect(arch.groups.find((g) => g.id === 'lg-2')?.parentId).toBe('lg-1');
+  await expect
+    .poll(async () => (await readArch(page)).groups.find((g) => g.id === 'lg-2')?.parentId)
+    .toBe('lg-1');
   const boxes = await page.evaluate(() => {
     const read = (id: string): Box => {
       const el = document.querySelector(`[data-lg-id="${id}"]`)!;
@@ -203,8 +205,9 @@ test('вырезание ЛГ и вставка в другую ЛГ — вло�
 
   // Ctrl+Z возвращает ЛГ-2 на верхний уровень.
   await page.keyboard.press('Control+z');
-  const restored = await readArch(page);
-  expect(restored.groups.find((g) => g.id === 'lg-2')?.parentId).toBeUndefined();
+  await expect
+    .poll(async () => (await readArch(page)).groups.find((g) => g.id === 'lg-2')?.parentId)
+    .toBeUndefined();
 });
 
 test('вставка на канву: ЛГ выносится на верхний уровень, ДБ — вне ЛГ', async ({ page }) => {
@@ -238,15 +241,16 @@ test('вставка на канву: ЛГ выносится на верхни�
   await page.locator('.react-flow__pane').click({ button: 'right', position: panePoint });
   await expect(page.getByTestId('canvas-context-menu')).toBeVisible();
   await page.getByTestId('lg-ctx-paste-group-root').click();
-  const arch = await readArch(page);
-  expect(arch.groups.find((g) => g.id === 'lg-2')?.parentId).toBeUndefined();
+  await expect
+    .poll(async () => (await readArch(page)).groups.find((g) => g.id === 'lg-2')?.parentId)
+    .toBeUndefined();
 
   // ДБ: вырезание члена ЛГ и вставка на канву — вне ЛГ.
   await page.locator('.react-flow__node[data-id="blk-plan"]').click({ button: 'right' });
   await page.getByTestId('lg-ctx-cut-blocks').click();
   await page.locator('.react-flow__pane').click({ button: 'right', position: panePoint });
   await page.getByTestId('lg-ctx-paste-blocks-root').click();
-  expect(await groupOf(page, 'blk-plan')).toBeUndefined();
+  await expect.poll(() => groupOf(page, 'blk-plan')).toBeUndefined();
 });
 
 test('клавиатурные операции: Ctrl+X выделяет в буфер, Ctrl+V вставляет в выбранную ЛГ', async ({ page }) => {
@@ -258,7 +262,7 @@ test('клавиатурные операции: Ctrl+X выделяет в бу
   // Выбор ЛГ-1 кликом по плашке и Ctrl+V.
   await page.getByTestId('lg-chip-lg-1').click();
   await page.keyboard.press('Control+KeyV');
-  expect(await groupOf(page, 'blk-perc')).toBe('lg-1');
-  expect(await groupOf(page, 'blk-link')).toBe('lg-1');
+  await expect.poll(() => groupOf(page, 'blk-perc')).toBe('lg-1');
+  await expect.poll(() => groupOf(page, 'blk-link')).toBe('lg-1');
   await expect(page.getByTestId('lg-chip-lg-1')).toContainText('(4)');
 });
