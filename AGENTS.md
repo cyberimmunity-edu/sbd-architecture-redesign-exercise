@@ -165,6 +165,7 @@ docs/ai-integration.md (справочник ИИ-агента), docs/testing-gu
 - Конфликт с конституцией/SSOT или изменение scope/DoD эскалируется владельцу.
 
 Подробности: `.agents/agent-execution-protocol.md`; содержание agent-ready Issue: `docs/architecture/goal-standard.md`.
+
 ## 5. Релиз
 
 1. Политика версий (владелец, 22.12.2026): каждое изменение увеличивает
