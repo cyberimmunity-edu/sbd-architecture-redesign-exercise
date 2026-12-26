@@ -19,6 +19,7 @@
 5. Поле входит в type, zod schema, parse, canonical export, docs/state.schema.json и IO tests. Старые файлы без size читаются без миграции. Потеря нового поля старыми версиями при экспорте документируется.
 6. Размеры доменных карточек не масштабируются. Для constrained fit и nested/neighbor reflow создаётся отдельный pure engine solver; обычный auto-layout 012 не меняет контракт.
 7. Resize preview не мутирует persistent project/history. Успешный drag после завершения каскада фиксируется одной транзакцией; cancel/error/no-op не создают history.
+8. По owner decision D2-A (Issue #37, 26.12.2026) повторный запуск обычной 012 пересчитывает раскладку и синхронизирует `size` затронутых ЛГ в той же операции истории; Undo восстанавливает прежние size, Redo повторяет новое состояние. Алгоритм 012 не меняется.
 
 ## Последствия
 
