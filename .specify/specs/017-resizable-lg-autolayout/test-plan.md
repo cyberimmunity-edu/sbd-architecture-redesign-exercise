@@ -20,7 +20,7 @@
 | T-U-14 | IO | state.yaml round-trip | size parse/export/schema consistency; invalid values normalized with warning |
 | T-U-15 | IO | legacy state | файл без size загружается/экспортируется без поведенческого изменения |
 | T-U-16 | regression | обычный computeAutoLayout | 012 outputs unchanged; resize solver не влияет на обычный путь |
-| T-U-17 | store/geometry | reconciliation внешних геопотоков | expand-push, compact-after-collapse, applyAutoLayout и compactPerimeterNow синхронизируют size затронутых ЛГ в той же операции |
+| T-U-17 | store/geometry | reconciliation внешних геопотоков | expand-push, compact-after-collapse, applyAutoLayout и compactPerimeterNow синхронизируют size затронутых ЛГ в той же операции (обычный 012 дополнительно проверяется T-U-20 по D2-A) |
 | T-U-18 | store/groups | операции с членами после resize: добавление/удаление/перенос | size обновляется в той же операции; рамка растёт при необходимости; сохранённый размер не теряется без явного действия (Q25–Q27; родительский AC-6 Issue #37) |
 | T-U-19 | solver | измеренные размеры доменов изменились после render | solver получает актуальные измерения; preview и commit используют одну согласованную measurement snapshot |
 | T-E-01 | E2E | 8 маркеров + pointer/keyboard resize + reset | доступность, handle constraints, expanded/collapsed/empty states, persisted-size indicator, explicit reset и drag-to-natural-size |
