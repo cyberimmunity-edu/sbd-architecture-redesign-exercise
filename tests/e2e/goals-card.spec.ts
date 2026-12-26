@@ -36,6 +36,22 @@ async function placeCard(page: import('@playwright/test').Page, fnId: string, bl
   await card.dispatchEvent('dragend', { dataTransfer });
 }
 
+/** Устоявшийся transform канвы: два последовательных чтения совпадают —
+ *  анимация fitView/setCenter (≈420 мс) завершилась. */
+async function settledViewportStyle(page: import('@playwright/test').Page): Promise<string> {
+  const viewport = page.locator('.react-flow__viewport');
+  let prev: string | null = null;
+  await expect
+    .poll(async () => {
+      const cur = await viewport.getAttribute('style');
+      const stable = prev !== null && cur === prev;
+      prev = cur;
+      return stable;
+    })
+    .toBe(true);
+  return prev!;
+}
+
 test('цель без размещённых функций — карточка ЦБ без критичных доменов', async ({ page }) => {
   const inspector = page.getByTestId('inspector-panel');
   // Пример загружается без размещений: g-cmd красная, fn-auth в пуле.
@@ -105,15 +121,14 @@ test('клик по цели подгоняет масштаб — критич�
   await placeCard(page, 'fn-auth', 'blk-link');
 
   const viewport = page.locator('.react-flow__viewport');
-  const before = await viewport.getAttribute('style');
+  // База устойчива (fitView при монтировании завершился).
+  const before = await settledViewportStyle(page);
 
   await page.getByTestId('goal-card-g-cmd').click();
-  await page.waitForTimeout(600); // длительность анимации setViewport — 420 мс
-
-  // Вид изменился: масштаб подогнан под охватывающий прямоугольник
-  // критичных доменов цели.
-  const after = await viewport.getAttribute('style');
-  expect(after).not.toBe(before);
+  // Масштаб подогнан под охватывающий прямоугольник критичных доменов:
+  // анимация setViewport меняла transform — опрашиваем до фактического
+  // изменения вместо фиксированной паузы.
+  await expect.poll(async () => viewport.getAttribute('style')).not.toBe(before);
   // Карточка ЦБ открылась, домен подсвечен (вмещение сопровождает подсветку).
   await expect(page.getByTestId('goal-inspector')).toBeVisible();
   await expect(page.locator('[data-block-id="blk-link"]')).toHaveAttribute('data-flash', 'true');
@@ -121,41 +136,37 @@ test('клик по цели подгоняет масштаб — критич�
   // Цель без размещённых обязательных функций масштаб не меняет
   // (g-safe: обязательная fn-estop осталась в пуле — критичных доменов нет).
   await page.getByTestId('fit-view').click();
-  await page.waitForTimeout(600);
-  const fitStyle = await viewport.getAttribute('style');
+  const fitStyle = await settledViewportStyle(page);
   await page.getByTestId('goal-card-g-safe').click();
-  await page.waitForTimeout(600);
-  expect(await viewport.getAttribute('style')).toBe(fitStyle);
+  // Вид после клика устойчив и совпадает с прежним.
+  expect(await settledViewportStyle(page)).toBe(fitStyle);
   await expect(page.locator('[data-block-id="blk-link"]')).toHaveAttribute('data-flash', 'false');
 });
 
 test('клик по функции в карточке ЦБ — фокус на домене размещения', async ({ page }) => {
   await placeCard(page, 'fn-auth', 'blk-link');
   await page.getByTestId('goal-card-g-cmd').click();
-  // Ждём завершения вмещения — иначе «до» поймает промежуточный кадр анимации.
-  await page.waitForTimeout(600);
+  // Вмещение завершено (подсветка активна, вид устойчив) — иначе «до»
+  // поймает промежуточный кадр анимации.
   await expect(page.locator('[data-block-id="blk-link"]')).toHaveAttribute('data-flash', 'true');
+  await settledViewportStyle(page);
 
   // После вмещения домен уже в центре — уводим вид кнопкой «−»,
   // чтобы фокус по функции был заметен.
   await page.getByTestId('zoom-out').click();
   await page.getByTestId('zoom-out').click();
-  await page.waitForTimeout(500);
-
   const viewport = page.locator('.react-flow__viewport');
-  const before = await viewport.getAttribute('style');
+  const before = await settledViewportStyle(page);
   await page.getByTestId('goal-fn-fn-auth').click();
-  await page.waitForTimeout(600);
 
   // Карточка функции открылась, домен размещения в центре диаграммы
   // (вид изменился) и подсвечен голубым кольцом.
   await expect(page.getByTestId('inspector-panel')).toContainText('Карточка функции');
-  expect(await viewport.getAttribute('style')).not.toBe(before);
+  await expect.poll(async () => viewport.getAttribute('style')).not.toBe(before);
   await expect(page.locator('[data-block-id="blk-link"]')).toHaveAttribute('data-flash', 'true');
 
   // Функция в пуле домена не имеет — фокус не уводится, карточка открывается.
   await page.getByTestId('goal-card-g-cmd').click();
-  await page.waitForTimeout(600);
   await page.getByTestId('goal-fn-fn-sanitize').click();
   await expect(page.getByTestId('inspector-panel')).toContainText('Карточка функции');
   await expect(page.locator('[data-block-id="blk-plan"]')).toHaveAttribute('data-flash', 'false');
@@ -165,22 +176,21 @@ test('клик по размещённой карточке в пуле — фо
   await placeCard(page, 'fn-auth', 'blk-link');
 
   const viewport = page.locator('.react-flow__viewport');
-  const before = await viewport.getAttribute('style');
+  const before = await settledViewportStyle(page);
   await page.getByTestId('pool-card-fn-auth').click();
-  await page.waitForTimeout(600);
 
   // Карточка выбрана (инспектор), домен в центре и подсвечен.
   await expect(page.getByTestId('inspector-panel')).toContainText('Карточка функции');
-  expect(await viewport.getAttribute('style')).not.toBe(before);
+  await expect.poll(async () => viewport.getAttribute('style')).not.toBe(before);
   await expect(page.locator('[data-block-id="blk-link"]')).toHaveAttribute('data-flash', 'true');
 
   // Подсветка гаснет сама (FLASH_DURATION_MS = 2200 мс).
   await expect(page.locator('[data-block-id="blk-link"]')).toHaveAttribute('data-flash', 'false', { timeout: 4000 });
 
   // Клик по карточке из пула (не размещённой) — без подсветки и без фокуса.
-  const untouched = await viewport.getAttribute('style');
+  const untouched = await settledViewportStyle(page);
   await page.getByTestId('pool-card-fn-estop').click();
-  await page.waitForTimeout(500);
   await expect(page.getByTestId('inspector-panel')).toContainText('Карточка функции');
-  expect(await viewport.getAttribute('style')).toBe(untouched);
+  // Неразмещённая функция вид не трогает.
+  expect(await settledViewportStyle(page)).toBe(untouched);
 });

@@ -71,10 +71,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId('assumptions-panel')).toBeVisible();
   expect(await cards.count()).toBeGreaterThan(0);
   expect(await page.locator('[data-testid^="goal-card-"]').count()).toBeGreaterThan(0);
-  // Даём интерфейсу осесть: Radix после закрытия меню демо отложенно
-  // возвращает фокус на триггер тулбара — иначе клавиатурные проверки
-  // поймают чужой фокус, а панели — пересборку раскладки.
-  await page.waitForTimeout(300);
+  // Radix после закрытия меню демо отложенно возвращает фокус на триггер
+  // тулбара — ждём именно фокус, иначе клавиатурные проверки поймают
+  // чужой фокус, а панели — пересборку раскладки.
+  await expect(page.getByTestId('demo-project')).toBeFocused();
 });
 
 /** Селектор содержимого секции (скрывается при сворачивании, AC-3). */
@@ -142,7 +142,9 @@ test('T-E-03: независимость — все четыре комбина�
   await page.getByTestId('goals-section-toggle').click();
   await expect(pool).toHaveAttribute('data-state', 'collapsed');
   await expect(goals).toHaveAttribute('data-state', 'collapsed');
-  await page.waitForTimeout(400);
+  // Анимация сворачивания завершилась (содержимое реально скрыто) —
+  // устойчивость проверяется после неё, а не по таймеру.
+  await expect(page.getByTestId('goals-content')).toBeHidden();
   await expect(pool).toHaveAttribute('data-state', 'collapsed');
   await expect(goals).toHaveAttribute('data-state', 'collapsed');
 
@@ -271,7 +273,9 @@ test('T-E-06: collapse/expand Pool/Goals не влияет на модель, и
   // «съесть» сворачивание. Если бы collapse/expand писали историю, демо
   // осталось бы на канве после этого undo.
   await page.keyboard.press('Control+z');
-  await page.waitForTimeout(600); // дебаунс автосохранения — 300 мс
+  // Автосохранение догнало отмену загрузки примера (дебаунс) — после
+  // него карточки и кнопки истории уже пересобраны.
+  await expect.poll(readAutosave).not.toBe(stateBefore);
   expect(await page.locator('[data-testid^="pool-card-"]').count()).toBe(0);
   expect(await readUndoRedo()).toEqual({ undo: false, redo: true });
   const stateAfterUndo = await readAutosave();
@@ -280,9 +284,10 @@ test('T-E-06: collapse/expand Pool/Goals не влияет на модель, и
   // 4) Ctrl+Y возвращает пример: карточек столько же, автосохранение
   // байт-в-байт совпадает с исходным (сохранение проекта не искажено).
   await page.keyboard.press('Control+y');
-  await page.waitForTimeout(600);
-  expect(await page.locator('[data-testid^="pool-card-"]').count()).toBe(cardsBefore);
-  expect(await readAutosave()).toBe(stateBefore);
+  await expect
+    .poll(async () => page.locator('[data-testid^="pool-card-"]').count())
+    .toBe(cardsBefore);
+  await expect.poll(readAutosave).toBe(stateBefore);
   expect(await readUndoRedo()).toEqual(undoRedoBefore);
 });
 
@@ -401,14 +406,18 @@ test('T-E-08: ресайз реально меняет геометрию; се�
   await page.mouse.down();
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2 - 80, { steps: 6 });
   await page.mouse.up();
-  await page.waitForTimeout(300);
 
   // Фактическое изменение размера (DOM-геометрия, не только наличие handle):
-  // пул потерял высоту, цели её получили (сумма ~константа).
+  // пул потерял высоту, цели её получили (сумма ~константа) — опрос до
+  // фактического применения, затем фиксация устоявшихся значений.
+  await expect
+    .poll(async () => (await poolSection.boundingBox())!.height)
+    .toBeLessThanOrEqual(poolH0 - 40);
+  await expect
+    .poll(async () => (await goalsPanel.boundingBox())!.height)
+    .toBeGreaterThanOrEqual(goalsH0 + 40);
   const poolH1 = (await poolSection.boundingBox())!.height;
   const goalsH1 = (await goalsPanel.boundingBox())!.height;
-  expect(poolH0 - poolH1).toBeGreaterThanOrEqual(40);
-  expect(goalsH1 - goalsH0).toBeGreaterThanOrEqual(40);
 
   // Независимость Pool/Goals сохраняется после resize: сворачивание пула
   // по-прежнему отдаёт место целям, разворачивание возвращает.
@@ -447,11 +456,14 @@ test('T-E-08: ресайз реально меняет геометрию; се�
   await page.mouse.down();
   await page.mouse.move(sbox!.x + sbox!.width / 2, sbox!.y + sbox!.height / 2 - 50, { steps: 5 });
   await page.mouse.up();
-  await page.waitForTimeout(300);
-  const sbox1 = await summaryHandle.boundingBox();
-  const handleY1 = sbox1!.y + sbox1!.height / 2;
-  // Граница реально сместилась вверх на ~50px (layout применил drag).
-  expect(handleY0 - handleY1).toBeGreaterThanOrEqual(30);
+  // Граница реально сместилась вверх на ~50px (layout применил drag) —
+  // опрос до фактического смещения.
+  await expect
+    .poll(async () => {
+      const s = await summaryHandle.boundingBox();
+      return s ? s.y + s.height / 2 : handleY0;
+    })
+    .toBeLessThanOrEqual(handleY0 - 30);
   // Свёрнутый Inspector остался свёрнутым: ресайз не «отскакивает»
   // состояние секции.
   await expect(page.getByTestId('inspector-section')).toHaveAttribute('data-state', 'collapsed');

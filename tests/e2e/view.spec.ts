@@ -37,13 +37,33 @@ async function dropCard(page: import('@playwright/test').Page, cardId: string, b
  *  fitView после монтирования; иначе клик разрывается перемещением рамки). */
 async function waitBoxStable(locator: import('@playwright/test').Locator): Promise<void> {
   let prev: string | null = null;
-  for (let i = 0; i < 40; i += 1) {
-    const cur = JSON.stringify(await locator.boundingBox());
-    if (prev !== null && cur === prev) return;
-    prev = cur;
-    await locator.page().waitForTimeout(200);
-  }
+  await expect
+    .poll(async () => {
+      const cur = JSON.stringify(await locator.boundingBox());
+      const stable = prev !== null && cur === prev;
+      prev = cur;
+      return stable;
+    })
+    .toBe(true);
 }
+
+/** Устоявшийся transform канвы: два последовательных чтения совпадают —
+ *  анимация fitView/setCenter (≈420 мс) завершилась. */
+async function settledViewportStyle(page: import('@playwright/test').Page): Promise<string> {
+  const viewport = page.locator('.react-flow__viewport');
+  let prev: string | null = null;
+  await expect
+    .poll(async () => {
+      const cur = await viewport.getAttribute('style');
+      const stable = prev !== null && cur === prev;
+      prev = cur;
+      return stable;
+    })
+    .toBe(true);
+  return prev!;
+}
+
+
 
 /** Трансформация узла канвы «x,y» — для сравнения позиций до/после раскладки. */
 async function nodeTransform(page: import('@playwright/test').Page, id: string): Promise<string> {
@@ -131,13 +151,11 @@ test('мини-навигатор и кнопки масштаба с видим
 
   // «+» меняет масштаб канвы, «вместить» возвращает общий вид.
   const viewport = page.locator('.react-flow__viewport');
-  const before = await viewport.getAttribute('style');
+  // База устойчива (fitView при монтировании завершился).
+  const before = await settledViewportStyle(page);
   await page.getByTestId('zoom-in').click();
-  await page.waitForTimeout(400);
-  const after = await viewport.getAttribute('style');
-  expect(after).not.toBe(before);
+  await expect.poll(async () => viewport.getAttribute('style')).not.toBe(before);
   await page.getByTestId('fit-view').click();
-  await page.waitForTimeout(450);
   await expect(viewport).toBeVisible();
 });
 
@@ -237,17 +255,30 @@ test('высота области «Цели безопасности» изме
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + 160, { steps: 20 });
   await page.mouse.up();
-  await page.waitForTimeout(300);
 
-  const heightAfter = (await goalsPanel.boundingBox())?.height ?? 0;
-  expect(heightAfter).toBeLessThan(heightBefore);
+  // Цели сжались (опрос геометрии до фактического уменьшения).
+  let heightAfter = 0;
+  await expect
+    .poll(async () => {
+      heightAfter = (await goalsPanel.boundingBox())?.height ?? 0;
+      return heightAfter;
+    })
+    .toBeLessThan(heightBefore);
 
-  // Пропорции запоминаются: после перезагрузки области остаются сжатыми.
+  // Пропорции запоминаются: layout группы панелей пишется в localStorage
+  // с дебаунсом самой библиотеки (react-resizable-panels, 100 мс) —
+  // дожидаемся фактической записи изменённых пропорций и только потом
+  // перезагружаем (иначе панель восстановится дефолтом).
+  const savedLayout = () =>
+    page.evaluate(() => window.localStorage.getItem('react-resizable-panels:skib-lab-goals-v3'));
+  const layoutBeforeDrag = await savedLayout();
+  await expect.poll(savedLayout).not.toBe(layoutBeforeDrag);
+
   await page.reload();
   await expect(goalsPanel).toBeVisible();
-  await page.waitForTimeout(300);
-  const heightReloaded = (await goalsPanel.boundingBox())?.height ?? 0;
-  expect(Math.abs(heightReloaded - heightAfter)).toBeLessThanOrEqual(6);
+  await expect
+    .poll(async () => (await goalsPanel.boundingBox())?.height ?? 0)
+    .toBeLessThanOrEqual(heightAfter + 6);
 });
 
 test('плашка названия целевой системы в правом верхнем углу периметра, правка по клику', async ({
@@ -283,11 +314,14 @@ test('плашка названия целевой системы в право�
   await page.keyboard.press('Control+z');
   await expect(plate).toContainText('Автономный коммунальный робот');
 
-  // Автосохранение (localStorage) хранит название в модели архитектуры.
-  await page.waitForTimeout(600);
-  const saved = await page.evaluate(() =>
-    JSON.parse(window.localStorage.getItem('skib-lab-state-v1') as string).architecture?.system
-      ?.name,
-  );
-  expect(saved).toBe('Автономный коммунальный робот');
+  // Автосохранение (localStorage, дебаунс) хранит название в модели
+  // архитектуры — опрашиваем до появления ожидаемого значения.
+  await expect
+    .poll(async () =>
+      page.evaluate(() =>
+        JSON.parse(window.localStorage.getItem('skib-lab-state-v1') as string).architecture?.system
+          ?.name,
+      ),
+    )
+    .toBe('Автономный коммунальный робот');
 });

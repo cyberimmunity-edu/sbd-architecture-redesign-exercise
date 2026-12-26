@@ -154,7 +154,20 @@ test('переименование ЛГ через диалог (двойной 
 test('ЛГ сохраняются в автосохранении и восстанавливаются', async ({ page }) => {
   await page.getByTestId('lg-toggle-lg-1').click();
   await expect(page.locator('[data-lg-id="lg-1"][data-lg-collapsed="true"]')).toHaveCount(1);
-  await page.waitForTimeout(600); // дебаунс автосохранения 300 мс
+  // Свёрнутость дошла до автосохранения (дебаунс) — только тогда
+  // перезагрузка.
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const raw = window.localStorage.getItem('skib-lab-state-v1');
+        return raw === null
+          ? false
+          : (JSON.parse(raw).architecture.groups ?? []).some(
+              (g: { id: string; collapsed?: boolean }) => g.id === 'lg-1' && g.collapsed === true,
+            );
+      }),
+    )
+    .toBe(true);
   await page.reload();
   // Свёрнутая ЛГ: 2 скрытых домена не отображаются — 2 домена + 3 внешние
   // системы (смежные + среда) + рамка периметра + свёрнутая рамка ЛГ.
@@ -177,6 +190,20 @@ test('ЛГ перемещается целиком плашкой; ДБ не п�
       const m = el.getAttribute('style')?.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/);
       return m ? { x: parseFloat(m[1]), y: parseFloat(m[2]) } : null;
     }, id);
+  /** Позиция узла после остановки: два последовательных чтения совпадают —
+   *  React Flow обработал жест, узел устоял. */
+  const settledNodePos = async (id: string): Promise<{ x: number; y: number }> => {
+    let prev: { x: number; y: number } | null = null;
+    let cur: { x: number; y: number } | null = null;
+    await expect
+      .poll(async () => {
+        prev = cur;
+        cur = await nodePos(id);
+        return prev !== null && cur !== null && cur.x === prev.x && cur.y === prev.y;
+      })
+      .toBe(true);
+    return cur!;
+  };
 
   // Перетаскивание плашки ЛГ — группа целиком: члены и рамка смещаются
   // на одну дельту.
@@ -205,8 +232,23 @@ test('ЛГ перемещается целиком плашкой; ДБ не п�
   expect(afterFrame.x - beforeFrame.x).toBeCloseTo(dx, 0);
   expect(afterFrame.y - beforeFrame.y).toBeCloseTo(dy, 0);
 
-  // Перенос сохраняется в модели и переживает перезагрузку.
-  await page.waitForTimeout(600); // дебаунс автосохранения 300 мс
+  // Перенос сохраняется в модели и переживает перезагрузку: позиция
+  // blk-plan дошла до автосохранения (дебаунс) — только тогда перезагрузка.
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        (afterX: number) => {
+          const raw = window.localStorage.getItem('skib-lab-state-v1');
+          if (raw === null) return Number.NaN;
+          const plan = (JSON.parse(raw).architecture.blocks ?? []).find(
+            (b: { id: string }) => b.id === 'blk-plan',
+          );
+          return plan?.position?.x ?? Number.NaN;
+        },
+        afterPlan.x,
+      ),
+    )
+    .toBeCloseTo(afterPlan.x, 0);
   await page.reload();
   await expect(page.locator('.react-flow__node')).toHaveCount(9);
   expect((await nodePos('blk-plan'))!.x).toBeCloseTo(afterPlan.x, 0);
@@ -222,15 +264,13 @@ test('ЛГ перемещается целиком плашкой; ДБ не п�
     percBox.y + percBox.height / 2 + 800,
     { steps: 12 },
   );
-  await page.waitForTimeout(150);
-  const mid = (await nodePos('blk-perc'))!;
+  const mid = await settledNodePos('blk-perc');
   await page.mouse.move(
     percBox.x + percBox.width / 2 + 2200,
     percBox.y + percBox.height / 2 + 1400,
     { steps: 8 },
   );
-  await page.waitForTimeout(150);
-  const mid2 = (await nodePos('blk-perc'))!;
+  const mid2 = await settledNodePos('blk-perc');
   await page.mouse.up();
   expect(mid2.x).toBeCloseTo(mid.x, 0);
   expect(mid2.y).toBeCloseTo(mid.y, 0);

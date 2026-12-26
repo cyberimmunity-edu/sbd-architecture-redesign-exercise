@@ -103,13 +103,14 @@ function overlap(a: Box, b: Box): boolean {
 
 /** Ожидание стабилизации канвы: раскладка, перетрассировка стрелок, «вместить». */
 async function waitCanvasStable(page: Page): Promise<void> {
+  let prevRead: string | null = null;
   await expect
     .poll(
       async () => {
-        const a = await readBoxes(page);
-        await page.waitForTimeout(300);
-        const b = await readBoxes(page);
-        return JSON.stringify(a) === JSON.stringify(b);
+        const cur = JSON.stringify(await readBoxes(page));
+        const stable = prevRead !== null && cur === prevRead;
+        prevRead = cur;
+        return stable;
       },
       { timeout: 20000, intervals: [500, 1000] },
     )
