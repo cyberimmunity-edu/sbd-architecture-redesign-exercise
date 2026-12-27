@@ -14,7 +14,7 @@
     "start": "npx --yes serve out -s -l ${PORT:-3000}",
     "lint": "eslint .",
     "test:unit": "vitest run",
-    "test:unit:coverage": "vitest run --coverage",
+    "test:unit:coverage": "vitest run --coverage --exclude tests/unit/perfScale.test.ts",
     "test:e2e": "playwright test",
     "test:cli": "node tests/cli/run.mjs",
     "test": "npm run test:unit && npm run test:e2e"
