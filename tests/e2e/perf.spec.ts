@@ -17,6 +17,7 @@
  * в dev-режиме холодный A* транссировки заведомо тяжелее — потому прогрев).
  */
 
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -34,15 +35,29 @@ async function toggleLg(page: Page, groupId: string) {
   }, groupId);
 }
 
-async function importLargeState(page: Page) {
-  await page.getByTestId('file-state').setInputFiles(LARGE_STATE);
-  // Замена непустого проекта — после подтверждения (Ф-25). Диалог появляется
-  // асинхронно после разбора файла: ждём кнопку до 3 с; на пустом проекте
-  // подтверждения нет — таймаут считается нормой.
+const MUTATED_STATE = {
+  name: 'large-state-mutated.yaml',
+  mimeType: 'application/x-yaml',
+  buffer: Buffer.from(
+    readFileSync(LARGE_STATE, 'utf8').replace(
+      'Домен 01 (производительность)',
+      'Домен 01 (контроль замены)',
+    ),
+  ),
+};
+
+async function importLargeState(
+  page: Page,
+  options: { replaceExisting?: boolean; file?: string | { name: string; mimeType: string; buffer: Buffer } } = {},
+) {
+  await page.getByTestId('file-state').setInputFiles(options.file ?? LARGE_STATE);
   const confirm = page.getByRole('button', { name: 'Продолжить' });
-  await confirm.click({ timeout: 3000 }).catch(() => {
-    // пустой проект — замена без подтверждения
-  });
+  if (options.replaceExisting) {
+    // При замене существующей модели подтверждение обязательно: отсутствие
+    // диалога — ошибка теста, а не допустимый пустой проект.
+    await expect(confirm).toBeVisible({ timeout: 3000 });
+    await confirm.click();
+  }
   await expect(page.locator('.react-flow__node')).toHaveCount(NODE_COUNT, { timeout: 30000 });
   await expect(page.locator('.react-flow__edge')).toHaveCount(EDGE_COUNT, { timeout: 30000 });
 }
@@ -61,12 +76,14 @@ test('производительность ДАП: импорт ≤ 2 с, ЛГ �
   await expect(page.getByTestId('demo-project')).toBeVisible();
 
   /* 0. Прогрев: первый импорт большой модели (не измеряется). */
-  await importLargeState(page);
+  await importLargeState(page, { file: MUTATED_STATE });
   await expect(page.locator('[data-testid^="lg-chip-lg-"]')).toHaveCount(20);
+  await expect(page.locator('[data-block-id="blk-01"]')).toContainText('Домен 01 (контроль замены)');
 
   /* 1. Импорт и первичная отрисовка — не более 2 секунд. */
   const importStart = Date.now();
-  await importLargeState(page);
+  await importLargeState(page, { replaceExisting: true });
+  await expect(page.locator('[data-block-id="blk-01"]')).toContainText('Домен 01 (производительность)');
   const importMs = Date.now() - importStart;
   console.log('[perf] импорт:', importMs, 'мс');
   expect(importMs).toBeLessThanOrEqual(2000);
