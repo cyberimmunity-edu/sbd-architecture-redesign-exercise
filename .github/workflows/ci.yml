@@ -96,6 +96,31 @@ jobs:
       - name: Run complete project checks
         run: make check
 
+      - name: Diagnose uncovered coverage branches
+        if: always()
+        shell: bash
+        run: |
+          if [[ ! -f coverage/coverage-final.json ]]; then
+            echo "Coverage detail file was not produced."
+            exit 0
+          fi
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const report = JSON.parse(fs.readFileSync('coverage/coverage-final.json', 'utf8'));
+          for (const [file, data] of Object.entries(report)) {
+            for (const [id, counts] of Object.entries(data.b ?? {})) {
+              const missing = counts
+                .map((count, index) => ({ count, index, location: data.branchMap?.[id]?.locations?.[index] }))
+                .filter((entry) => entry.count === 0);
+              if (missing.length) {
+                const location = data.branchMap?.[id]?.loc?.start?.line ?? '?';
+                console.log(`${file} branch ${id} line ${location}: ${missing.length}/${counts.length} paths uncovered`);
+              }
+            }
+          }
+          NODE
+
+
   firefox-smoke:
     name: Firefox acceptance smoke (E-01/E-03/E-04)
     needs: changes
