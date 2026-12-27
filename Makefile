@@ -69,6 +69,7 @@ quick: ## быстрый локальный контур агента: SDD, lint
 	$(MAKE) lint
 	$(MAKE) cli
 	$(MAKE) test-cli
+	$(MAKE) test-unit
 	$(MAKE) test-unit-coverage
 
 check: ## полный quality gate: quick-проверки, E2E и performance (локально и в GitHub CI)
