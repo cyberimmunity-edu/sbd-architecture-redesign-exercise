@@ -23,6 +23,7 @@
 | T-U-17 | store/geometry | reconciliation внешних геопотоков | expand-push, compact-after-collapse, applyAutoLayout и compactPerimeterNow синхронизируют size затронутых ЛГ в той же операции (обычный 012 дополнительно проверяется T-U-20 по D2-A) |
 | T-U-18 | store/groups | операции с членами после resize: добавление/удаление/перенос | size обновляется в той же операции; рамка растёт при необходимости; сохранённый размер не теряется без явного действия (Q25–Q27; родительский AC-6 Issue #37) |
 | T-U-19 | solver | измеренные размеры доменов изменились после render | solver получает актуальные измерения; preview и commit используют одну согласованную measurement snapshot |
+| T-U-20 | store/history | повторный запуск обычной автораскладки 012 при сохранённом size (D2-A, AC-13) | раскладка пересчитывается существующим алгоритмом 012 без изменения его логики и выходных данных; size каждой затронутой ЛГ обновляется до полученной рамки в той же атомарной операции истории — отдельной записи для синхронизации size не создаётся; Undo восстанавливает прежние геометрию и size; Redo повторно применяет рассчитанные раскладку и size |
 | T-E-01 | E2E | 8 маркеров + pointer/keyboard resize + reset | доступность, handle constraints, expanded/collapsed/empty states, persisted-size indicator, explicit reset и drag-to-natural-size |
 | T-E-02 | E2E | live preview + row/column jump | каскад виден непрерывно, скачок допустим, история не меняется до pointer-up |
 | T-E-03 | E2E | clamp boundary | pointer не проходит за ближайшую допустимую границу |
@@ -71,7 +72,7 @@
 - Удалённая ЛГ и её потомки восстанавливаются по стабильным IDs.
 - Legacy state без size и повреждённое size поле.
 - Измеренные размеры доменов меняются после render: solver должен получать актуальные измерения; preview/commit используют одну согласованную measurement snapshot.
-- Геометрия меняется не через resize: expand/push, compact-after-collapse, applyAutoLayout и compactPerimeterNow обязаны синхронизировать size в той же операции.
+- Геометрия меняется не через resize: expand/push, compact-after-collapse, applyAutoLayout и compactPerimeterNow обязаны синхронизировать size в той же операции (повторный обычный 012 при сохранённом size — сценарий T-U-20, D2-A/AC-13).
 - `resolveGroupOverlaps` получает копию positions через адаптер; тест подтверждает отсутствие мутации входного объекта.
 - История: К-07/Ф-21 и silent `updatePositions` проверяются с учётом нового scope; независимые geometry groups не влияют на Undo/Redo друг друга; лимит — минимум 100 групп.
 - Editor close в SPA означает явное закрытие/выход или unmount при навигации; скрытие вкладки/окна не сбрасывает session history.
@@ -86,5 +87,6 @@
 
 SHA256 конкатенации точных строк AC-1…AC-13 из spec.md с разделителем LF (пересчитана 26.12.2026 после добавления AC-13 по D2-A и уточнения AC-6 по Q12):
 `f4eebc81b81928106909c1299e4a857589c68e48b3cfdeef8b0e55ad5d46a966`.
-Предыдущее значение до трассировки Q12: `7d36d6d88c8bacaa204bb79e329a57f4533840e4efb3b8d81aba49519a353634`.
-Предыдущее значение AC-1…AC-12: `d762c7b822c023955d879a880ee4ad3bee6a734b244c1ba83b5536d0b5f64ccb`.
+Историческое значение тех же 13 строк AC-1…AC-13 до уточнения AC-6 по Q12 (первая редакция после D2-A): `7d36d6d88c8bacaa204bb79e329a57f4533840e4efb3b8d81aba49519a353634`.
+Историческое значение AC-1…AC-12 до добавления AC-13: `d762c7b822c023955d879a880ee4ad3bee6a734b244c1ba83b5536d0b5f64ccb`.
+Историческое значение AC-1…AC-11 до добавления AC-12: `306c689504aeddb730757bcab383fc2bd0044ad3afe3653f4b4ed5f621cfa551`.
