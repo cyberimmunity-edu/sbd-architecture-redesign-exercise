@@ -55,7 +55,7 @@ describe('Makefile (правило проекта: проверки запуск
       .filter((line) => line.startsWith('\t'))
       .map((line) => line.trim().replace('$(MAKE) ', '').trim())
       .filter(Boolean);
-    expect(steps).toEqual(['check-makefile', 'check-sdd', 'lint', 'cli', 'test-cli', 'test-unit']);
+    expect(steps).toEqual(['check-makefile', 'check-sdd', 'lint', 'cli', 'test-cli', 'test-unit', 'test-unit-coverage']);
     expect(steps).not.toContain('test-e2e');
     expect(steps).not.toContain('test-perf');
   });
