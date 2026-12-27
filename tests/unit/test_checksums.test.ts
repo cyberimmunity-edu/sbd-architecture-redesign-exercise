@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   REPO_ROOT,
   SPECS_DIR,
@@ -14,6 +15,13 @@ import {
   checkSpec,
   updateSpec,
   resolveSpecs,
+  parseManifestFields,
+  findManifest,
+  extractSourceLines,
+  acDigest,
+  parseAcFile,
+  checkAcSpec,
+  updateAcSpec,
 } from '../../scripts/test_checksums.mjs';
 
 /**
@@ -339,5 +347,253 @@ describe('консистентность репозитория', () => {
   it('REPO_ROOT указывает на корень репозитория со спецификациями', () => {
     expect(fs.existsSync(path.join(REPO_ROOT, 'package.json'))).toBe(true);
     expect(fs.existsSync(SPECS_DIR)).toBe(true);
+  });
+});
+
+/* ---------- Режим B «AC-digest» (Issue #54, комментарий 8028782966) ---------- */
+
+const SPEC_017 = [
+  '# Спецификация: фикстура AC-digest',
+  '',
+  '## Критерии приёмки',
+  '',
+  '- AC-1. Первый критерий.',
+  '- AC-2. Второй критерий.',
+  '- AC-3. Третий критерий.',
+  '',
+  '## Прочий раздел',
+  '',
+  '- AC-4. Строка вне секции — в digest не входит.',
+].join('\n');
+
+const MANIFEST_LINE = '# checksums-manifest: source=spec.md section="Критерии приёмки" pattern="^- AC-([0-9]+)\\." range=AC-1..AC-3';
+
+function digestOf(...lines: string[]) {
+  return createHash('sha256').update(lines.join('\n'), 'utf8').digest('hex');
+}
+
+function makeAcSpecDir(specText: string | null = SPEC_017, sumsText: string | null = null) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'checksums-ac-'));
+  fs.writeFileSync(path.join(dir, 'spec.md'), specText ?? SPEC_017, 'utf8');
+  if (sumsText !== null) {
+    fs.writeFileSync(path.join(dir, 'test-checksums.txt'), sumsText, 'utf8');
+  }
+  return dir;
+}
+
+function acSumsWith(sum) {
+  return [
+    '# Контрольная сумма AC фикстуры (AC-digest).',
+    MANIFEST_LINE,
+    '# 24.12.2026 (фиксация до реализации): было sha256:0000000000000000000000000000000000000000000000000000000000000000',
+    `AC-1..AC-3 sha256:${sum}`,
+    '# важный комментарий истории',
+  ].join('\n') + '\n';
+}
+
+describe('режим B: манифест', () => {
+  it('разбирает поля манифеста и диапазон', () => {
+    const m = parseManifestFields('source=spec.md section="Критерии приёмки" pattern="^- AC-([0-9]+)\\." range=AC-1..AC-13');
+    expect(m.source).toBe('spec.md');
+    expect(m.section).toBe('Критерии приёмки');
+    expect(m.pattern).toBe('^- AC-([0-9]+)\\.');
+    expect(m.range).toBe('AC-1..AC-13');
+    expect(m.from).toBe(1);
+    expect(m.to).toBe(13);
+  });
+
+  it('отсутствующее обязательное поле или кривой range — ошибка', () => {
+    expect(() => parseManifestFields('source=spec.md section="Критерии приёмки" pattern="^- AC-([0-9]+)\\."')).toThrow(/отсутствует обязательное поле range/);
+    expect(() => parseManifestFields('source=spec.md section="X" pattern="Y" range=AC-1')).toThrow(/некорректный range/);
+  });
+
+  it('findManifest: null без манифеста, манифест с любым отступом', () => {
+    expect(findManifest('# комментарий\nT-U-01 sha256:0123456789abcdef\n')).toBeNull();
+    const m = findManifest(`# заголовок\n  ${MANIFEST_LINE}  \n`);
+    expect(m?.range).toBe('AC-1..AC-3');
+  });
+});
+
+describe('режим B: извлечение строк источника', () => {
+  const manifest = findManifest(`${MANIFEST_LINE}\n`);
+
+  it('берёт строки секции до следующего заголовка и выделяет номер группой 1', () => {
+    const rows = extractSourceLines(SPEC_017, manifest, 'фикстура');
+    expect(rows.map((r) => r.ordinal)).toEqual([1, 2, 3]);
+    expect(rows[0].text).toBe('- AC-1. Первый критерий.');
+  });
+
+  it('неверная секция — ошибка селектора', () => {
+    expect(() => extractSourceLines(SPEC_017, { ...manifest, section: 'Нет такой секции' }, 'фикстура'))
+      .toThrow(/не найдена.*проверьте селектор/);
+  });
+
+  it('pattern без группы номера — ошибка', () => {
+    expect(() => extractSourceLines(SPEC_017, { ...manifest, pattern: '^- AC-' }, 'фикстура'))
+      .toThrow(/не выделяет номер условия группой 1/);
+  });
+
+  it('пустая секция по pattern — ошибка', () => {
+    expect(() => extractSourceLines(SPEC_017, { ...manifest, pattern: '^- XX-([0-9]+)\\.' }, 'фикстура'))
+      .toThrow(/нет строк по pattern/);
+  });
+});
+
+describe('режим B: детерминизм и digest', () => {
+  it('повторное вычисление даёт идентичный полный SHA-256', () => {
+    const rows = extractSourceLines(SPEC_017, findManifest(`${MANIFEST_LINE}\n`), 'фикстура');
+    const a = acDigest(rows);
+    const b = acDigest(rows);
+    expect(a).toBe(b);
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(a).toBe(digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.'));
+  });
+
+  it('digest зависит от каждой строки диапазона', () => {
+    const rows = extractSourceLines(SPEC_017, findManifest(`${MANIFEST_LINE}\n`), 'фикстура');
+    const changed = rows.map((r) => (r.ordinal === 2 ? { ...r, text: '- AC-2. Изменённый критерий.' } : r));
+    expect(acDigest(changed)).not.toBe(acDigest(rows));
+  });
+});
+
+describe('режим B: разбор файла сумм', () => {
+  const manifest = findManifest(`${MANIFEST_LINE}\n`);
+
+  it('ровно одна запись AC-диапазона, соответствующая range манифеста', () => {
+    const sum = 'a'.repeat(64);
+    const { entry, malformed } = parseAcFile(acSumsWith(sum), manifest, 'фикстура');
+    expect(entry?.id).toBe('AC-1..AC-3');
+    expect(entry?.sum).toBe(sum);
+    expect(malformed).toHaveLength(0);
+  });
+
+  it('несколько записей или чужой диапазон — ошибка; мусорная строка — malformed', () => {
+    const sum = 'a'.repeat(64);
+    expect(() => parseAcFile(acSumsWith(sum) + `AC-1..AC-2 sha256:${'b'.repeat(64)}\n`, manifest, 'фикстура'))
+      .toThrow(/несколько/);
+    // заменяем именно строку записи (в манифесте диапазон не трогаем)
+    expect(() => parseAcFile(acSumsWith(sum).replace('AC-1..AC-3 sha256:', 'AC-1..AC-2 sha256:'), manifest, 'фикстура'))
+      .toThrow(/не соответствует range манифеста/);
+    const { malformed } = parseAcFile(acSumsWith(sum) + 'мусорная строка\n', manifest, 'фикстура');
+    expect(malformed.map((m) => m.text.trim())).toEqual(['мусорная строка']);
+  });
+});
+
+describe('режим B: --check (AC-1, AC-4)', () => {
+  it('согласованная спека — код 0, файл не меняется', () => {
+    const dir = makeAcSpecDir(SPEC_017, acSumsWith(digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.')));
+    const before = readSums(dir);
+    const r = checkSpec(dir);
+    expect(r.code).toBe(0);
+    expect(r.report.join('\n')).toContain('AC-1..AC-3');
+    expect(readSums(dir)).toBe(before);
+  });
+
+  it('изменение строки AC — расхождение, код 1 (drift)', () => {
+    const dir = makeAcSpecDir(SPEC_017, acSumsWith(digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.')));
+    fs.writeFileSync(path.join(dir, 'spec.md'), SPEC_017.replace('Второй критерий', 'Второй критерий изменён'), 'utf8');
+    const before = readSums(dir);
+    const r = checkSpec(dir);
+    expect(r.code).toBe(1);
+    expect(r.report.join('\n')).toContain('расхождение');
+    expect(readSums(dir)).toBe(before);
+  });
+
+  it('пропущенный/дублированный/вне диапазона AC — код 1 с точным указанием', () => {
+    const good = acSumsWith(digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.'));
+    // пропущен AC-2
+    const missing = makeAcSpecDir(SPEC_017.replace('- AC-2. Второй критерий.\n', ''), good);
+    const r1 = checkSpec(missing);
+    expect(r1.code).toBe(1);
+    expect(r1.report.join('\n')).toMatch(/пропущено условие AC-2/);
+    // дублирован AC-2
+    const dup = makeAcSpecDir(SPEC_017.replace('- AC-3. Третий критерий.', '- AC-2. Дубль.\n- AC-3. Третий критерий.'), good);
+    const r2 = checkSpec(dup);
+    expect(r2.code).toBe(1);
+    expect(r2.report.join('\n')).toMatch(/дублировано условие AC-2/);
+    // вне диапазона манифеста: AC-4 попал в секцию (граница секции убрана)
+    const extra = makeAcSpecDir(SPEC_017.replace('## Прочий раздел\n\n', ''), good);
+    const r3 = checkSpec(extra);
+    expect(r3.code).toBe(1);
+    expect(r3.report.join('\n')).toMatch(/AC-4 вне диапазона манифеста/);
+  });
+
+  it('неверный селектор секции и отсутствующий источник — код 1', () => {
+    const good = acSumsWith(digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.'));
+    const badSection = makeAcSpecDir(SPEC_017, good.replace('section="Критерии приёмки"', 'section="Нет такой"'));
+    const r1 = checkSpec(badSection);
+    expect(r1.code).toBe(1);
+    expect(r1.report.join('\n')).toMatch(/не найдена.*проверьте селектор/);
+    const badSource = makeAcSpecDir(SPEC_017, good.replace('source=spec.md', 'source=спецификация.md'));
+    const r2 = checkSpec(badSource);
+    expect(r2.code).toBe(1);
+    expect(r2.report.join('\n')).toMatch(/источник манифеста не найден/);
+  });
+
+  it('мусорная строка вне формата — код 1', () => {
+    const dir = makeAcSpecDir(SPEC_017, acSumsWith(digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.')) + 'мусор\n');
+    const r = checkSpec(dir);
+    expect(r.code).toBe(1);
+    expect(r.report.join('\n')).toContain('вне формата режима B');
+  });
+});
+
+describe('режим B: --update (AC-3, AC-5)', () => {
+  it('дрейф закрывается: новая сумма на месте, прежняя — датированной историей', () => {
+    const dir = makeAcSpecDir(SPEC_017, acSumsWith(digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.')));
+    const oldDigest = digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.');
+    fs.writeFileSync(path.join(dir, 'spec.md'), SPEC_017.replace('Второй критерий', 'Второй критерий изменён'), 'utf8');
+    const r = updateSpec(dir, OPTS);
+    expect(r.changed).toBe(true);
+    const after = readSums(dir);
+    const newDigest = digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий изменён.', '- AC-3. Третий критерий.');
+    expect(after).toContain(`AC-1..AC-3 sha256:${newDigest}`);
+    expect(after).toContain(`# 24.12.2026 (${REASON}): было sha256:${oldDigest}`);
+    expect(after).toContain('# важный комментарий истории'); // комментарии дословно
+    expect(checkSpec(dir).code).toBe(0);
+  });
+
+  it('повторный запуск без изменений — changed=false, файл не тронут (идемпотентность)', () => {
+    const dir = makeAcSpecDir(SPEC_017, acSumsWith(digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.')));
+    const before = readSums(dir);
+    const r = updateSpec(dir, OPTS);
+    expect(r.changed).toBe(false);
+    expect(readSums(dir)).toBe(before);
+  });
+
+  it('мусорная строка — обновление отказывается писать', () => {
+    const dir = makeAcSpecDir(SPEC_017, acSumsWith(digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.')) + 'мусор\n');
+    const before = readSums(dir);
+    const r = updateSpec(dir, OPTS);
+    expect(r.code).toBe(1);
+    expect(readSums(dir)).toBe(before);
+  });
+
+  it('запись удалена вручную — блок добавляется в конец с датой', () => {
+    const sums = acSumsWith(digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.'))
+      .replace(/^AC-1\.\.AC-3 sha256:[0-9a-f]{64}\n/m, '');
+    const dir = makeAcSpecDir(SPEC_017, sums);
+    const r = updateSpec(dir, OPTS);
+    expect(r.changed).toBe(true);
+    const after = readSums(dir);
+    expect(after).toContain(`AC-1..AC-3 sha256:${digestOf('- AC-1. Первый критерий.', '- AC-2. Второй критерий.', '- AC-3. Третий критерий.')}`);
+    expect(after).toContain('добавлена запись AC-1..AC-3');
+    expect(checkSpec(dir).code).toBe(0);
+  });
+});
+
+describe('режим B: CLI', () => {
+  it('--check 017 на реальном репозитории — код 0', () => {
+    const res = runCli(['--check', '017']);
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain('AC-1..AC-13');
+  });
+
+  it('--update 017 без дрейфа — код 0, файл не меняется', () => {
+    const sumsPath = path.join(SPECS_DIR, '017-resizable-lg-autolayout', 'test-checksums.txt');
+    const before = fs.readFileSync(sumsPath, 'utf8');
+    const res = runCli(['--update', '017', `--date=${DATE}`, `--reason=${REASON}`]);
+    expect(res.status).toBe(0);
+    expect(fs.readFileSync(sumsPath, 'utf8')).toBe(before);
   });
 });
