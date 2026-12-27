@@ -66,7 +66,7 @@ quick: ## быстрый локальный контур агента: SDD, lint
 	$(MAKE) lint
 	$(MAKE) cli
 	$(MAKE) test-cli
-	$(MAKE) test-unit
+	$(MAKE) test-unit-coverage
 
 check: ## полный quality gate: quick-проверки, E2E и performance (локально и в GitHub CI)
 	$(MAKE) quick
@@ -78,7 +78,7 @@ check-makefile: ## синтаксическая проверка Makefile — с
 	@echo "Makefile: синтаксис и табуляция в порядке (сухой прогон целей прошёл)."
 
 check-sdd: ## SDD-артефакты: конституция, SSOT-реестр, навыки, шаблоны, заявки, спецификации, ссылки (offline, детерминированно)
-	node scripts/check_sdd.mjs
+	node scripts/check_sdd.mjs --selftest
 
 cli: ## смоук CLI «skib» — движок без браузера (Node ≥ 24, v0.03.01)
 	NODE_OPTIONS=--no-warnings node cli/skib.mjs version
