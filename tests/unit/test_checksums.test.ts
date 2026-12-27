@@ -321,19 +321,47 @@ describe('CLI (AC-1, AC-4)', () => {
 });
 
 describe('консистентность репозитория', () => {
-  it('все спецификации с файлом сумм согласованы с test-plan.md', () => {
+  it('каждая спека с тестовой матрицей имеет checksum; все существующие суммы проверены', () => {
     const dirs = resolveSpecs([]);
-    expect(dirs.length).toBeGreaterThanOrEqual(5);
-    let checked = 0;
+    expect(dirs.length).toBeGreaterThan(0);
+    let requiredChecksumCount = 0;
+    let checkedChecksumCount = 0;
+
     for (const dir of dirs) {
-      const r = checkSpec(dir);
-      if (!r.skipped) {
-        checked += 1;
-        expect(r.report.join('\n')).not.toContain('FAIL');
-        expect(r.code).toBe(0);
+      const specPath = path.join(dir, 'spec.md');
+      const planPath = path.join(dir, 'test-plan.md');
+      const sumsPath = path.join(dir, 'test-checksums.txt');
+      const specText = fs.existsSync(specPath) ? fs.readFileSync(specPath, 'utf8') : '';
+      const headerEnd = specText.indexOf('\n## ');
+      const header = specText.slice(0, headerEnd < 0 ? specText.length : headerEnd);
+      const status = header.match(/Статус:\s*\*{0,2}([^*\n·]+)/)?.[1]?.trim() ?? '';
+      const activeOrAccepted = /^(?:утверждена|в работе|на проверке|закрыта)\b/i.test(status);
+
+      if (activeOrAccepted) {
+        expect(fs.existsSync(planPath), `${path.basename(dir)}: утверждённая/активная спека должна иметь test-plan.md`).toBe(true);
+      }
+
+      const conditions = fs.existsSync(planPath)
+        ? extractConditions(fs.readFileSync(planPath, 'utf8'))
+        : [];
+      // Checksum обязателен для матриц, использующих канонические T-X-NN кейсы.
+      // План 016 описывает AC-сценарии без такой матрицы и корректно остаётся
+      // вне этого формата; draft 017 не должен принудительно получать checksum.
+      if (conditions.length > 0) {
+        requiredChecksumCount += 1;
+        expect(fs.existsSync(sumsPath), `${path.basename(dir)}: test-plan содержит T-X-NN кейсы, но test-checksums.txt отсутствует`).toBe(true);
+      }
+
+      if (fs.existsSync(sumsPath)) {
+        checkedChecksumCount += 1;
+        const result = checkSpec(dir);
+        expect(result.report.join('\n')).not.toContain('FAIL');
+        expect(result.code).toBe(0);
       }
     }
-    expect(checked).toBeGreaterThanOrEqual(5);
+
+    expect(requiredChecksumCount).toBeGreaterThan(0);
+    expect(checkedChecksumCount).toBe(requiredChecksumCount);
   });
 
   it('REPO_ROOT указывает на корень репозитория со спецификациями', () => {

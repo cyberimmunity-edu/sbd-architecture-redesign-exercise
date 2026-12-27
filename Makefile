@@ -16,7 +16,7 @@ SKIB_ZIP ?= skib-lab-$(TAG)-src.zip
 TEST_ARGS ?=
 
 .PHONY: help install dev build preview lint test-unit test-unit-target test-unit-coverage \
-        test-e2e test-perf test-cli test quick check check-makefile check-sdd cli zip docker-build docker-run docker-start docker-stop \
+        test-e2e test-e2e-firefox test-perf test-cli test quick check check-makefile check-sdd cli zip docker-build docker-run docker-start docker-stop \
         docker-logs docker-shell clean distclean
 
 help: ## список целей (по умолчанию)
@@ -50,6 +50,9 @@ test-unit-coverage: ## unit-тесты с отчётом покрытия и п�
 test-e2e: ## E2E-тесты Playwright (webServer использует dev-сервер, порт PORT, по умолчанию 3000)
 	npm run test:e2e
 
+test-e2e-firefox: ## Firefox smoke-приёмка Э-01/Э-03/Э-04 (Playwright Firefox должен быть установлен)
+	npx playwright test tests/e2e/load.spec.ts --config=playwright.firefox.config.ts
+
 test-perf: ## E2E-тест производительности против ПРОИЗВОДСТВЕННОЙ сборки (next build, затем serve out, порт PORT, по умолчанию 3100)
 	npm run build
 	npx playwright test --config=playwright.perf.config.ts
@@ -67,6 +70,7 @@ quick: ## быстрый локальный контур агента: SDD, lint
 	$(MAKE) cli
 	$(MAKE) test-cli
 	$(MAKE) test-unit
+	$(MAKE) test-unit-coverage
 
 check: ## полный quality gate: quick-проверки, E2E и performance (локально и в GitHub CI)
 	$(MAKE) quick
@@ -74,11 +78,11 @@ check: ## полный quality gate: quick-проверки, E2E и performance 
 	$(MAKE) test-perf
 
 check-makefile: ## синтаксическая проверка Makefile — сухой прогон всех целей (правило проекта)
-	$(MAKE) --no-print-directory -n help install dev build preview lint test-unit test-unit-target test-unit-coverage test-e2e test-cli test check-sdd cli zip docker-build docker-run docker-start docker-stop docker-logs docker-shell clean distclean > /dev/null
+	$(MAKE) --no-print-directory -n help install dev build preview lint test-unit test-unit-target test-unit-coverage test-e2e test-e2e-firefox test-cli test check-sdd cli zip docker-build docker-run docker-start docker-stop docker-logs docker-shell clean distclean > /dev/null
 	@echo "Makefile: синтаксис и табуляция в порядке (сухой прогон целей прошёл)."
 
 check-sdd: ## SDD-артефакты: конституция, SSOT-реестр, навыки, шаблоны, заявки, спецификации, ссылки (offline, детерминированно)
-	node scripts/check_sdd.mjs
+	node scripts/check_sdd.mjs --selftest
 
 cli: ## смоук CLI «skib» — движок без браузера (Node ≥ 24, v0.03.01)
 	NODE_OPTIONS=--no-warnings node cli/skib.mjs version

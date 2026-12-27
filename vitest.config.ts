@@ -31,7 +31,7 @@ export default defineConfig({
           statements: 70,
         },
       },
-      reporter: ['text', 'json-summary'],
+      reporter: ['text', 'json-summary', 'json'],
     },
   },
   resolve: {

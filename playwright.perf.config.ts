@@ -18,7 +18,8 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
-  retries: 1,
+  // Performance regression must fail on the first over-budget measurement.
+  retries: 0,
   workers: 1,
   reporter: [['list'], ['json', { outputFile: 'test-results/perf-report.json' }]],
   use: {
