@@ -332,10 +332,10 @@ describe('консистентность репозитория', () => {
       const planPath = path.join(dir, 'test-plan.md');
       const sumsPath = path.join(dir, 'test-checksums.txt');
       const specText = fs.existsSync(specPath) ? fs.readFileSync(specPath, 'utf8') : '';
-      const headerEnd = specText.indexOf('\\n## ');
+      const headerEnd = specText.indexOf('\n## ');
       const header = specText.slice(0, headerEnd < 0 ? specText.length : headerEnd);
-      const status = header.match(/Статус:\\s*\\*{0,2}([^*\\n·]+)/)?.[1]?.trim() ?? '';
-      const activeOrAccepted = /^(?:утверждена|в работе|на проверке|закрыта)\\b/i.test(status);
+      const status = header.match(/Статус:\s*\*{0,2}([^*\n·]+)/)?.[1]?.trim() ?? '';
+      const activeOrAccepted = /^(?:утверждена|в работе|на проверке|закрыта)\b/i.test(status);
 
       if (activeOrAccepted) {
         expect(fs.existsSync(planPath), `${path.basename(dir)}: утверждённая/активная спека должна иметь test-plan.md`).toBe(true);
@@ -355,7 +355,7 @@ describe('консистентность репозитория', () => {
       if (fs.existsSync(sumsPath)) {
         checkedChecksumCount += 1;
         const result = checkSpec(dir);
-        expect(result.report.join('\\n')).not.toContain('FAIL');
+        expect(result.report.join('\n')).not.toContain('FAIL');
         expect(result.code).toBe(0);
       }
     }
