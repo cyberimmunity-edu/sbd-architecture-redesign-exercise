@@ -20,6 +20,19 @@
 7. Попытаться опровергнуть заявление автора: повторить прогон (`npm run test:unit` или полный `make check`).
 8. Зафиксировать заключение: «принято» либо список дефектов с адресами (файл, тест, AC); спорное — человеку.
 
+## Дополнительный merge-readiness checklist
+
+Перед финальным вердиктом по PR:
+- обновить данные PR непосредственно перед review: HEAD/base SHA, changed files, diff и commits;
+- прочитать Issue и все PR comments/reviews/inline threads; не считать отсутствие новых комментариев подтверждением закрытия старых замечаний;
+- проверить актуальность ветки относительно `main`, merge conflicts и точный набор изменённых файлов;
+- проверить обязательный CI run именно на HEAD SHA; docs-only workflow подтверждает только docs-гейт, а skipped unit/E2E/perf не считать пройденными;
+- проверить unresolved threads, REQUEST_CHANGES, required approvals и отдельные owner approval gates для spec/plan/ADR;
+- сверить scope, AC↔tests↔implementation↔evidence, file claims, version/CHANGELOG и отсутствие случайных runtime-изменений в docs-only PR;
+- после любого нового commit повторить review затронутых областей и CI-проверку на новом SHA.
+
+Итоговый вердикт строго один: **PASS**, **BLOCKED** или **OWNER DECISION**. В заключении указывать проверенный HEAD SHA, base SHA, CI run ID/URL и фактический статус, список закрытых findings и оставшиеся blockers. `mergeable=true` не является review verdict. Skipped job — это «не запускалось», не PASS.
+
 ## Выход
 - `review.md` — заключение с дефектами или «принято».
 
